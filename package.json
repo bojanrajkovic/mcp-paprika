@@ -94,7 +94,7 @@
     "@types/har-format": "1.2.16",
     "@types/luxon": "3.7.6",
     "@types/node": "26.6.10",
-    "@vitest/coverage-v8": "5.1.1",
+    "@vitest/coverage-v8": "5.1.2",
     "esbuild": "0.28.2",
     "esbuild-svelte": "0.9.5",
     "fast-check": "4.11.0",
@@ -104,12 +104,12 @@
     "oxlint": "1.95.0",
     "prettier": "3.10.1",
     "prettier-plugin-svelte": "4.2.0",
-    "svelte": "5.59.1",
+    "svelte": "5.59.2",
     "svelte-check": "4.7.8",
     "tsx": "4.23.15",
     "type-fest": "5.10.0",
     "typescript": "6.0.3",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   },
   "engines": {
     "node": ">=26.13.1"
