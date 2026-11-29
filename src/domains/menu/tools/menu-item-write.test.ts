@@ -254,6 +254,27 @@ describe("add_menu_items tool", () => {
     expect(kh.client().saveMenus).not.toHaveBeenCalled();
   });
 
+  it("a menu with days: null uses its items' span: no expand within it, expand past it", async () => {
+    const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Holiday", days: null });
+    const existing = makeMenuItem({ uid: "mi-existing" as MenuItemUid, menuUid: "m-1", day: 3, orderFlag: 0 });
+    seedBase(kh, { menus: [menu], menuItems: [existing] });
+    vi.mocked(kh.client().saveMenus).mockImplementation((items: ReadonlyArray<Menu>) => okAsync([...items]));
+    vi.mocked(kh.client().saveMenuItems).mockImplementation((items: ReadonlyArray<MenuItem>) => okAsync([...items]));
+
+    await kh.callTool("add_menu_items", {
+      menu: { uid: "m-1" },
+      items: [{ recipe_uid: TACOS_UID, day: 2, type: { name: "Dinner" } }],
+    });
+    expect(kh.client().saveMenus).not.toHaveBeenCalled();
+
+    await kh.callTool("add_menu_items", {
+      menu: { uid: "m-1" },
+      items: [{ recipe_uid: SOUP_UID, day: 4, type: { name: "Dinner" } }],
+    });
+    expect(kh.client().saveMenus).toHaveBeenCalledOnce();
+    expect((vi.mocked(kh.client().saveMenus).mock.calls[0]![0] as Menu[])[0]!.days).toBe(4);
+  });
+
   it("collects ALL per-index errors (unknown recipe + unknown type) and saves nothing", async () => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Plan", days: 3 });
     seedBase(kh, { menus: [menu] });

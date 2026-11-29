@@ -9,7 +9,7 @@ import type { Menu } from "../types.js";
 import { defineTool } from "../../../kernel/tool.js";
 import { commitFailure, errorResult, integer, structuredResult } from "../../../shared/tools.js";
 import { MenuItemUidSchema } from "../ids.js";
-import { menuReadOutputSchema, menuToReadStructured, resolveRecipeRows } from "../menu-helpers.js";
+import { menuDaySpan, menuReadOutputSchema, menuToReadStructured, resolveRecipeRows } from "../menu-helpers.js";
 import { menuStartGuard } from "./guards.js";
 
 // `.strict()` — moving a menu item to a different day is its own act: it can
@@ -96,7 +96,7 @@ export const moveMenuItemTool = defineTool(
       // current span — otherwise read_menu (Day 1..menu.days) would not surface it.
       // Mirrors add_menu_items' auto-expand. Skipped for a menu not known locally.
       let parent = ctx.state.menus.store.get(menuUid);
-      if (parent !== undefined && newDay > parent.days) {
+      if (parent !== undefined && newDay > menuDaySpan(parent, ctx.state.items.store.getByMenuUid(menuUid))) {
         const expanded: Menu = { ...parent, days: newDay };
         const savedMenus = (await ctx.infra.client.saveMenus([expanded])).match(
           (v) => v,

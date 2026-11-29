@@ -92,12 +92,15 @@ export const updateMenuTool = defineTool(
 
       // Days-shrink guard: refuse to orphan menuitems that would fall outside the
       // new span. maxDay is the highest day among live items; conflicts are the
-      // items whose day exceeds the requested span.
+      // items whose day exceeds the requested span. An item with no day can't
+      // fall outside any span.
       if (args.days !== undefined) {
-        const liveItems = ctx.state.items.store.getByMenuUid(existing.uid);
-        const conflicts = liveItems.filter((item) => item.day > args.days!);
+        const datedItems = ctx.state.items.store
+          .getByMenuUid(existing.uid)
+          .flatMap((item) => (item.day === null ? [] : [{ name: item.name, day: item.day }]));
+        const conflicts = datedItems.filter((item) => item.day > args.days!);
         if (conflicts.length > 0) {
-          const maxDay = liveItems.reduce((max, item) => Math.max(max, item.day), 0);
+          const maxDay = datedItems.reduce((max, item) => Math.max(max, item.day), 0);
           const conflictLines = conflicts
             .slice()
             .sort((a, b) => a.day - b.day)

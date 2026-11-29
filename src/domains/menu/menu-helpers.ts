@@ -28,9 +28,9 @@ import { MenuItemUidSchema, MenuUidSchema } from "./ids.js";
  */
 export const menuItemRowSchema = z.object({
   uid: MenuItemUidSchema,
-  day: integer({ min: 0 }),
+  day: integer({ min: 0 }).nullable().describe("1-indexed day, or null when the item has no day set."),
   name: z.string(),
-  typeUid: MealTypeUidSchema,
+  typeUid: MealTypeUidSchema.nullable(),
   typeName: z.string().nullable().describe("Resolved meal-type name, or null when the type is dangling/unknown."),
   recipeUid: RecipeUidSchema.nullable(),
   recipe: recipeRowSchema
@@ -76,7 +76,7 @@ export type MenuReadStructured = z.infer<typeof menuReadOutputSchema>;
 
 /**
  * Map menu items into {@link MenuItemRow}s, resolving each type's name through the
- * meal-type catalog. A dangling `typeUid` resolves to `typeName: null`.
+ * meal-type catalog. A dangling or null `typeUid` resolves to `typeName: null`.
  *
  * `recipeRowsByUid` carries the denormalized recipe metadata the caller resolved from
  * the recipe store (keyed by `RecipeUid`); a freeform item or a dangling link (a uid
@@ -98,10 +98,13 @@ export function menuItemsToRows(
   // orderFlag (unknown/dangling types last), then item orderFlag — so a widget
   // rendering from structuredContent.items renders in a stable display order
   // (the store can hand us items in insertion/sync order, not display order).
+  // Items with no day sort after every dated item.
   const ordered = [...items].sort((a, b) => {
-    if (a.day !== b.day) return a.day - b.day;
-    const orderA = orderByTypeUid.get(a.typeUid) ?? UNKNOWN_ORDER;
-    const orderB = orderByTypeUid.get(b.typeUid) ?? UNKNOWN_ORDER;
+    const dayA = a.day ?? UNKNOWN_ORDER;
+    const dayB = b.day ?? UNKNOWN_ORDER;
+    if (dayA !== dayB) return dayA - dayB;
+    const orderA = (a.typeUid !== null ? orderByTypeUid.get(a.typeUid) : undefined) ?? UNKNOWN_ORDER;
+    const orderB = (b.typeUid !== null ? orderByTypeUid.get(b.typeUid) : undefined) ?? UNKNOWN_ORDER;
     if (orderA !== orderB) return orderA - orderB;
     return a.orderFlag - b.orderFlag;
   });
@@ -110,11 +113,20 @@ export function menuItemsToRows(
     day: item.day,
     name: item.name,
     typeUid: item.typeUid,
-    typeName: nameByTypeUid.get(item.typeUid) ?? null,
+    typeName: (item.typeUid !== null ? nameByTypeUid.get(item.typeUid) : undefined) ?? null,
     recipeUid: item.recipeUid,
     // A freeform item (recipeUid null) or a dangling link (uid not in the map) is name-only.
     recipe: item.recipeUid !== null ? (recipeRowsByUid.get(item.recipeUid) ?? null) : null,
   }));
+}
+
+/**
+ * The menu's effective day span. `menu.days` is null for some menus on the live
+ * sync API; fall back to the highest day any of its items uses (0 for none), so
+ * a reader still sees every dated item.
+ */
+export function menuDaySpan(menu: Readonly<Menu>, items: ReadonlyArray<Readonly<MenuItem>>): number {
+  return menu.days ?? items.reduce((max, item) => Math.max(max, item.day ?? 0), 0);
 }
 
 /** Map a `Menu` plus its items into the structured read payload. */
@@ -127,7 +139,7 @@ export function menuToReadStructured(
   return {
     uid: menu.uid,
     name: menu.name,
-    days: menu.days,
+    days: menuDaySpan(menu, items),
     notes: menu.notes,
     items: menuItemsToRows(items, mealTypes, recipeRowsByUid),
   };

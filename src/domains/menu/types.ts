@@ -6,10 +6,13 @@ import { makeSchemaEquals } from "../../entity/index.js";
 import { MenuUidSchema } from "./ids.js";
 
 // MenuStoredSchema — validates camelCase JSON read back from disk. No transform.
+// `days` is nullable: the live sync API returns `days: null` for some menus. It is
+// kept as null (not coerced) so a write-back doesn't invent a span; readers derive
+// the effective span with `menuDaySpan`.
 export const MenuStoredSchema = z.object({
   uid: MenuUidSchema,
   name: z.string(),
-  days: z.number().int().nonnegative(),
+  days: z.number().int().nonnegative().nullable(),
   orderFlag: z.number().int(),
   notes: z.string(),
   deleted: z.boolean().optional().default(false),
@@ -32,7 +35,7 @@ export const MenuSchema = z
   .object({
     uid: MenuUidSchema,
     name: z.string(),
-    days: z.number().int().nonnegative(),
+    days: z.number().int().nonnegative().nullable(),
     order_flag: z.number().int(),
     notes: z.string(),
     deleted: z.boolean().optional().default(false),

@@ -405,6 +405,31 @@ describe("schedule_menu — materialization", () => {
       getJson<{ items: Array<{ typeUid: string | null; typeName: string | null }> }>(result).items[0],
     ).toMatchObject({ typeUid: "custom-unsynced-type", typeName: null });
   });
+
+  it("menu item with null day and null typeUid → untyped meal on the start date", async () => {
+    kh.seed({
+      recipes: [makeRecipe({ uid: BUTTER_CHICKEN_UID, name: "(Not) Butter Chicken" })],
+      menus: [makeMenu({ uid: MENU_UID, name: "Multi-Day", days: null })],
+      menuItems: [
+        makeMenuItem({
+          uid: "mi-undated" as MenuItem["uid"],
+          menuUid: MENU_UID,
+          recipeUid: BUTTER_CHICKEN_UID,
+          day: null,
+          typeUid: null,
+        }),
+      ],
+      mealTypes: makeBuiltins(),
+      meals: [],
+    });
+
+    vi.mocked(kh.client().saveMeals).mockImplementation((items: ReadonlyArray<Meal>) => okAsync(items));
+
+    await kh.callTool("schedule_menu", { menu: { name: "Multi-Day" }, start_date: "2026-05-27" });
+    const payload = vi.mocked(kh.client().saveMeals).mock.calls[0]?.[0] as ReadonlyArray<Meal>;
+    expect(payload).toHaveLength(1);
+    expect(payload[0]).toMatchObject({ date: "2026-05-27 00:00:00", typeUid: null, type: 0 });
+  });
 });
 
 describe("schedule_menu — rejection paths", () => {

@@ -22,12 +22,12 @@ export function makeMenu(overrides?: Partial<Menu>): Menu {
 }
 
 // FK overrides are loosened to plain strings and branded here (see meals.ts).
-// The nullable FKs (menuUid, recipeUid) use `=== undefined` to preserve an
-// explicit `null` override; `typeUid` is non-nullable, so `??` is correct.
+// The nullable FKs (menuUid, recipeUid, typeUid) use `=== undefined` to preserve
+// an explicit `null` override.
 type MenuItemOverrides = Partial<Omit<MenuItem, "menuUid" | "recipeUid" | "typeUid">> & {
   readonly menuUid?: string | null;
   readonly recipeUid?: string | null;
-  readonly typeUid?: string;
+  readonly typeUid?: string | null;
 };
 
 export function makeMenuItem(overrides?: MenuItemOverrides): MenuItem {
@@ -39,7 +39,7 @@ export function makeMenuItem(overrides?: MenuItemOverrides): MenuItem {
     recipeUid: (recipeUid === undefined ? "recipe-1" : recipeUid) as RecipeUid | null,
     name: `Test Item ${menuItemCounter.toString()}`,
     day: 1,
-    typeUid: (typeUid ?? "dinner-uid") as MealTypeUid,
+    typeUid: (typeUid === undefined ? "dinner-uid" : typeUid) as MealTypeUid | null,
     orderFlag: menuItemCounter - 1,
     deleted: false,
     ...rest,
