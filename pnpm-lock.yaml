@@ -189,13 +189,13 @@ importers:
         specifier: ^0.1.0
         version: 0.1.0(temporal-polyfill@1.0.8)
       '@hono/mcp':
-        specifier: 0.3.5
-        version: 0.3.5(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@4.13.23))(hono@4.13.23)(zod@4.6.7)
+        specifier: 0.3.6
+        version: 0.3.6(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@4.13.23))(hono@4.13.23)(zod@4.6.7)
       '@hono/node-server':
         specifier: 2.1.11
         version: 2.1.11(hono@4.13.23)
       '@hono/otel':
-        specifier: ^1.4.0
+        specifier: ^1.4.1
         version: 1.4.1(hono@4.13.23)
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
@@ -669,10 +669,10 @@ packages:
     engines: {node: '>=6'}
     hasBin: true
 
-  '@hono/mcp@0.3.5':
-    resolution: {integrity: sha512-CquYSjbl9BuprbMMjvgO2owK7kdEA9wh2CJqAjn1Zk2QAM24y2OBSv5gz5O8jHCp39ae4dgIxOSonEVR+2PpJQ==}
+  '@hono/mcp@0.3.6':
+    resolution: {integrity: sha512-HB8kL/HlM1KsF4jBOE+M+8Wp9i/scCRMxF+pyNZCPhehAEGemN7IAgpMX6wbEW2NkdjOiHQA4YPOfNSvTrRhXA==}
     peerDependencies:
-      '@modelcontextprotocol/sdk': ^1.29.0
+      '@modelcontextprotocol/sdk': ^1.32.2
       hono: '*'
       hono-rate-limiter: ^0.5.4
       zod: ^3.25.0 || ^4.0.0
@@ -3196,7 +3196,7 @@ snapshots:
       protobufjs: 7.6.6
       yargs: 17.7.3
 
-  '@hono/mcp@0.3.5(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@4.13.23))(hono@4.13.23)(zod@4.6.7)':
+  '@hono/mcp@0.3.6(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@4.13.23))(hono@4.13.23)(zod@4.6.7)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
       hono: 4.13.23
