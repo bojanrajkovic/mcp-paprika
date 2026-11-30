@@ -6,6 +6,7 @@ import type { MenuState } from "../module.js";
 import { defineTool } from "../../../kernel/tool.js";
 import { integer, structuredResult } from "../../../shared/tools.js";
 import { MenuUidSchema } from "../ids.js";
+import { menuDaySpan } from "../menu-helpers.js";
 import { menuStartGuard } from "./guards.js";
 
 // Structured-output payload (ADR-0019, R1): a menu row per saved menu, carrying the
@@ -42,12 +43,15 @@ export const listMenusTool = defineTool(
         .getAll()
         .sort((a, b) => a.orderFlag - b.orderFlag || a.name.localeCompare(b.name));
 
-      const items = all.map((menu) => ({
-        uid: menu.uid,
-        name: menu.name,
-        itemCount: ctx.state.items.store.getByMenuUid(menu.uid).length,
-        days: menu.days,
-      }));
+      const items = all.map((menu) => {
+        const menuItems = ctx.state.items.store.getByMenuUid(menu.uid);
+        return {
+          uid: menu.uid,
+          name: menu.name,
+          itemCount: menuItems.length,
+          days: menuDaySpan(menu, menuItems),
+        };
+      });
       return structuredResult({ items });
     };
   },

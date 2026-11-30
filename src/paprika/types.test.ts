@@ -1613,6 +1613,13 @@ describe("Menu schema round-trips", () => {
     const payload = menuToApiPayload(parsed);
     expect(payload["deleted"]).toBe(true);
   });
+
+  it("accepts days: null (returned by the live API for some menus) and keeps it null on write", () => {
+    const parsed: Menu = MenuSchema.parse({ ...wireMenu, days: null });
+    expect(parsed.days).toBeNull();
+    expect(MenuStoredSchema.parse(parsed)).toEqual(parsed);
+    expect(menuToApiPayload(parsed)["days"]).toBeNull();
+  });
 });
 
 describe("MenuItem schema round-trips", () => {
@@ -1653,6 +1660,16 @@ describe("MenuItem schema round-trips", () => {
     if (storedResult.success) {
       expect(storedResult.data).toEqual(wireResult.data);
     }
+  });
+
+  it("accepts null day and null type_uid (returned by the live API for some items)", () => {
+    const parsed: MenuItem = MenuItemSchema.parse({ ...wireItem, day: null, type_uid: null });
+    expect(parsed.day).toBeNull();
+    expect(parsed.typeUid).toBeNull();
+    expect(MenuItemStoredSchema.parse(parsed)).toEqual(parsed);
+    const payload = menuItemToApiPayload(parsed);
+    expect(payload["day"]).toBeNull();
+    expect(payload["type_uid"]).toBeNull();
   });
 
   it("accepts null menu_uid (cascade-delete tombstone) and null recipe_uid", () => {

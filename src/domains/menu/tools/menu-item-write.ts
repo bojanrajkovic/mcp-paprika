@@ -20,7 +20,7 @@ import {
 import { mealTypeSpecSchema } from "../../meal-type/meal-type-helpers.js";
 import { RecipeUidSchema } from "../../recipe/ids.js";
 import { MenuItemUidSchema, MenuUidSchema } from "../ids.js";
-import { menuItemRowSchema, menuItemsToRows, resolveRecipeRows } from "../menu-helpers.js";
+import { menuDaySpan, menuItemRowSchema, menuItemsToRows, resolveRecipeRows } from "../menu-helpers.js";
 import { menuStartGuard } from "./guards.js";
 
 // One menuitem to add. Structurally EITHER recipe-linked (recipe_uid; display
@@ -202,7 +202,7 @@ export const addMenuItemsTool = defineTool(
       // never reference days outside a saved menu. This runs BEFORE meal-type
       // auto-create below, so a failed expand can't leave an orphan type behind.
       const maxDay = resolved.reduce((max, r) => Math.max(max, r.day), 0);
-      if (maxDay > menu.days) {
+      if (maxDay > menuDaySpan(menu, ctx.state.items.store.getByMenuUid(menu.uid))) {
         const extended: Menu = { ...menu, days: maxDay };
         const saved = (await ctx.infra.client.saveMenus([extended])).match(
           (v) => v,

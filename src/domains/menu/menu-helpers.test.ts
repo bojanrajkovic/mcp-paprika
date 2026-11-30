@@ -135,6 +135,31 @@ describe("menu-helpers", () => {
     expect(rows.map((r) => r.uid)).toEqual(["breakfast", "dinner-a", "dinner-b", "ghost"]);
   });
 
+  it("menuToReadStructured derives days from the items when the menu's days is null", () => {
+    const menu = makeMenu({ uid: "m-null" as MenuUid, days: null });
+    const items = [
+      makeMenuItem({ uid: "d3" as MenuItemUid, menuUid: "m-null", day: 3, typeUid: "dinner-uid" }),
+      makeMenuItem({ uid: "d1" as MenuItemUid, menuUid: "m-null", day: 1, typeUid: "dinner-uid" }),
+    ];
+    expect(menuToReadStructured(menu, items, [dinner], NO_RECIPES).days).toBe(3);
+    expect(menuToReadStructured(menu, [], [dinner], NO_RECIPES).days).toBe(0);
+  });
+
+  it("menuToReadStructured sorts a null-day item last and resolves a null typeUid to typeName: null", () => {
+    const menu = makeMenu({ uid: "m-undated" as MenuUid, days: 2 });
+    const undated = makeMenuItem({
+      uid: "undated" as MenuItemUid,
+      menuUid: "m-undated",
+      day: null,
+      typeUid: null,
+      orderFlag: 0,
+    });
+    const day2 = makeMenuItem({ uid: "day2" as MenuItemUid, menuUid: "m-undated", day: 2, orderFlag: 1 });
+    const rows = menuToReadStructured(menu, [undated, day2], [dinner], NO_RECIPES).items;
+    expect(rows.map((r) => r.uid)).toEqual(["day2", "undated"]);
+    expect(rows[1]).toMatchObject({ day: null, typeUid: null, typeName: null });
+  });
+
   it("resolveRecipeRows keys only the linked recipes present in the store (freeform + dangling drop out)", () => {
     const present = makeRecipe({ uid: "r-here" as RecipeUid, rating: 5 });
     const source = {

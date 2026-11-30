@@ -45,8 +45,10 @@
   >;
   type MenuItem = Pick<
     MenuItemRow,
-    "uid" | "day" | "name" | "typeName" | "recipeUid"
+    "uid" | "name" | "typeName" | "recipeUid"
   > & {
+    // Always a day number here: toItem places a day-less row on day 1.
+    day: number;
     recipe: RecipeMeta | null;
   };
   type Menu = Pick<MenuReadStructured, "name" | "days" | "notes"> & {
@@ -256,7 +258,11 @@
     return {
       uid: r.uid,
       // A 1-indexed day, clamped finite and ≥ 1 (NaN/0/negative would mis-bucket or vanish a row).
-      day: Number.isFinite(r.day) ? Math.max(1, Math.trunc(r.day)) : 1,
+      // An item with no day (null) shows on day 1.
+      day:
+        r.day !== null && Number.isFinite(r.day)
+          ? Math.max(1, Math.trunc(r.day))
+          : 1,
       name: r.name,
       typeName: r.typeName,
       recipeUid: r.recipeUid,

@@ -11,13 +11,15 @@ import { MenuItemUidSchema, MenuUidSchema } from "../ids.js";
 // `menuUid` is nullable: a cascade-deleted menuitem has `menu_uid: null` on the wire
 // (the menu's soft-delete nulls the back-reference). `recipeUid` is nullable as a
 // defensive read — the wire format does not guarantee a recipe link exists.
+// `day` and `typeUid` are nullable: the live sync API returns `day: null` and
+// `type_uid: null` for some menu items.
 export const MenuItemStoredSchema = z.object({
   uid: MenuItemUidSchema,
   menuUid: MenuUidSchema.nullable(),
   recipeUid: RecipeUidSchema.nullable(),
   name: z.string(),
-  day: z.number().int().nonnegative(),
-  typeUid: MealTypeUidSchema,
+  day: z.number().int().nonnegative().nullable(),
+  typeUid: MealTypeUidSchema.nullable(),
   // `orderFlag` is menu-wide (not per-day) — one field covers ordering across all days.
   orderFlag: z.number().int(),
   deleted: z.boolean().optional().default(false),
@@ -42,8 +44,8 @@ export const MenuItemSchema = z
     menu_uid: MenuUidSchema.nullable(),
     recipe_uid: RecipeUidSchema.nullable(),
     name: z.string(),
-    day: z.number().int().nonnegative(),
-    type_uid: MealTypeUidSchema,
+    day: z.number().int().nonnegative().nullable(),
+    type_uid: MealTypeUidSchema.nullable(),
     order_flag: z.number().int(),
     deleted: z.boolean().optional().default(false),
   })

@@ -36,12 +36,14 @@ import { scheduleMenuStartGuard } from "./guards.js";
 
 // A menu item materialized into a planner meal: the menu's 1-indexed `day`, the
 // computed wire `date`, the resolved meal-type name (for the response) + its
-// wire `typeUid`/`type` integer, the display `name`, and the recipe link.
+// wire `typeUid`/`type` integer, the display `name`, and the recipe link. A menu
+// item with no meal type (`type_uid: null` on the wire) becomes an untyped meal,
+// the same shape as a legacy planner meal.
 type MaterializedMeal = {
   readonly day: number;
   readonly date: string;
-  readonly typeName: string;
-  readonly typeUid: MealTypeUid;
+  readonly typeName: string | null;
+  readonly typeUid: MealTypeUid | null;
   readonly type: number;
   readonly name: string;
   readonly recipeUid: RecipeUid | null;
@@ -124,11 +126,13 @@ export const scheduleMenuTool = defineTool(
       // and matches the wire capture, where same-date items sequence by meal
       // type (Breakfast 0, Lunch 1). getByMenuUid returns arbitrary store-insertion
       // order, so without this sort the persisted flags would be nondeterministic.
+      // A menu item with no day (`day: null` on the wire) lands on day 1.
       const UNKNOWN_TYPE_ORDER = Number.MAX_SAFE_INTEGER;
+      const dayOf = (item: { readonly day: number | null }): number => item.day ?? 1;
       const orderedItems = [...menuItems].sort((a, b) => {
-        if (a.day !== b.day) return a.day - b.day;
-        const orderA = typeByUid.get(a.typeUid)?.orderFlag ?? UNKNOWN_TYPE_ORDER;
-        const orderB = typeByUid.get(b.typeUid)?.orderFlag ?? UNKNOWN_TYPE_ORDER;
+        if (dayOf(a) !== dayOf(b)) return dayOf(a) - dayOf(b);
+        const orderA = (a.typeUid !== null ? typeByUid.get(a.typeUid)?.orderFlag : undefined) ?? UNKNOWN_TYPE_ORDER;
+        const orderB = (b.typeUid !== null ? typeByUid.get(b.typeUid)?.orderFlag : undefined) ?? UNKNOWN_TYPE_ORDER;
         if (orderA !== orderB) return orderA - orderB;
         return a.orderFlag - b.orderFlag;
       });
@@ -163,15 +167,16 @@ export const scheduleMenuTool = defineTool(
         // or custom type is fine: `type` is vestigial when `typeUid` is set
         // (Paprika dispatches off type_uid), so fall back to integer 0 and keep
         // the typeUid unchanged.
-        const mt = typeByUid.get(item.typeUid);
+        const mt = item.typeUid !== null ? typeByUid.get(item.typeUid) : undefined;
         const type = mt?.originalType ?? 0;
         const typeName = mt?.name ?? item.typeUid;
 
         // date = start + (day − 1) days. Clamp guards the day: 0 the schema
         // technically permits (MenuItemStoredSchema.day is nonnegative).
-        const offset = Math.max(0, item.day - 1);
+        const day = dayOf(item);
+        const offset = Math.max(0, day - 1);
         materialized.push({
-          day: item.day,
+          day,
           date: formatCalendarDayWire(startDay.plus({ days: offset })),
           typeName,
           typeUid: item.typeUid,
