@@ -82,8 +82,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@commitlint/cli": "21.2.4",
-    "@commitlint/config-conventional": "21.2.4",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
     "@modelcontextprotocol/ext-apps": "2.0.4",
     "@msw/source": "0.7.0",
     "@opentelemetry/context-async-hooks": "3.1.1",
