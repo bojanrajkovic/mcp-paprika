@@ -279,7 +279,7 @@ importers:
         specifier: ^13.2.0
         version: 13.2.0
       sharp:
-        specifier: ^0.35.5
+        specifier: ^0.35.6
         version: 0.35.6(@types/node@26.6.11)
       temporal-polyfill:
         specifier: ^1.0.8
