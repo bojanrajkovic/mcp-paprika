@@ -104,7 +104,7 @@
     "oxlint": "1.96.0",
     "prettier": "3.10.2",
     "prettier-plugin-svelte": "4.2.0",
-    "svelte": "5.60.1",
+    "svelte": "5.60.2",
     "svelte-check": "4.7.9",
     "tsx": "4.23.15",
     "type-fest": "5.10.0",
