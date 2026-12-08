@@ -70,7 +70,7 @@
     "hono": "4.13.23",
     "hono-rate-limiter": "^0.5.4",
     "ipaddr.js": "^2.5.0",
-    "jose": "^6.2.19",
+    "jose": "^6.3.0",
     "luxon": "^3.7.2",
     "neverthrow": "^8.2.0",
     "parse-duration": "^2.1.11",
