@@ -190,13 +190,13 @@ importers:
         version: 0.1.0(temporal-polyfill@1.0.9)
       '@hono/mcp':
         specifier: 0.4.0
-        version: 0.4.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@4.13.23))(hono@4.13.23)(zod@4.6.7)
+        version: 0.4.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@4.13.24))(hono@4.13.24)(zod@4.6.7)
       '@hono/node-server':
         specifier: 2.1.11
-        version: 2.1.11(hono@4.13.23)
+        version: 2.1.11(hono@4.13.24)
       '@hono/otel':
         specifier: ^1.4.1
-        version: 1.4.1(hono@4.13.23)
+        version: 1.4.1(hono@4.13.24)
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)
@@ -252,11 +252,11 @@ importers:
         specifier: ^4.0.0
         version: 4.0.0
       hono:
-        specifier: 4.13.23
-        version: 4.13.23
+        specifier: 4.13.24
+        version: 4.13.24
       hono-rate-limiter:
         specifier: ^0.5.4
-        version: 0.5.4(hono@4.13.23)
+        version: 0.5.4(hono@4.13.24)
       ipaddr.js:
         specifier: ^2.5.0
         version: 2.5.0
@@ -2057,8 +2057,8 @@ packages:
       unstorage:
         optional: true
 
-  hono@4.13.23:
-    resolution: {integrity: sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg==}
+  hono@4.13.24:
+    resolution: {integrity: sha512-p981GJXImXdtToFBi2P9SiopUeDDqGiFYj/J29F0bNw9QiiTS/pyU5MwA2VhJCOdg0BD9rCamVrxVSv23PxPeg==}
     engines: {node: '>=16.9.0'}
 
   http-errors@2.0.1:
@@ -3200,23 +3200,23 @@ snapshots:
       protobufjs: 7.6.6
       yargs: 17.7.3
 
-  '@hono/mcp@0.4.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@4.13.23))(hono@4.13.23)(zod@4.6.7)':
+  '@hono/mcp@0.4.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@4.13.24))(hono@4.13.24)(zod@4.6.7)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
-      hono: 4.13.23
-      hono-rate-limiter: 0.5.4(hono@4.13.23)
+      hono: 4.13.24
+      hono-rate-limiter: 0.5.4(hono@4.13.24)
       pkce-challenge: 5.0.2
       zod: 4.6.7
 
-  '@hono/node-server@2.1.11(hono@4.13.23)':
+  '@hono/node-server@2.1.11(hono@4.13.24)':
     dependencies:
-      hono: 4.13.23
+      hono: 4.13.24
 
-  '@hono/otel@1.4.1(hono@4.13.23)':
+  '@hono/otel@1.4.1(hono@4.13.24)':
     dependencies:
       '@opentelemetry/api': 1.10.0
       '@opentelemetry/semantic-conventions': 1.45.0
-      hono: 4.13.23
+      hono: 4.13.24
 
   '@img/colour@1.1.0': {}
 
@@ -3396,7 +3396,7 @@ snapshots:
 
   '@modelcontextprotocol/sdk@1.32.2(zod@4.6.7)':
     dependencies:
-      '@hono/node-server': 2.1.11(hono@4.13.23)
+      '@hono/node-server': 2.1.11(hono@4.13.24)
       ajv: 8.20.0
       ajv-formats: 3.0.1
       content-type: 1.0.5
@@ -3406,7 +3406,7 @@ snapshots:
       eventsource-parser: 3.1.1
       express: 5.3.0
       express-rate-limit: 8.7.5(express@5.3.0)
-      hono: 4.13.23
+      hono: 4.13.24
       jose: 6.3.0
       json-schema-typed: 8.0.2
       pkce-challenge: 5.0.2
@@ -4370,11 +4370,11 @@ snapshots:
 
   help-me@5.0.0: {}
 
-  hono-rate-limiter@0.5.4(hono@4.13.23):
+  hono-rate-limiter@0.5.4(hono@4.13.24):
     dependencies:
-      hono: 4.13.23
+      hono: 4.13.24
 
-  hono@4.13.23: {}
+  hono@4.13.24: {}
 
   http-errors@2.0.1:
     dependencies:
