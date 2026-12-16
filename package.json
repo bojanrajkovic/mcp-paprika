@@ -106,7 +106,7 @@
     "prettier-plugin-svelte": "4.2.0",
     "svelte": "5.60.2",
     "svelte-check": "4.8.0",
-    "tsx": "4.23.15",
+    "tsx": "4.23.16",
     "type-fest": "5.10.0",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
