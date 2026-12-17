@@ -84,7 +84,7 @@
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
-    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@modelcontextprotocol/ext-apps": "2.1.0",
     "@msw/source": "0.7.0",
     "@opentelemetry/context-async-hooks": "3.1.2",
     "@opentelemetry/sdk-trace": "3.1.2",
