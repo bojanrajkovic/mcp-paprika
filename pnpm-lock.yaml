@@ -190,13 +190,13 @@ importers:
         version: 0.1.0(temporal-polyfill@1.0.9)
       '@hono/mcp':
         specifier: 0.4.0
-        version: 0.4.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@5.0.2))(hono@5.0.2)(zod@4.6.7)
+        version: 0.4.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@5.0.3))(hono@5.0.3)(zod@4.6.7)
       '@hono/node-server':
-        specifier: 2.1.11
-        version: 2.1.11(hono@5.0.2)
+        specifier: 2.1.12
+        version: 2.1.12(hono@5.0.3)
       '@hono/otel':
         specifier: ^1.4.1
-        version: 1.4.1(hono@5.0.2)
+        version: 1.4.1(hono@5.0.3)
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)
@@ -252,11 +252,11 @@ importers:
         specifier: ^4.0.0
         version: 4.0.0
       hono:
-        specifier: 5.0.2
-        version: 5.0.2
+        specifier: 5.0.3
+        version: 5.0.3
       hono-rate-limiter:
         specifier: ^0.5.4
-        version: 0.5.4(hono@5.0.2)
+        version: 0.5.4(hono@5.0.3)
       ipaddr.js:
         specifier: ^2.5.0
         version: 2.5.0
@@ -677,8 +677,8 @@ packages:
       hono-rate-limiter: ^0.5.4
       zod: ^3.25.0 || ^4.0.0
 
-  '@hono/node-server@2.1.11':
-    resolution: {integrity: sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog==}
+  '@hono/node-server@2.1.12':
+    resolution: {integrity: sha512-OgjlUO5pFUPNRYfymDdtefyUZyzD8cEf5PspbyL/zypoJpQnJVpkllrVA52JUhIM4te4f7atommq9hqij4MqHQ==}
     engines: {node: '>=20'}
     peerDependencies:
       hono: ^4 || ^5.0.0-0
@@ -2065,8 +2065,8 @@ packages:
     resolution: {integrity: sha512-VHFrQfA69ha3J0bpxZ0P0GgoKVv6vMH6kmhYC5jmWfRrDt3z5GspR7UrCSyDAc63reI9VvsfdWvPUXjzNU3xYQ==}
     engines: {node: '>=16.9.0'}
 
-  hono@5.0.2:
-    resolution: {integrity: sha512-vaAqPgcBs82Oe037YZbFX8gzufCZ6iUQWuRRbAdOI1Gw2CWXaJ0Ytdi0BAFyiKfMn6t7HimkOWtpldE9ne547w==}
+  hono@5.0.3:
+    resolution: {integrity: sha512-2xMH6gh8+aX9cAOtx+IflNZIwEHP5tvs7ENACWW07kyAIAdSqKl3XkfcTvZLfIgmAuPvhOSVcCW6toMOMpHANw==}
     engines: {node: '>=22.12.0'}
 
   http-errors@2.0.1:
@@ -3208,27 +3208,27 @@ snapshots:
       protobufjs: 7.6.6
       yargs: 17.7.3
 
-  '@hono/mcp@0.4.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@5.0.2))(hono@5.0.2)(zod@4.6.7)':
+  '@hono/mcp@0.4.0(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@5.0.3))(hono@5.0.3)(zod@4.6.7)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
-      hono: 5.0.2
-      hono-rate-limiter: 0.5.4(hono@5.0.2)
+      hono: 5.0.3
+      hono-rate-limiter: 0.5.4(hono@5.0.3)
       pkce-challenge: 5.0.2
       zod: 4.6.7
 
-  '@hono/node-server@2.1.11(hono@4.13.26)':
+  '@hono/node-server@2.1.12(hono@4.13.26)':
     dependencies:
       hono: 4.13.26
 
-  '@hono/node-server@2.1.11(hono@5.0.2)':
+  '@hono/node-server@2.1.12(hono@5.0.3)':
     dependencies:
-      hono: 5.0.2
+      hono: 5.0.3
 
-  '@hono/otel@1.4.1(hono@5.0.2)':
+  '@hono/otel@1.4.1(hono@5.0.3)':
     dependencies:
       '@opentelemetry/api': 1.10.0
       '@opentelemetry/semantic-conventions': 1.45.0
-      hono: 5.0.2
+      hono: 5.0.3
 
   '@img/colour@1.1.0': {}
 
@@ -3409,7 +3409,7 @@ snapshots:
 
   '@modelcontextprotocol/sdk@1.32.2(zod@4.6.7)':
     dependencies:
-      '@hono/node-server': 2.1.11(hono@4.13.26)
+      '@hono/node-server': 2.1.12(hono@4.13.26)
       ajv: 8.20.0
       ajv-formats: 3.0.1
       content-type: 1.0.5
@@ -4385,13 +4385,13 @@ snapshots:
 
   help-me@5.0.0: {}
 
-  hono-rate-limiter@0.5.4(hono@5.0.2):
+  hono-rate-limiter@0.5.4(hono@5.0.3):
     dependencies:
-      hono: 5.0.2
+      hono: 5.0.3
 
   hono@4.13.26: {}
 
-  hono@5.0.2: {}
+  hono@5.0.3: {}
 
   http-errors@2.0.1:
     dependencies:
