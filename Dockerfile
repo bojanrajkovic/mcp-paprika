@@ -3,7 +3,7 @@
 # ─── Stage 1: builder ────────────────────────────────────────────────────────
 # Full Debian-based Node image so corepack/pnpm and TypeScript compilation
 # have all the tools they need.
-FROM node:26.15.1-bookworm-slim@sha256:83b11e2ee6dd5f53333df2d3ac948dc22e66696cc9c9ab2070ec87edda58db4b AS builder
+FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS builder
 
 WORKDIR /app
 
@@ -42,7 +42,7 @@ RUN mkdir -p /opt/data/config /opt/data/cache
 # A separate install with --prod produces a node_modules tree without dev
 # dependencies (TypeScript, vitest, oxlint, etc.) — keeps the runtime image
 # small.
-FROM node:26.15.1-bookworm-slim@sha256:83b11e2ee6dd5f53333df2d3ac948dc22e66696cc9c9ab2070ec87edda58db4b AS prod-deps
+FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS prod-deps
 
 WORKDIR /app
 RUN corepack enable
