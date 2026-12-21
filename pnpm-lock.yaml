@@ -198,7 +198,7 @@ importers:
         specifier: ^1.4.1
         version: 1.4.1(hono@5.0.3)
       '@modelcontextprotocol/sdk':
-        specifier: ^1.32.2
+        specifier: ^1.32.3
         version: 1.32.3(zod@4.6.7)
       '@opentelemetry/api':
         specifier: ^1.10.0
