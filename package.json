@@ -99,7 +99,7 @@
     "esbuild-svelte": "0.9.5",
     "fast-check": "4.11.1",
     "lefthook": "2.3.3",
-    "msw": "3.0.11",
+    "msw": "3.0.12",
     "oxfmt": "0.83.0",
     "oxlint": "1.98.0",
     "prettier": "3.10.3",
