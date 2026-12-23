@@ -196,10 +196,10 @@ describe("Configuration loading", () => {
   describe("Startup timeouts (PAPRIKA_REQUEST_TIMEOUT, PAPRIKA_SYNC_BOOT_TIMEOUT)", () => {
     const validBase = { paprika: { email: "user@test.com", password: "secret" } };
 
-    it("default to 20s per request and 15s for the boot sync", () => {
+    it("default to 12s per request and 10s for the boot sync", () => {
       const config = paprikaConfigSchema.parse(validBase);
-      expect(config.paprika.requestTimeout).toBe(20_000);
-      expect(config.sync.bootTimeout).toBe(15_000);
+      expect(config.paprika.requestTimeout).toBe(12_000);
+      expect(config.sync.bootTimeout).toBe(10_000);
     });
 
     it("route their env vars and parse durations", () => {

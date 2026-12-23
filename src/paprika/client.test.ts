@@ -382,7 +382,7 @@ describe("PaprikaClient", () => {
       const client = new PaprikaClient("test@example.com", "password", undefined, { requestTimeoutMs: 50 });
       const error = (await client.listRecipes())._unsafeUnwrapErr();
 
-      expect(error.message).toContain("timed out after 50 ms");
+      expect(error.message).toContain("timed out after 50ms");
     });
 
     it("applies to login too, retrying a stalled authenticate()", async () => {

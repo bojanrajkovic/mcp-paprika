@@ -13,6 +13,10 @@ import {
   type IRetryContext,
   retry,
   type RetryPolicy,
+  TaskCancelledError,
+  timeout,
+  type TimeoutPolicy,
+  TimeoutStrategy,
   wrap,
 } from "cockatiel";
 import { errAsync, okAsync, ResultAsync } from "neverthrow";
@@ -75,12 +79,11 @@ function operationFromUrl(url: string): string {
 
 // Concurrency for the N+1 recipe fetch during sync (see PaprikaClient constructor).
 const DEFAULT_RECIPE_FETCH_CONCURRENCY = 5;
-const DEFAULT_REQUEST_TIMEOUT_MS = 20_000;
+const DEFAULT_REQUEST_TIMEOUT_MS = 12_000;
+// Floor for the two POSTs that carry image bytes: a full-size photo on a slow uplink
+// can legitimately outlast the deadline that suits a small JSON read.
+const PHOTO_UPLOAD_TIMEOUT_MS = 60_000;
 
-/** True for the DOMException `fetch` rejects with when its `signal` times out or aborts. */
-function isAbortError(error: unknown): error is DOMException {
-  return error instanceof DOMException && (error.name === "TimeoutError" || error.name === "AbortError");
-}
 // Above this, raising concurrency trades reliability for speed against a single origin
 // (429s, breaker trips); we allow it but warn (#174).
 const RECOMMENDED_MAX_RECIPE_FETCH_CONCURRENCY = 20;
@@ -285,7 +288,8 @@ export class PaprikaClient {
   private readonly _recipesBulkhead: ReturnType<typeof bulkhead>;
   private readonly log: Logger;
   private readonly retryPolicy: RetryPolicy;
-  private readonly requestTimeoutMs: number;
+  private readonly requestTimeout: TimeoutPolicy;
+  private readonly uploadTimeout: TimeoutPolicy;
   private readonly breakerPolicy: CircuitBreakerPolicy;
   private readonly resilience: IPolicy<IRetryContext, never>;
 
@@ -296,7 +300,12 @@ export class PaprikaClient {
     opts?: { readonly recipeFetchConcurrency?: number; readonly requestTimeoutMs?: number },
   ) {
     this.log = log ?? SILENT_LOG;
-    this.requestTimeoutMs = opts?.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+    // Per-ATTEMPT deadlines, applied inside the retry policy: a timed-out attempt throws
+    // TaskCancelledError, which retry and breaker both handle like a network failure.
+    // Aggressive, so a fetch or body read that ignores its signal still can't hang us.
+    const requestTimeoutMs = opts?.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+    this.requestTimeout = timeout(requestTimeoutMs, TimeoutStrategy.Aggressive);
+    this.uploadTimeout = timeout(Math.max(requestTimeoutMs, PHOTO_UPLOAD_TIMEOUT_MS), TimeoutStrategy.Aggressive);
 
     // Cold-start sync fetches recipes N+1 (listRecipes then getRecipe per recipe),
     // throttled by this bulkhead. Configurable so a large library can go faster (#174);
@@ -311,14 +320,15 @@ export class PaprikaClient {
       );
     }
     this._recipesBulkhead = bulkhead(recipeFetchConcurrency, Number.MAX_SAFE_INTEGER);
-    this.retryPolicy = retry(handleType(TransientHTTPError).orType(NetworkRetryableError), {
+    const transient = handleType(TransientHTTPError).orType(NetworkRetryableError).orType(TaskCancelledError);
+    this.retryPolicy = retry(transient, {
       maxAttempts: 3,
       backoff: new ExponentialBackoff({
         initialDelay: 500,
         maxDelay: 10_000,
       }),
     });
-    this.breakerPolicy = circuitBreaker(handleType(TransientHTTPError).orType(NetworkRetryableError), {
+    this.breakerPolicy = circuitBreaker(transient, {
       halfOpenAfter: 30_000,
       breaker: new ConsecutiveBreaker(5),
     });
@@ -364,32 +374,24 @@ export class PaprikaClient {
     observeBulkhead("paprika", this._recipesBulkhead);
   }
 
-  private timeoutError(cause: DOMException): TypeError {
-    return new TypeError(`request timed out after ${this.requestTimeoutMs.toString()} ms`, { cause });
-  }
-
   authenticate(): ResultAsync<void, PaprikaClientError> {
     // One authentication attempt. Classifies failures the same way request()
     // does so the shared retry policy can tell transient blips (retry) from a
     // real auth rejection (fail fast).
-    const attempt = async (): Promise<void> => {
+    const attempt = async (signal: AbortSignal): Promise<void> => {
       let response: Response;
       try {
         response = await fetch(AUTH_URL, {
           method: "POST",
           body: new URLSearchParams({ email: this.email, password: this.password }),
-          signal: AbortSignal.timeout(this.requestTimeoutMs),
+          signal,
         });
       } catch (error) {
         // undici throws a bare TypeError for network-level failures (DNS, TCP
         // reset, TLS handshake). Mark it retryable so a transient blip at
         // startup backs off and retries instead of crashlooping the process (#158).
-        // A per-attempt timeout is the same kind of blip.
         if (error instanceof TypeError) {
           throw new NetworkRetryableError(error);
-        }
-        if (isAbortError(error)) {
-          throw new NetworkRetryableError(this.timeoutError(error));
         }
         throw error;
       }
@@ -417,16 +419,22 @@ export class PaprikaClient {
     // are exhausted, the mapper surfaces a clean PaprikaAuthError (preserving
     // the underlying cause) rather than the internal retry marker.
     return traceResultAsync(getTracer(), "paprika.login", { attributes: PAPRIKA_CLIENT_ATTR }, () =>
-      ResultAsync.fromPromise(this.retryPolicy.execute(attempt), (error) => {
-        if (error instanceof NetworkRetryableError) {
-          return new PaprikaAuthError("Authentication failed (network error)", { cause: error.cause });
-        }
-        if (error instanceof TransientHTTPError) {
-          return new PaprikaAuthError(`Authentication failed (HTTP ${error.status.toString()})`, { cause: error });
-        }
-        if (error instanceof PaprikaError) return error;
-        return new PaprikaError(toMessage(error), { cause: error });
-      }),
+      ResultAsync.fromPromise(
+        this.retryPolicy.execute(() => this.requestTimeout.execute(({ signal }) => attempt(signal))),
+        (error) => {
+          if (error instanceof TaskCancelledError) {
+            return new PaprikaAuthError("Authentication failed (timed out)", { cause: error });
+          }
+          if (error instanceof NetworkRetryableError) {
+            return new PaprikaAuthError("Authentication failed (network error)", { cause: error.cause });
+          }
+          if (error instanceof TransientHTTPError) {
+            return new PaprikaAuthError(`Authentication failed (HTTP ${error.status.toString()})`, { cause: error });
+          }
+          if (error instanceof PaprikaError) return error;
+          return new PaprikaError(toMessage(error), { cause: error });
+        },
+      ),
     );
   }
 
@@ -673,11 +681,11 @@ export class PaprikaClient {
 
     // 1. Recipe POST carrying the thumbnail.
     const recipeForm = this.buildPhotoFormData(recipePayload, thumbnail, thumbnailFilename, "data.gz");
-    return this.request("POST", `${API_BASE}/recipe/${hashed.uid}/`, z.boolean(), recipeForm)
+    return this.request("POST", `${API_BASE}/recipe/${hashed.uid}/`, z.boolean(), recipeForm, this.uploadTimeout)
       .andThen(() => {
         // 2. Photo POST carrying the full image.
         const photoForm = this.buildPhotoFormData(photoToApiPayload(photo), full, photo.filename, "file");
-        return this.request("POST", `${API_BASE}/photo/${photo.uid}/`, z.boolean(), photoForm);
+        return this.request("POST", `${API_BASE}/photo/${photo.uid}/`, z.boolean(), photoForm, this.uploadTimeout);
       })
       .andThen(() => {
         // 3. Recipe re-POST (confirm), matching the app's captured sequence.
@@ -763,8 +771,9 @@ export class PaprikaClient {
     url: string,
     schema: ZodType<T, unknown>,
     body?: FormData | URLSearchParams,
+    deadline: TimeoutPolicy = this.requestTimeout,
   ): ResultAsync<T, PaprikaClientError> {
-    const execute = async (ctx: IRetryContext): Promise<T> => {
+    const execute = async (ctx: IRetryContext, signal: AbortSignal): Promise<T> => {
       const attempt = ctx.attempt + 1;
       const t0 = performance.now();
 
@@ -775,8 +784,7 @@ export class PaprikaClient {
         headers["Authorization"] = `Bearer ${this.token}`;
       }
 
-      // Per-attempt deadline: a stalled request would otherwise hang the caller forever.
-      const fetchInit: RequestInit = { method, headers, signal: AbortSignal.timeout(this.requestTimeoutMs) };
+      const fetchInit: RequestInit = { method, headers, signal };
       if (body !== undefined) {
         fetchInit.body = body;
       }
@@ -791,9 +799,6 @@ export class PaprikaClient {
         // circuit-breaker treatment as 5xx HTTP responses.
         if (error instanceof TypeError) {
           throw new NetworkRetryableError(error);
-        }
-        if (isAbortError(error)) {
-          throw new NetworkRetryableError(this.timeoutError(error));
         }
         throw error;
       }
@@ -848,7 +853,11 @@ export class PaprikaClient {
     // The throw-based cockatiel protocol ends here: one resilience-governed run,
     // converted onto the Result rail, with the 401 token-refresh retry expressed
     // as an orElse re-run instead of a catch + rethrow ladder.
-    const run = (): ResultAsync<T, unknown> => ResultAsync.fromPromise(this.resilience.execute(execute), (e) => e);
+    const run = (): ResultAsync<T, unknown> =>
+      ResultAsync.fromPromise(
+        this.resilience.execute((ctx) => deadline.execute(({ signal }) => execute(ctx, signal))),
+        (e) => e,
+      );
 
     // The LOGICAL operation span: one per request() call, covering every retry
     // attempt, the backoff waits between them, and the 401 re-auth re-run — the

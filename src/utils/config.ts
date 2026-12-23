@@ -204,7 +204,7 @@ export const paprikaConfigSchema = z
         // hold a request open ~60s before answering 429; without a deadline a stalled
         // socket hangs the caller (and the boot sync) indefinitely. A timeout is retried
         // like any other network error.
-        requestTimeout: durationField.pipe(z.number().min(1000, "must be at least 1s")).prefault("20s"),
+        requestTimeout: durationField.pipe(z.number().min(1000, "must be at least 1s")).prefault("12s"),
       }),
     ),
     sync: z
@@ -226,7 +226,7 @@ export const paprikaConfigSchema = z
         // anyway (the cycle then finishes in the background). Stores are hydrated from the
         // disk cache before the cycle starts, so tools can serve while it finishes; this
         // keeps a slow Paprika API from outlasting the MCP client's startup timeout.
-        bootTimeout: durationField.prefault("15s"),
+        bootTimeout: durationField.prefault("10s"),
       })
       .prefault({}),
     // Directories `upload_recipe_photo` may read `{ path }` sources from. Empty (the
