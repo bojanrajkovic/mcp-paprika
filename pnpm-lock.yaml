@@ -190,7 +190,7 @@ importers:
         version: 0.1.0(temporal-polyfill@1.0.9)
       '@hono/mcp':
         specifier: 0.4.0
-        version: 0.4.0(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@5.0.3))(hono@5.0.3)(zod@4.6.7)
+        version: 0.4.0(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(hono-rate-limiter@0.5.5(hono@5.0.3))(hono@5.0.3)(zod@4.6.7)
       '@hono/node-server':
         specifier: 2.1.13
         version: 2.1.13(hono@5.0.3)
@@ -255,8 +255,8 @@ importers:
         specifier: 5.0.3
         version: 5.0.3
       hono-rate-limiter:
-        specifier: ^0.5.4
-        version: 0.5.4(hono@5.0.3)
+        specifier: ^0.5.5
+        version: 0.5.5(hono@5.0.3)
       ipaddr.js:
         specifier: ^2.5.0
         version: 2.5.0
@@ -2052,10 +2052,10 @@ packages:
   help-me@5.0.0:
     resolution: {integrity: sha512-7xgomUX6ADmcYzFik0HzAxh/73YlKR9bmFzf51CZwR+b6YtzU2m0u49hQCqV6SvlqIqsaxovfwdvbnsw3b/zpg==}
 
-  hono-rate-limiter@0.5.4:
-    resolution: {integrity: sha512-P3/cscAmz1hA+MuM+Hn9gP/EyO2zWv2aXIFkVYuLZkPzrPa4oaWdVCS94vyDlsNBgeMnE/Hr2+LznIKQxrF0ng==}
+  hono-rate-limiter@0.5.5:
+    resolution: {integrity: sha512-ukmCVpYmc70QNetah5FzMoHRVEp9JvqqpONm1G1GycWdvQ4q6vl0r53S5HTkNlIcue/On/u3FY6k/0+pWwPfzA==}
     peerDependencies:
-      hono: ^4.10.8
+      hono: ^4.10.8 || ^5.0.0
       unstorage: ^1.17.3
     peerDependenciesMeta:
       unstorage:
@@ -3208,11 +3208,11 @@ snapshots:
       protobufjs: 7.6.6
       yargs: 17.7.3
 
-  '@hono/mcp@0.4.0(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@5.0.3))(hono@5.0.3)(zod@4.6.7)':
+  '@hono/mcp@0.4.0(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(hono-rate-limiter@0.5.5(hono@5.0.3))(hono@5.0.3)(zod@4.6.7)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.3(zod@4.6.7)
       hono: 5.0.3
-      hono-rate-limiter: 0.5.4(hono@5.0.3)
+      hono-rate-limiter: 0.5.5(hono@5.0.3)
       pkce-challenge: 5.0.2
       zod: 4.6.7
 
@@ -4386,7 +4386,7 @@ snapshots:
 
   help-me@5.0.0: {}
 
-  hono-rate-limiter@0.5.4(hono@5.0.3):
+  hono-rate-limiter@0.5.5(hono@5.0.3):
     dependencies:
       hono: 5.0.3
 
