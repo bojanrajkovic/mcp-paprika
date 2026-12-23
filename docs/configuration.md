@@ -125,6 +125,18 @@ none of the server's tools):
   and the agent can retry. Set it to `0s` to never wait, or raise it if you would rather
   start late than serve cached data.
 
+### Logging in to Paprika
+
+Paprika throttles its login endpoint, so the server logs in as rarely as it can:
+
+- The bearer token is cached in `paprika-token.json` in the cache directory (mode `0600`,
+  keyed by a hash of the account email) and reused across restarts. An expired token is
+  replaced on the first HTTP 401. Your password is never written. Delete the file to force
+  a fresh login.
+- After a failed login, requests fail fast with the same error for a while instead of trying
+  again: 5 minutes when Paprika says "Too many attempts", 15 minutes for rejected
+  credentials, 30 seconds for a network failure.
+
 ### Photo uploads from local files
 
 `upload_recipe_photo` can read an image straight from disk with `source: { path }`, for

@@ -1,12 +1,15 @@
 import { createRequire } from "node:module";
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { err, ok } from "neverthrow";
 import pino, { type Logger } from "pino";
 
 import type { PaprikaConfig } from "../utils/config.js";
 import type { Notifier } from "./notifier.js";
 
 import { PaprikaClient } from "../paprika/client.js";
+import { PaprikaLoginThrottledError } from "../paprika/errors.js";
+import { diskTokenCache } from "../paprika/token-cache.js";
 import { setDiagLogTarget } from "../telemetry/scope.js";
 import { BRANDING, iconSvgDataUri } from "../utils/branding.js";
 import { unwrapAtBoot } from "../utils/errors.js";
@@ -62,20 +65,25 @@ export async function buildInfraBase(
   setDiagLogTarget(pino({ ...PINO_BASE, level: logOptions.level }, primary));
   log.info({ transport: config.transport }, "mcp-paprika starting");
 
+  const cacheDir = getCacheDir();
+  const clientLog = log.child({ component: "paprika-client" });
+  const client = new PaprikaClient(config.paprika.email, config.paprika.password, clientLog, {
+    recipeFetchConcurrency: config.sync.recipeFetchConcurrency,
+    requestTimeoutMs: config.paprika.requestTimeout,
+    tokenCache: diskTokenCache(cacheDir, config.paprika.email, clientLog),
+    loginOnDemand: true,
+  });
   log.info("authenticating with paprika");
-  const client = new PaprikaClient(
-    config.paprika.email,
-    config.paprika.password,
-    log.child({ component: "paprika-client" }),
-    {
-      recipeFetchConcurrency: config.sync.recipeFetchConcurrency,
-      requestTimeoutMs: config.paprika.requestTimeout,
-    },
-  );
-  unwrapAtBoot(await client.authenticate(), "paprika authentication");
-  log.info("authenticated with paprika");
+  // A throttled login is not bad credentials, and exiting would have a supervisor restart
+  // us straight into another attempt. Serve cached data; requests log in once it clears.
+  const authenticated = (await client.ensureAuthenticated()).orElse((error) => {
+    if (!(error instanceof PaprikaLoginThrottledError)) return err(error);
+    log.warn({ err: error }, "paprika login throttled; starting on cached data");
+    return ok(undefined);
+  });
+  unwrapAtBoot(authenticated, "paprika authentication");
 
-  return { log, client, cacheDir: getCacheDir() };
+  return { log, client, cacheDir };
 }
 
 /**

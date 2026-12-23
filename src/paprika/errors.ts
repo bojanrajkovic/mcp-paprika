@@ -48,6 +48,28 @@ export class PaprikaAuthError extends PaprikaError {
 }
 
 /**
+ * Login refused because of too many recent attempts, not because of the credentials.
+ * Paprika reports this as HTTP 200 with an `{ error }` body. Unlike its parent, it is
+ * recoverable: waiting fixes it, and trying again right away makes it worse.
+ */
+export class PaprikaLoginThrottledError extends PaprikaAuthError {
+  constructor(message: string, options?: ErrorOptions) {
+    super(`Paprika is rate-limiting logins: ${message}`, options);
+    this.name = "PaprikaLoginThrottledError";
+  }
+}
+
+/**
+ * True when Paprika itself refused the credentials. An auth error with a cause wraps a
+ * network, timeout or 5xx failure instead, which says nothing about the credentials.
+ */
+export function isCredentialRejection(error: PaprikaClientError): boolean {
+  return (
+    error instanceof PaprikaAuthError && !(error instanceof PaprikaLoginThrottledError) && error.cause === undefined
+  );
+}
+
+/**
  * Error thrown when an HTTP request to the Paprika API fails.
  * Captures the HTTP status code and endpoint for debugging.
  *
