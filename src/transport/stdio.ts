@@ -4,7 +4,8 @@ import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
 import type { PaprikaConfig } from "../utils/config.js";
 
 import { GeneratedImageStore } from "../features/generated-image-store.js";
-import { buildKernel } from "../kernel/registry.js";
+import { buildKernel, registeredModules } from "../kernel/registry.js";
+import { PaprikaCredentialsRejectedError } from "../paprika/errors.js";
 import { buildBrandedServer, buildInfraBase } from "../server/build.js";
 import { createIndexEvents } from "../server/index-events.js";
 import { createServerRef, singleServerNotifier } from "../server/notifier.js";
@@ -55,34 +56,24 @@ export async function startStdio(config: PaprikaConfig): Promise<TransportHandle
   const serverRef = createServerRef();
   const notifier = singleServerNotifier(serverRef.get);
 
-  // buildInfraBase authenticates the client (the #158 fast-fail) and resolves the
-  // logger + cache dir; buildKernel then constructs every module and runs the initial
-  // sync internally, so cold-start vector indexing happens against a populated recipe
-  // store. The initial cycle's notifications no-op (serverRef is unset until below).
-  const { log, client, cacheDir } = await buildInfraBase(config, notifier);
+  // Nothing here may wait on the network before the transport connects. An MCP client
+  // gives a server a fixed time to answer (often 30-60s) and drops all its tools past
+  // that, while Paprika can stall a login or a sync for longer. So: build from the disk
+  // cache, connect, and only then log in and sync (below).
+  const { log, client, cacheDir } = await buildInfraBase(config, notifier, { deferLogin: true });
   const indexEvents = createIndexEvents(log);
   const generatedImageStore = new GeneratedImageStore();
-  const kernel = await buildKernel({ client, cacheDir, notifier, log, config, indexEvents, generatedImageStore });
+  const kernel = await buildKernel(
+    { client, cacheDir, notifier, log, config, indexEvents, generatedImageStore },
+    registeredModules(),
+    { deferBoot: true },
+  );
 
   const server = buildBrandedServer();
   kernel.registerAll(server);
   serverRef.set(server);
 
   const tlog = log.child({ component: "transport-stdio" });
-
-  // The interval loop runs its first cycle immediately (then waits), so — combined
-  // with buildKernel's initial cycle — startup syncs twice. The cycle keeps the local
-  // cache warm; its results are discarded (no resource-list notification to fan out).
-  const loop = config.sync.enabled
-    ? runSyncLoop(async () => {
-        return (await kernel.syncOnce()).outcome;
-      }, config.sync.interval)
-    : null;
-  if (loop !== null) {
-    tlog.info({ intervalMs: config.sync.interval }, "sync engine started");
-  } else {
-    tlog.info("background sync disabled");
-  }
 
   tlog.info("connecting stdio transport");
 
@@ -130,6 +121,7 @@ export async function startStdio(config: PaprikaConfig): Promise<TransportHandle
   // boundary question — see docs/telemetry.md); a SIGKILL loses the point,
   // as it loses any final metric.
   let sessionEnded = false;
+  let loop: ReturnType<typeof runSyncLoop> | null = null;
   const endSession = (): void => {
     if (sessionEnded) return;
     sessionEnded = true;
@@ -161,11 +153,38 @@ export async function startStdio(config: PaprikaConfig): Promise<TransportHandle
   };
   process.stdin.once("end", onStdinClosed);
   process.stdin.once("close", onStdinClosed);
-  // TOCTOU guard: if the client vanished during the kernel build / initial
-  // sync, the pipe's end/close fired before these listeners attached and
-  // nothing re-delivers them — observe the terminal state directly instead.
+  // TOCTOU guard: if the client vanished during the kernel build, the pipe's end/close
+  // fired before these listeners attached and nothing re-delivers them — observe the
+  // terminal state directly instead.
   // The endSession/shutdownTelemetry latches make a doubled signal harmless.
   if (process.stdin.readableEnded || process.stdin.destroyed) onStdinClosed();
+
+  // Now the network: the initial sync (its first request logs in), then the interval loop.
+  // The loop runs its first cycle immediately, so startup syncs twice. Until the first
+  // sync lands, tools answer from the disk cache, or "not yet synced" if it is empty.
+  void (async () => {
+    const loginError = (await client.ensureAuthenticated()).match(
+      () => undefined,
+      (err) => err,
+    );
+    if (loginError instanceof PaprikaCredentialsRejectedError) {
+      // The #158 fast-fail, moved after connect: waiting can't fix a wrong password.
+      tlog.fatal({ err: loginError }, "paprika rejected the credentials; exiting");
+      endSession();
+      await shutdownTelemetry();
+      process.exit(1);
+    }
+    // Anything else can clear up by itself, and later requests log in again.
+    if (loginError !== undefined) tlog.warn({ err: loginError }, "paprika login failed; serving cached data");
+    await kernel.runBoot();
+    if (sessionEnded) return;
+    if (!config.sync.enabled) {
+      tlog.info("background sync disabled");
+      return;
+    }
+    loop = runSyncLoop(async () => (await kernel.syncOnce()).outcome, config.sync.interval);
+    tlog.info({ intervalMs: config.sync.interval }, "sync engine started");
+  })();
 
   return {
     async shutdown() {

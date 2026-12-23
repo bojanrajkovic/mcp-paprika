@@ -97,6 +97,15 @@ describe("buildKernel boot deadline", () => {
     expect(order).toEqual(["sync:start", "sync:end", "index", "sync:start", "sync:end"]);
   });
 
+  it("with deferBoot, syncs only once runBoot is called, and only once however often it is", async () => {
+    const order: string[] = [];
+    const kernel = await buildKernel(infra(), [gatedModule(Promise.resolve(), order)], { deferBoot: true });
+    expect(order).toEqual([]);
+
+    await Promise.all([kernel.runBoot(), kernel.runBoot()]);
+    expect(order).toEqual(["sync:start", "sync:end", "index"]);
+  });
+
   it("serializes cycles so a later cycle waits for the background boot cycle", async () => {
     const order: string[] = [];
     let release!: () => void;
