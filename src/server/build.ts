@@ -43,10 +43,14 @@ Orientation:
  * via `unwrapAtBoot`, whereas `syncOnce()` swallows everything), so it stays
  * OUTSIDE the kernel (#158). The transports assemble the full kernel `Infra` from
  * this base plus `notifier`, `config`, `indexEvents`, and `generatedImageStore`.
+ *
+ * `deferLogin` skips the login, and with it the fast-fail: stdio must connect its
+ * transport before touching the network, and applies the fast-fail itself afterwards.
  */
 export async function buildInfraBase(
   config: PaprikaConfig,
   notifier: Notifier,
+  options: { readonly deferLogin?: boolean } = {},
 ): Promise<{ log: Logger; client: PaprikaClient; cacheDir: string }> {
   const logOptions: LoggerOptions = {
     transport: config.transport,
@@ -73,6 +77,9 @@ export async function buildInfraBase(
     tokenCache: diskTokenCache(cacheDir, config.paprika.email, clientLog),
     loginOnDemand: true,
   });
+  // The client logs in on the first request that needs a token.
+  if (options.deferLogin === true) return { log, client, cacheDir };
+
   log.info("authenticating with paprika");
   // Only rejected credentials abort: waiting can't fix those. Exiting on anything else (a
   // stall, an outage, throttling) would have a supervisor restart us straight into another
