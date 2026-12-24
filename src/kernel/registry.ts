@@ -354,6 +354,8 @@ export interface Kernel {
    * that passed `deferBoot` needs it, since otherwise {@link buildKernel} already ran it.
    */
   runBoot(): Promise<void>;
+  /** Whether any sync cycle since startup has succeeded. */
+  hasSynced(): boolean;
 }
 
 export interface BuildKernelOptions {
@@ -453,8 +455,13 @@ export async function buildKernel(
   // (see the boot deadline below) when the interval loop fires its first cycle, and two
   // reconciles of the same store must never overlap.
   let lastCycle: Promise<unknown> = Promise.resolve();
+  let synced = false;
   const syncOnce: typeof runCycle = (trigger) => {
-    const cycle = lastCycle.then(() => runCycle(trigger));
+    const cycle = lastCycle.then(async () => {
+      const result = await runCycle(trigger);
+      synced ||= result.outcome === "ok";
+      return result;
+    });
     lastCycle = cycle.catch(() => undefined);
     return cycle;
   };
@@ -478,11 +485,13 @@ export async function buildKernel(
     bootOp.end();
   };
   let bootWork: Promise<void> | undefined;
+  let bootSettled: Promise<void> | undefined;
   const runBoot = (): Promise<void> => {
     bootWork ??= startBootWork();
-    return bootWork.catch((cause: unknown) => {
+    bootSettled ??= bootWork.catch((cause: unknown) => {
       infra.log.error({ err: cause }, "startup work failed in background");
     });
+    return bootSettled;
   };
 
   if (options.deferBoot !== true) {
@@ -521,5 +530,6 @@ export async function buildKernel(
     flushAll,
     syncOnce,
     runBoot,
+    hasSynced: () => synced,
   };
 }

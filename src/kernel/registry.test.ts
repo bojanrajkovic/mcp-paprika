@@ -1,4 +1,4 @@
-import { okAsync, ResultAsync } from "neverthrow";
+import { errAsync, okAsync, ResultAsync } from "neverthrow";
 import { describe, expect, it } from "vitest";
 
 import type { ErasedModule, Infra } from "./registry.js";
@@ -104,6 +104,22 @@ describe("buildKernel boot deadline", () => {
 
     await Promise.all([kernel.runBoot(), kernel.runBoot()]);
     expect(order).toEqual(["sync:start", "sync:end", "index"]);
+  });
+
+  it("hasSynced() turns true once a cycle succeeds, not when one merely runs", async () => {
+    let result: ResultAsync<void, Error> = errAsync(new Error("paprika down"));
+    const flaky = {
+      id: "flaky",
+      dependsOn: [],
+      build: async () => ({ state: {}, api: {}, tools: [], syncs: [{ tier: "core", reconcile: () => result }] }),
+    } as unknown as ErasedModule;
+
+    const kernel = await buildKernel(infra(), [flaky]);
+    expect(kernel.hasSynced()).toBe(false);
+
+    result = okAsync(undefined);
+    await kernel.syncOnce();
+    expect(kernel.hasSynced()).toBe(true);
   });
 
   it("serializes cycles so a later cycle waits for the background boot cycle", async () => {

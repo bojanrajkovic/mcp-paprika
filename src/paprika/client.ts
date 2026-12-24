@@ -432,6 +432,12 @@ export class PaprikaClient {
     return this.token === null ? this.sharedLogin(true) : okAsync(undefined);
   }
 
+  /** How much longer requests will fail because Paprika throttled a login; 0 when they won't. */
+  loginThrottledForMs(): number {
+    if (!(this.loginFailure?.error instanceof PaprikaLoginThrottledError)) return 0;
+    return Math.max(0, this.loginFailure.until - Date.now());
+  }
+
   /** Replace a token Paprika answered 401 to, unless another request already has. */
   private refreshToken(rejectedToken: string | null): ResultAsync<void, PaprikaClientError> {
     return this.token !== null && this.token !== rejectedToken ? okAsync(undefined) : this.sharedLogin(false);

@@ -1,6 +1,42 @@
 import { scheduler } from "node:timers/promises";
 
+import type { Logger } from "pino";
+
+import type { Kernel } from "../kernel/registry.js";
 import type { SyncOutcome } from "../kernel/sync.js";
+import type { PaprikaClient } from "../paprika/client.js";
+
+export interface SyncLoopOptions {
+  /** Stop after the first `ok` cycle. */
+  readonly untilSynced?: boolean;
+  /** How much longer Paprika logins are on hold, or 0 (see {@link nextSyncPace}). */
+  readonly loginThrottledForMs?: () => number;
+}
+
+/**
+ * Start syncing in the background once the boot work is under way. With background sync
+ * disabled, this only retries the initial sync until one succeeds, so a login throttled
+ * at startup doesn't leave the tools "not yet synced" until a restart (#698).
+ */
+export function startBackgroundSync(
+  kernel: Pick<Kernel, "syncOnce" | "runBoot" | "hasSynced">,
+  client: Pick<PaprikaClient, "loginThrottledForMs">,
+  sync: { readonly enabled: boolean; readonly interval: number },
+  log: Logger,
+): { stop(): void } {
+  const syncOnce = async (): Promise<SyncOutcome> => (await kernel.syncOnce()).outcome;
+  const loginThrottledForMs = (): number => client.loginThrottledForMs();
+  if (sync.enabled) {
+    log.info({ intervalMs: sync.interval }, "sync engine started");
+    return runSyncLoop(syncOnce, sync.interval, { loginThrottledForMs });
+  }
+  log.info("background sync disabled");
+  const syncUnlessBootDid = async (): Promise<SyncOutcome> => {
+    await kernel.runBoot();
+    return kernel.hasSynced() ? "ok" : syncOnce();
+  };
+  return runSyncLoop(syncUnlessBootDid, sync.interval, { loginThrottledForMs, untilSynced: true });
+}
 
 /**
  * The background sync interval driver. The kernel exposes only `syncOnce()`; this
@@ -17,7 +53,11 @@ import type { SyncOutcome } from "../kernel/sync.js";
  * does), so the first loop iteration is a second sync. The loop is fire-and-forget
  * (not awaited), so it never blocks the transport's `connect()`.
  */
-export function runSyncLoop(onCycle: () => Promise<SyncOutcome>, intervalMs: number): { stop(): void } {
+export function runSyncLoop(
+  onCycle: () => Promise<SyncOutcome>,
+  intervalMs: number,
+  options: SyncLoopOptions = {},
+): { stop(): void } {
   const ac = new AbortController();
   const { signal } = ac;
   void (async (): Promise<void> => {
@@ -30,7 +70,8 @@ export function runSyncLoop(onCycle: () => Promise<SyncOutcome>, intervalMs: num
         // Defensive: onCycle (kernel.syncOnce) should never throw, but a thrown
         // error must not kill the loop or escape as an unhandled rejection.
       }
-      const next = nextSyncPace(pace, outcome, intervalMs);
+      if (options.untilSynced === true && outcome === "ok") return;
+      const next = nextSyncPace(pace, outcome, intervalMs, options.loginThrottledForMs?.());
       pace = next.pace;
       try {
         await scheduler.wait(next.delayMs, { signal });
@@ -56,6 +97,9 @@ export const PARTIAL_RETRY_MS = 60_000;
 /** The zero-progress pass, in a row, on which a converging loop gives up and falls back to the interval. */
 export const MAX_CONVERGING_MISSES = 3;
 
+/** Margin past the end of a login cooldown, so a timer firing early can't land inside it. */
+const LOGIN_COOLDOWN_MARGIN_MS = 1_000;
+
 /**
  * Where the loop is. `converging`: catching up on a partially-applied sync, retrying
  * every {@link PARTIAL_RETRY_MS} and counting zero-progress passes in a row. `steady`:
@@ -77,13 +121,21 @@ export const BOOT_PACE: SyncPace = { kind: "converging", misses: 0 };
  * rate limit again) before falling back. Each partial pass lands more, so this ends.
  * An `ok` cycle settles to the interval, and a steady loop keeps the interval for any
  * failure, so an outage or bad credentials don't speed it up.
+ *
+ * While Paprika is throttling logins, every cycle fails without reaching it, so a
+ * converging loop waits out `loginThrottledForMs` rather than spend its tries there
+ * (#698). The tries still count, so a throttle that never lifts ends in the interval.
  */
 export function nextSyncPace(
   pace: SyncPace,
   outcome: SyncOutcome,
   intervalMs: number,
+  loginThrottledForMs = 0,
 ): { readonly pace: SyncPace; readonly delayMs: number } {
-  const fastMs = Math.min(PARTIAL_RETRY_MS, intervalMs);
+  const fastMs = Math.max(
+    Math.min(PARTIAL_RETRY_MS, intervalMs),
+    loginThrottledForMs > 0 ? loginThrottledForMs + LOGIN_COOLDOWN_MARGIN_MS : 0,
+  );
   if (outcome === "ok") return { pace: { kind: "steady" }, delayMs: intervalMs };
   if (outcome === "core_partial") return { pace: { kind: "converging", misses: 0 }, delayMs: fastMs };
   if (pace.kind === "converging" && pace.misses + 1 < MAX_CONVERGING_MISSES) {
