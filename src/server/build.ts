@@ -8,7 +8,7 @@ import type { PaprikaConfig } from "../utils/config.js";
 import type { Notifier } from "./notifier.js";
 
 import { PaprikaClient } from "../paprika/client.js";
-import { PaprikaLoginThrottledError } from "../paprika/errors.js";
+import { PaprikaCredentialsRejectedError } from "../paprika/errors.js";
 import { diskTokenCache } from "../paprika/token-cache.js";
 import { setDiagLogTarget } from "../telemetry/scope.js";
 import { BRANDING, iconSvgDataUri } from "../utils/branding.js";
@@ -39,7 +39,7 @@ Orientation:
 /**
  * The pre-kernel bootstrap shared by both transports: build the logger, emit the
  * startup record, authenticate the Paprika client, and resolve the cache dir. This
- * is the real fast-fail for bad credentials (an `authenticate()` err aborts boot
+ * is the real fast-fail for bad credentials (a rejected login aborts boot
  * via `unwrapAtBoot`, whereas `syncOnce()` swallows everything), so it stays
  * OUTSIDE the kernel (#158). The transports assemble the full kernel `Infra` from
  * this base plus `notifier`, `config`, `indexEvents`, and `generatedImageStore`.
@@ -74,11 +74,12 @@ export async function buildInfraBase(
     loginOnDemand: true,
   });
   log.info("authenticating with paprika");
-  // A throttled login is not bad credentials, and exiting would have a supervisor restart
-  // us straight into another attempt. Serve cached data; requests log in once it clears.
+  // Only rejected credentials abort: waiting can't fix those. Exiting on anything else (a
+  // stall, an outage, throttling) would have a supervisor restart us straight into another
+  // round of attempts. Serve cached data instead; requests log in once it clears.
   const authenticated = (await client.ensureAuthenticated()).orElse((error) => {
-    if (!(error instanceof PaprikaLoginThrottledError)) return err(error);
-    log.warn({ err: error }, "paprika login throttled; starting on cached data");
+    if (error instanceof PaprikaCredentialsRejectedError) return err(error);
+    log.warn({ err: error }, "paprika login failed; starting on cached data");
     return ok(undefined);
   });
   unwrapAtBoot(authenticated, "paprika authentication");

@@ -49,14 +49,17 @@ This split is not cosmetic; the two halves disagree on encoding:
 
 - **Login is form-encoded.** Credentials go up as `application/x-www-form-urlencoded`,
   not JSON and not multipart. The endpoint returns a bearer token that authorizes
-  all subsequent v2 requests.
+  all subsequent v2 requests. Login is throttled, and the refusal comes
+  back as HTTP 200 with `{ "error": { "message": "Too many attempts" } }`. The wording for
+  a wrong password hasn't been captured.
 - **Everything else is gzipped multipart.** v2 writes do not send JSON bodies
   directly; see below.
 
 Authentication is also the one place where the resilience policy is deliberately
 _thinner_ than on data requests: it retries transient blips but does not arm the
-circuit breaker, because startup auth is one-shot rather than a hot path, and a
-real credential rejection should fail fast rather than trip a breaker.
+circuit breaker, because a real credential rejection should fail fast rather than
+trip a breaker. Unlike a data request, it never retries a 429, since more attempts are
+exactly what is being throttled. A failed login starts a cooldown instead.
 
 ## The v2 write envelope: gzipped multipart, never raw JSON
 

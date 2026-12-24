@@ -131,11 +131,15 @@ Paprika throttles its login endpoint, so the server logs in as rarely as it can:
 
 - The bearer token is cached in `paprika-token.json` in the cache directory (mode `0600`,
   keyed by a hash of the account email) and reused across restarts. An expired token is
-  replaced on the first HTTP 401. Your password is never written. Delete the file to force
-  a fresh login.
+  replaced on the first HTTP 401. Your password is never written.
+- While there is a cached token, a wrong password isn't caught at startup. It shows up when
+  the token expires and the next login is refused. To check a new password right away, delete
+  the file and restart.
 - After a failed login, requests fail fast with the same error for a while instead of trying
-  again: 5 minutes when Paprika says "Too many attempts", 15 minutes for rejected
-  credentials, 30 seconds for a network failure.
+  again: 5 minutes when Paprika is throttling logins, 15 minutes for rejected credentials,
+  30 seconds for anything else, such as a timeout or an outage.
+- Rejected credentials stop the server at startup. After any other login failure it starts on
+  cached data and logs in later.
 
 ### Photo uploads from local files
 

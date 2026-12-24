@@ -8,7 +8,7 @@ import { useTempDir } from "../../test/support/disk-caches.js";
 import { useMswServer } from "../../test/support/msw.js";
 import { SILENT_LOG } from "../utils/log.js";
 import { PaprikaClient } from "./client.js";
-import { PaprikaAuthError, PaprikaLoginThrottledError } from "./errors.js";
+import { PaprikaAuthError, PaprikaCredentialsRejectedError, PaprikaLoginThrottledError } from "./errors.js";
 import { diskTokenCache } from "./token-cache.js";
 
 const AUTH_URL = "https://paprikaapp.com/api/v1/account/login/";
@@ -74,6 +74,17 @@ describe("login on demand", () => {
   });
 });
 
+describe("a token refused right after login", () => {
+  it("doesn't log in again for every request", async () => {
+    const paprika = mockPaprika(issue, () => "never-valid");
+    const client = makeClient();
+    for (let i = 0; i < 5; i++) {
+      expect((await client.listRecipes())._unsafeUnwrapErr()).toBeInstanceOf(PaprikaAuthError);
+    }
+    expect(paprika.logins()).toBe(2);
+  });
+});
+
 describe("throttled login (HTTP 200 with an error body)", () => {
   it("fails fast without another login until the cooldown passes, then recovers", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -92,15 +103,55 @@ describe("throttled login (HTTP 200 with an error body)", () => {
     expect(paprika.logins()).toBe(2);
   });
 
-  it("reports any other error body as an auth failure, not a throttle", async () => {
-    mockPaprika(
-      () => HttpResponse.json({ error: { code: 0, message: "Invalid email or password" } }),
+  it("treats HTTP 429 as a throttle on the first attempt, without retrying", async () => {
+    const paprika = mockPaprika(
+      () => new HttpResponse(null, { status: 429 }),
       () => "",
     );
-    const error = (await makeClient().ensureAuthenticated())._unsafeUnwrapErr();
-    expect(error).toBeInstanceOf(PaprikaAuthError);
-    expect(error).not.toBeInstanceOf(PaprikaLoginThrottledError);
-    expect(error.message).toContain("Invalid email or password");
+    expect((await makeClient().ensureAuthenticated())._unsafeUnwrapErr()).toBeInstanceOf(PaprikaLoginThrottledError);
+    expect(paprika.logins()).toBe(1);
+  });
+});
+
+describe("login failure classification", () => {
+  const body = (message: string, code = 200): Response =>
+    HttpResponse.json({ error: { code: 0, message } }, { status: code });
+  const status = (code: number): Response => new HttpResponse(null, { status: code });
+  const MINUTE = 60_000;
+
+  it.each([
+    ["HTTP 401", () => status(401), PaprikaCredentialsRejectedError, 15 * MINUTE],
+    ["HTTP 403", () => status(403), PaprikaCredentialsRejectedError, 15 * MINUTE],
+    ["a body blaming the password", () => body("Invalid password"), PaprikaCredentialsRejectedError, 15 * MINUTE],
+    ["HTTP 429", () => status(429), PaprikaLoginThrottledError, 5 * MINUTE],
+    ["a throttle body", () => body("Too many attempts"), PaprikaLoginThrottledError, 5 * MINUTE],
+    [
+      "a throttle body naming the password",
+      () => body("Too many password attempts"),
+      PaprikaLoginThrottledError,
+      5 * MINUTE,
+    ],
+    ["a 403 with a throttle body", () => body("Too many attempts", 403), PaprikaLoginThrottledError, 5 * MINUTE],
+    ["a 400 blaming the password", () => body("Invalid password", 400), PaprikaCredentialsRejectedError, 15 * MINUTE],
+    ["HTTP 400", () => status(400), PaprikaAuthError, MINUTE / 2],
+    ["HTTP 504", () => status(504), PaprikaAuthError, MINUTE / 2],
+    ["an unrecognized body", () => body("Something went wrong, please try again"), PaprikaAuthError, MINUTE / 2],
+  ])("%s", async (_name, respond, errorClass, cooldownMs) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const paprika = mockPaprika(respond, () => "");
+    const client = makeClient();
+    const failedAt = Date.now();
+
+    // Exact class: the subclasses are what callers act on, so a plain failure must not be one.
+    expect((await client.ensureAuthenticated())._unsafeUnwrapErr().constructor).toBe(errorClass);
+
+    vi.setSystemTime(failedAt + cooldownMs - 1);
+    await client.ensureAuthenticated();
+    expect(paprika.logins()).toBe(1);
+
+    vi.setSystemTime(failedAt + cooldownMs);
+    await client.ensureAuthenticated();
+    expect(paprika.logins()).toBe(2);
   });
 });
 
