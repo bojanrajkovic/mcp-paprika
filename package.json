@@ -46,7 +46,7 @@
   },
   "dependencies": {
     "@bojanrajkovic/go-duration": "^0.1.0",
-    "@hono/mcp": "0.4.0",
+    "@hono/mcp": "0.4.1",
     "@hono/node-server": "2.1.13",
     "@hono/otel": "^1.4.1",
     "@modelcontextprotocol/sdk": "^1.32.3",
@@ -67,7 +67,7 @@
     "cockatiel": "^4.0.0",
     "dotenv": "^18.0.10",
     "env-paths": "^4.0.0",
-    "hono": "5.0.3",
+    "hono": "5.0.4",
     "hono-rate-limiter": "^0.5.5",
     "ipaddr.js": "^2.5.0",
     "jose": "^6.3.1",
