@@ -108,16 +108,6 @@ register(
         reindexPendingLatch().addCallback((result) => {
           result.observe(reconcilePending ? 1 : 0);
         });
-        (await reconcile()).match(
-          () => undefined,
-          (err) => {
-            reconcilePending = true;
-            discoverLog.error(
-              { err },
-              "vector index error during startup reconcile; will retry on the next sync cycle",
-            );
-          },
-        );
 
         // The single re-index channel: recipe writes and the recipe/category reconciles
         // emit here; discover
@@ -167,6 +157,19 @@ register(
             }
           })();
         });
+
+        // After the subscription, not before: under stdio tools are already serving, and a
+        // write landing while this awaits the embedder must not have its event dropped.
+        (await reconcile()).match(
+          () => undefined,
+          (err) => {
+            reconcilePending = true;
+            discoverLog.error(
+              { err },
+              "vector index error during startup reconcile; will retry on the next sync cycle",
+            );
+          },
+        );
 
         discoverLog.info("semantic search enabled");
       },

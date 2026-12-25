@@ -1,12 +1,15 @@
 import { createRequire } from "node:module";
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { err, ok } from "neverthrow";
 import pino, { type Logger } from "pino";
 
 import type { PaprikaConfig } from "../utils/config.js";
 import type { Notifier } from "./notifier.js";
 
 import { PaprikaClient } from "../paprika/client.js";
+import { PaprikaCredentialsRejectedError } from "../paprika/errors.js";
+import { diskTokenCache } from "../paprika/token-cache.js";
 import { setDiagLogTarget } from "../telemetry/scope.js";
 import { BRANDING, iconSvgDataUri } from "../utils/branding.js";
 import { unwrapAtBoot } from "../utils/errors.js";
@@ -36,14 +39,18 @@ Orientation:
 /**
  * The pre-kernel bootstrap shared by both transports: build the logger, emit the
  * startup record, authenticate the Paprika client, and resolve the cache dir. This
- * is the real fast-fail for bad credentials (an `authenticate()` err aborts boot
+ * is the real fast-fail for bad credentials (a rejected login aborts boot
  * via `unwrapAtBoot`, whereas `syncOnce()` swallows everything), so it stays
  * OUTSIDE the kernel (#158). The transports assemble the full kernel `Infra` from
  * this base plus `notifier`, `config`, `indexEvents`, and `generatedImageStore`.
+ *
+ * `deferLogin` skips the login, and with it the fast-fail: stdio must connect its
+ * transport before touching the network, and applies the fast-fail itself afterwards.
  */
 export async function buildInfraBase(
   config: PaprikaConfig,
   notifier: Notifier,
+  options: { readonly deferLogin?: boolean } = {},
 ): Promise<{ log: Logger; client: PaprikaClient; cacheDir: string }> {
   const logOptions: LoggerOptions = {
     transport: config.transport,
@@ -62,20 +69,29 @@ export async function buildInfraBase(
   setDiagLogTarget(pino({ ...PINO_BASE, level: logOptions.level }, primary));
   log.info({ transport: config.transport }, "mcp-paprika starting");
 
-  log.info("authenticating with paprika");
-  const client = new PaprikaClient(
-    config.paprika.email,
-    config.paprika.password,
-    log.child({ component: "paprika-client" }),
-    {
-      recipeFetchConcurrency: config.sync.recipeFetchConcurrency,
-      requestTimeoutMs: config.paprika.requestTimeout,
-    },
-  );
-  unwrapAtBoot(await client.authenticate(), "paprika authentication");
-  log.info("authenticated with paprika");
+  const cacheDir = getCacheDir();
+  const clientLog = log.child({ component: "paprika-client" });
+  const client = new PaprikaClient(config.paprika.email, config.paprika.password, clientLog, {
+    recipeFetchConcurrency: config.sync.recipeFetchConcurrency,
+    requestTimeoutMs: config.paprika.requestTimeout,
+    tokenCache: diskTokenCache(cacheDir, config.paprika.email, clientLog),
+    loginOnDemand: true,
+  });
+  // The client logs in on the first request that needs a token.
+  if (options.deferLogin === true) return { log, client, cacheDir };
 
-  return { log, client, cacheDir: getCacheDir() };
+  log.info("authenticating with paprika");
+  // Only rejected credentials abort: waiting can't fix those. Exiting on anything else (a
+  // stall, an outage, throttling) would have a supervisor restart us straight into another
+  // round of attempts. Serve cached data instead; requests log in once it clears.
+  const authenticated = (await client.ensureAuthenticated()).orElse((error) => {
+    if (error instanceof PaprikaCredentialsRejectedError) return err(error);
+    log.warn({ err: error }, "paprika login failed; starting on cached data");
+    return ok(undefined);
+  });
+  unwrapAtBoot(authenticated, "paprika authentication");
+
+  return { log, client, cacheDir };
 }
 
 /**

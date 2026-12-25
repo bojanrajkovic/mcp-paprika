@@ -19,7 +19,7 @@ import {
   TimeoutStrategy,
   wrap,
 } from "cockatiel";
-import { errAsync, okAsync, ResultAsync } from "neverthrow";
+import { err, errAsync, ok, okAsync, type Result, ResultAsync } from "neverthrow";
 import type { Logger } from "pino";
 import { z } from "zod";
 import type { ZodType } from "zod";
@@ -38,6 +38,7 @@ import type { RecipeUid } from "../domains/recipe/ids.js";
 import type { Photo } from "../domains/recipe/photo/types.js";
 import type { Recipe, RecipeEntry } from "../domains/recipe/types.js";
 import type { PaprikaClientError } from "./errors.js";
+import type { TokenCache } from "./token-cache.js";
 
 import { AisleSchema } from "../domains/aisle/types.js";
 import { GroceryIngredientSchema } from "../domains/grocery/grocery-ingredient/types.js";
@@ -57,7 +58,13 @@ import { traceResultAsync } from "../telemetry/trace-result.js";
 import { CircuitOpenError } from "../utils/errors.js";
 import { SILENT_LOG, toMessage } from "../utils/log.js";
 import { AuthResponseSchema } from "./auth-response.js";
-import { PaprikaAPIError, PaprikaAuthError, PaprikaError } from "./errors.js";
+import {
+  PaprikaAPIError,
+  PaprikaAuthError,
+  PaprikaCredentialsRejectedError,
+  PaprikaError,
+  PaprikaLoginThrottledError,
+} from "./errors.js";
 import { computeRecipeHash } from "./recipe-hash.js";
 
 const AUTH_URL = "https://paprikaapp.com/api/v1/account/login/";
@@ -109,7 +116,8 @@ class NetworkRetryableError extends Error {
 }
 
 class TokenExpiredError extends Error {
-  constructor() {
+  /** `rejectedToken` is the token the 401'd request carried, so a refresh can tell if it was already replaced. */
+  constructor(readonly rejectedToken: string | null) {
     super("Token expired");
     this.name = "TokenExpiredError";
   }
@@ -146,6 +154,34 @@ function toClientError(error: unknown, url: string): PaprikaClientError {
 const ERROR_ENVELOPE_SCHEMA = z.object({
   error: z.object({ code: z.number().optional(), message: z.string() }),
 });
+
+/** Matches the login endpoint's throttle message ("Too many attempts"), sent as HTTP 200. */
+const LOGIN_THROTTLED_MESSAGE = /too many|rate.?limit|throttl/i;
+/**
+ * Matches an error body that blames the credentials. We have no capture of Paprika's exact
+ * wording, so a message matching neither pattern is treated as a failure that may pass.
+ */
+const CREDENTIALS_REJECTED_MESSAGE = /password|credential|(?:invalid|incorrect) (?:e-?mail|login|user)/i;
+
+/** Classify an `{ error }` body from the login endpoint. Throttling first: it may mention the password too. */
+function loginRefusal(message: string): PaprikaAuthError {
+  if (LOGIN_THROTTLED_MESSAGE.test(message)) return new PaprikaLoginThrottledError(message);
+  const text = `Authentication failed: ${message}`;
+  return CREDENTIALS_REJECTED_MESSAGE.test(message)
+    ? new PaprikaCredentialsRejectedError(text)
+    : new PaprikaAuthError(text);
+}
+
+// How long on-demand logins fail fast with the last error instead of hitting the login
+// endpoint again. Without this, every tool call and every reconcile of a sync cycle would
+// make its own attempt while login is down, which is what gets an account throttled.
+const LOGIN_COOLDOWN_MS = { throttled: 5 * 60_000, rejected: 15 * 60_000, transient: 30_000 } as const;
+
+function loginCooldownMs(error: PaprikaClientError): number {
+  if (error instanceof PaprikaLoginThrottledError) return LOGIN_COOLDOWN_MS.throttled;
+  if (error instanceof PaprikaCredentialsRejectedError) return LOGIN_COOLDOWN_MS.rejected;
+  return LOGIN_COOLDOWN_MS.transient;
+}
 
 /** Matches Paprika's not-found error messages ("Recipe not found.", etc.). */
 const NOT_FOUND_MESSAGE = /not found/i;
@@ -285,6 +321,11 @@ function groceryIngredientToApiPayload(ingredient: Readonly<GroceryIngredient>):
 
 export class PaprikaClient {
   private token: string | null = null;
+  /** The login in progress, shared by every caller that needs one. */
+  private pendingLogin: Promise<Result<void, PaprikaClientError>> | null = null;
+  private loginFailure: { readonly error: PaprikaClientError; readonly until: number } | null = null;
+  private readonly tokenCache: TokenCache | undefined;
+  private readonly loginOnDemand: boolean;
   private readonly _recipesBulkhead: ReturnType<typeof bulkhead>;
   private readonly log: Logger;
   private readonly retryPolicy: RetryPolicy;
@@ -297,9 +338,18 @@ export class PaprikaClient {
     private readonly email: string,
     private readonly password: string,
     log?: Logger,
-    opts?: { readonly recipeFetchConcurrency?: number; readonly requestTimeoutMs?: number },
+    opts?: {
+      readonly recipeFetchConcurrency?: number;
+      readonly requestTimeoutMs?: number;
+      /** Persists the bearer token so a restart doesn't have to log in. */
+      readonly tokenCache?: TokenCache;
+      /** Let a request made before any login perform one, rather than go out unauthenticated. */
+      readonly loginOnDemand?: boolean;
+    },
   ) {
     this.log = log ?? SILENT_LOG;
+    this.tokenCache = opts?.tokenCache;
+    this.loginOnDemand = opts?.loginOnDemand ?? false;
     // Per-ATTEMPT deadlines, applied inside the retry policy: a timed-out attempt throws
     // TaskCancelledError, which retry and breaker both handle like a network failure.
     // Aggressive, so a fetch or body read that ignores its signal still can't hang us.
@@ -374,6 +424,54 @@ export class PaprikaClient {
     observeBulkhead("paprika", this._recipesBulkhead);
   }
 
+  /**
+   * Make sure there is a token to send, preferring the one cached by an earlier process
+   * over a login. A cached token may have expired: the first 401 replaces it.
+   */
+  ensureAuthenticated(): ResultAsync<void, PaprikaClientError> {
+    return this.token === null ? this.sharedLogin(true) : okAsync(undefined);
+  }
+
+  /** Replace a token Paprika answered 401 to, unless another request already has. */
+  private refreshToken(rejectedToken: string | null): ResultAsync<void, PaprikaClientError> {
+    return this.token !== null && this.token !== rejectedToken ? okAsync(undefined) : this.sharedLogin(false);
+  }
+
+  /** Single-flight login with a cooldown after failure. */
+  private sharedLogin(useCache: boolean): ResultAsync<void, PaprikaClientError> {
+    this.pendingLogin ??= this.loginOnce(useCache).finally(() => {
+      this.pendingLogin = null;
+    });
+    return new ResultAsync(this.pendingLogin);
+  }
+
+  private async loginOnce(useCache: boolean): Promise<Result<void, PaprikaClientError>> {
+    if (useCache && this.tokenCache !== undefined) {
+      const cached = (await this.tokenCache.load()).unwrapOr(null);
+      if (cached !== null) {
+        this.token = cached;
+        this.log.info({}, "using cached paprika token");
+        return ok(undefined);
+      }
+    }
+    if (this.loginFailure !== null && Date.now() < this.loginFailure.until) return err(this.loginFailure.error);
+    return this.authenticate()
+      .map(() => {
+        this.loginFailure = null;
+      })
+      .mapErr((error) => this.startLoginCooldown(error));
+  }
+
+  /**
+   * Hold off logins for a while. Besides a failed login, this covers a login that worked
+   * but whose token is refused anyway: without it, every request would log in again.
+   */
+  private startLoginCooldown(error: PaprikaClientError): PaprikaClientError {
+    this.loginFailure = { error, until: Date.now() + loginCooldownMs(error) };
+    return error;
+  }
+
+  /** Log in now, unconditionally. Everything but tests wants {@link ensureAuthenticated}. */
   authenticate(): ResultAsync<void, PaprikaClientError> {
     // One authentication attempt. Classifies failures the same way request()
     // does so the shared retry policy can tell transient blips (retry) from a
@@ -397,15 +495,29 @@ export class PaprikaClient {
       }
 
       if (!response.ok) {
-        // Transient upstream failures (5xx / 429) are worth retrying; a real
-        // auth rejection (401/403, bad credentials) is not — fail fast.
+        // Unlike request(), never retry a 429 here: more attempts are what login throttling
+        // counts. Other transient upstream failures are worth retrying, and a real auth
+        // rejection is not.
+        if (response.status === 429) throw new PaprikaLoginThrottledError("HTTP 429");
         if (RETRYABLE_STATUSES.has(response.status)) {
           throw new TransientHTTPError(response.status);
         }
-        throw new PaprikaAuthError(`Authentication failed (HTTP ${response.status.toString()})`);
+        // The body can be more specific than the status: a 403 may be a throttle, and a
+        // 400 may blame the password.
+        const body = ERROR_ENVELOPE_SCHEMA.safeParse(await response.json().catch(() => undefined));
+        const refusal = body.success ? loginRefusal(body.data.error.message) : undefined;
+        if (refusal instanceof PaprikaLoginThrottledError) throw refusal;
+        const message = `Authentication failed (HTTP ${response.status.toString()})`;
+        if (response.status === 401 || response.status === 403) throw new PaprikaCredentialsRejectedError(message);
+        throw refusal ?? new PaprikaAuthError(message);
       }
 
       const json: unknown = await response.json();
+      // Without this, a throttled login reads as an opaque ZodError.
+      const errorEnvelope = ERROR_ENVELOPE_SCHEMA.safeParse(json);
+      if (errorEnvelope.success) {
+        throw loginRefusal(errorEnvelope.data.error.message);
+      }
       const data = AuthResponseSchema.parse(json);
       this.token = data.result.token;
     };
@@ -414,7 +526,7 @@ export class PaprikaClient {
     // backoff) so a transient network/5xx failure at startup retries instead of
     // failing on the first blip. The circuit breaker is intentionally NOT
     // applied — startup auth is one-shot, not a hot path. Non-retryable errors
-    // (PaprikaAuthError on bad creds, ZodError on a malformed body) are not
+    // (any PaprikaAuthError, or a ZodError on a malformed body) are not
     // matched by the policy and escape immediately. Once the bounded retries
     // are exhausted, the mapper surfaces a clean PaprikaAuthError (preserving
     // the underlying cause) rather than the internal retry marker.
@@ -434,6 +546,8 @@ export class PaprikaClient {
           if (error instanceof PaprikaError) return error;
           return new PaprikaError(toMessage(error), { cause: error });
         },
+      ).andThen(() =>
+        this.token !== null && this.tokenCache !== undefined ? this.tokenCache.save(this.token) : okAsync(undefined),
       ),
     );
   }
@@ -780,8 +894,9 @@ export class PaprikaClient {
       this.log.debug({ method, url, attempt }, "paprika request start");
 
       const headers: Record<string, string> = {};
-      if (this.token) {
-        headers["Authorization"] = `Bearer ${this.token}`;
+      const { token } = this;
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
       }
 
       const fetchInit: RequestInit = { method, headers, signal };
@@ -814,7 +929,7 @@ export class PaprikaClient {
 
         if (status === 401) {
           this.log.info({ method, url, attempt, status }, "paprika 401, re-authenticating");
-          throw new TokenExpiredError();
+          throw new TokenExpiredError(token);
         }
 
         const err = new PaprikaAPIError("Request failed", status, url);
@@ -859,6 +974,9 @@ export class PaprikaClient {
         (e) => e,
       );
 
+    const login = (): ResultAsync<void, unknown> =>
+      this.loginOnDemand ? this.ensureAuthenticated() : okAsync(undefined);
+
     // The LOGICAL operation span: one per request() call, covering every retry
     // attempt, the backoff waits between them, and the 401 re-auth re-run — the
     // latency the caller actually experiences. The per-attempt HTTP spans come
@@ -870,21 +988,23 @@ export class PaprikaClient {
       `paprika.${operationFromUrl(url)}`,
       { attributes: { ...PAPRIKA_CLIENT_ATTR, [ATTR_HTTP_REQUEST_METHOD]: method } },
       () =>
-        run().orElse((error) => {
-          if (error instanceof TokenExpiredError) {
-            if (!this.token) {
-              return errAsync(new PaprikaAuthError("Authentication required (HTTP 401)"));
+        login()
+          .andThen(run)
+          .orElse((error) => {
+            if (error instanceof TokenExpiredError) {
+              if (!this.token) {
+                return errAsync(new PaprikaAuthError("Authentication required (HTTP 401)"));
+              }
+              return this.refreshToken(error.rejectedToken).andThen(() =>
+                run().mapErr((retryError) =>
+                  retryError instanceof TokenExpiredError
+                    ? this.startLoginCooldown(new PaprikaAuthError("Authentication failed after re-auth (HTTP 401)"))
+                    : toClientError(retryError, url),
+                ),
+              );
             }
-            return this.authenticate().andThen(() =>
-              run().mapErr((retryError) =>
-                retryError instanceof TokenExpiredError
-                  ? new PaprikaAuthError("Authentication failed after re-auth (HTTP 401)")
-                  : toClientError(retryError, url),
-              ),
-            );
-          }
-          return errAsync(toClientError(error, url));
-        }),
+            return errAsync(toClientError(error, url));
+          }),
     );
   }
 }

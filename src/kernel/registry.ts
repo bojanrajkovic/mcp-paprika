@@ -348,6 +348,21 @@ export interface Kernel {
    * every external caller is the interval path and takes the default.
    */
   syncOnce(trigger?: SyncTrigger): Promise<SyncCycle>;
+  /**
+   * Run the boot work: the initial sync cycle, then every `onIndexReady` hook. Never
+   * rejects; a failure is logged. Runs once, however often it is called. Only a caller
+   * that passed `deferBoot` needs it, since otherwise {@link buildKernel} already ran it.
+   */
+  runBoot(): Promise<void>;
+}
+
+export interface BuildKernelOptions {
+  /**
+   * Return as soon as the modules are built and hydrated from disk, before any network
+   * call, and leave the boot work to {@link Kernel.runBoot}. stdio uses this to connect
+   * its transport first.
+   */
+  readonly deferBoot?: boolean;
 }
 
 interface Built {
@@ -365,11 +380,13 @@ interface Built {
  * Build the kernel: (0) construct every module in dependency order — each `.state`
  * factory hydrates its own cache, so "all built" ⇒ "all caches warm"; then (1) run
  * the initial sync cycle; then (2) run every module's `onIndexReady` hook. Returns
- * a per-session registrar. Defaults to the self-registered modules.
+ * a per-session registrar. Defaults to the self-registered modules. With `deferBoot`,
+ * steps (1) and (2) wait for {@link Kernel.runBoot}.
  */
 export async function buildKernel(
   infra: Infra,
   modules: ReadonlyArray<ErasedModule> = registeredModules(),
+  options: BuildKernelOptions = {},
 ): Promise<Kernel> {
   const order = topoSort(modules);
   const apis = new Map<string, unknown>();
@@ -442,49 +459,53 @@ export async function buildKernel(
     return cycle;
   };
 
-  // Boot: construct → run the INITIAL sync cycle → run the post-sync onIndexReady
-  // hook. The initial cycle gates the hook, so e.g. the vector index builds against
-  // already-synced stores. The interval loop just calls `syncOnce` repeatedly. The
-  // startup breadcrumb (#158) brackets the cycle: a failure logs `sync failed`
-  // (error) from the driver in ./sync.ts.
-  infra.log.info("running initial sync");
-  // The initial cycle's results are intentionally discarded — the interval driver
-  // re-syncs immediately to keep the cache warm, and nothing consumes a cycle's results.
-  //
-  // Boot waits for the cycle at most `sync.bootTimeout`. Stores are already hydrated
-  // from the disk cache, and the stdio transport only connects once buildKernel
-  // returns, so a slow Paprika API (it can hold a request ~60s before a 429) would
-  // otherwise outlast the MCP client's startup timeout and the server's tools would
-  // never load. Past the deadline the cycle (and the onIndexReady hook after it)
-  // finishes in the background; a failure there is logged rather than failing boot.
-  const bootWork = inBoot(async () => {
-    await syncOnce("boot");
-    // Span name kept verbatim as "boot.phase index" (pre-collapse dashboards key on it).
-    await tracePromise(getTracer(), "boot.phase index", {}, async () => {
-      for (const b of built) {
-        if (b.onIndexReady !== undefined) await b.onIndexReady(bootCtxOf(b));
-      }
+  // Boot work: the INITIAL sync cycle, then the post-sync onIndexReady hook. The cycle
+  // gates the hook, so e.g. the vector index builds against already-synced stores. The
+  // cycle's results are intentionally discarded: the interval driver re-syncs right away
+  // and nothing consumes them. The startup breadcrumb (#158) brackets the cycle: a failure
+  // logs `sync failed` (error) from the driver in ./sync.ts.
+  const startBootWork = async (): Promise<void> => {
+    infra.log.info("running initial sync");
+    await inBoot(async () => {
+      await syncOnce("boot");
+      // Span name kept verbatim as "boot.phase index" (pre-collapse dashboards key on it).
+      await tracePromise(getTracer(), "boot.phase index", {}, async () => {
+        for (const b of built) {
+          if (b.onIndexReady !== undefined) await b.onIndexReady(bootCtxOf(b));
+        }
+      });
     });
-  });
-  const bootTimeoutMs = infra.config.sync.bootTimeout;
-  let deadline: ReturnType<typeof setTimeout> | undefined;
-  const finishedInTime = await Promise.race([
-    bootWork.then(() => true),
-    new Promise<false>((resolve) => {
-      deadline = setTimeout(() => resolve(false), bootTimeoutMs);
-    }),
-  ]).finally(() => clearTimeout(deadline));
-  if (finishedInTime) {
     bootOp.end();
-  } else {
-    infra.log.warn({ timeoutMs: bootTimeoutMs }, "initial sync still running; continuing in background");
-    void bootWork.then(
-      () => {
-        bootOp.end();
-        infra.log.info("initial sync finished in background");
-      },
-      (cause: unknown) => infra.log.error({ err: cause }, "initial sync failed in background"),
-    );
+  };
+  let bootWork: Promise<void> | undefined;
+  const runBoot = (): Promise<void> => {
+    bootWork ??= startBootWork();
+    return bootWork.catch((cause: unknown) => {
+      infra.log.error({ err: cause }, "startup work failed in background");
+    });
+  };
+
+  if (options.deferBoot !== true) {
+    // Wait for the boot work at most `sync.bootTimeout`: Paprika can hold a request ~60s
+    // before a 429, and the stores are already hydrated from disk. Past the deadline it
+    // finishes in the background. A failure within the deadline still fails boot.
+    bootWork = startBootWork();
+    const bootTimeoutMs = infra.config.sync.bootTimeout;
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    const finishedInTime = await Promise.race([
+      bootWork.then(() => true),
+      new Promise<false>((resolve) => {
+        deadline = setTimeout(() => resolve(false), bootTimeoutMs);
+      }),
+    ]).finally(() => clearTimeout(deadline));
+    if (!finishedInTime) {
+      infra.log.warn({ timeoutMs: bootTimeoutMs }, "initial sync still running; continuing in background");
+      void runBoot();
+      void bootWork.then(
+        () => infra.log.info("initial sync finished in background"),
+        () => undefined, // logged by runBoot
+      );
+    }
   }
 
   return {
@@ -499,5 +520,6 @@ export async function buildKernel(
     },
     flushAll,
     syncOnce,
+    runBoot,
   };
 }

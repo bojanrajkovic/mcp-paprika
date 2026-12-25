@@ -30,7 +30,7 @@ common to both transports.
 | `PAPRIKA_SYNC_ENABLED`            | No       | `true`    | Enable background sync                                                |
 | `PAPRIKA_SYNC_PENDING_WRITE_TTL`  | No       | `"60s"`   | How long a local write is shielded from sync reconciliation           |
 | `PAPRIKA_SYNC_RECIPE_CONCURRENCY` | No       | `5`       | Concurrent recipe fetches during sync (see note below)                |
-| `PAPRIKA_SYNC_BOOT_TIMEOUT`       | No       | `"10s"`   | How long startup waits for the initial sync (see note below)          |
+| `PAPRIKA_SYNC_BOOT_TIMEOUT`       | No       | `"10s"`   | HTTP only: how long startup waits for the first sync (see below)      |
 | `PAPRIKA_PHOTO_FILE_ROOTS`        | No       | —         | stdio only: directories `upload_recipe_photo` may read files from     |
 | `MCP_TRANSPORT`                   | No       | `"stdio"` | Transport mode: `"stdio"` (CLI clients) or `"http"` (Streamable HTTP) |
 
@@ -110,20 +110,36 @@ and sync retries the rest after a short delay rather than waiting `PAPRIKA_SYNC_
 
 ### Startup and slow Paprika responses
 
-The server runs one sync cycle before it starts accepting MCP connections, so tools see
-fresh data. Paprika occasionally holds a request open for a minute or more before
-answering (often with HTTP 429). Two settings keep that from stalling startup past an MCP
-client's own startup timeout (many clients give up after about 30 seconds and then show
-none of the server's tools):
+Paprika occasionally holds a request open for a minute or more before answering (often
+with HTTP 429).
+
+Under stdio this doesn't delay startup: the server connects and lists its tools straight
+from the on-disk cache, then logs in and syncs in the background. Until that first sync
+finishes, tools answer from the cache, or "not yet synced" if there is none. Rejected
+credentials still end the process.
 
 - `PAPRIKA_REQUEST_TIMEOUT` (default `12s`) aborts any single request attempt, login
-  included, that takes longer. The abort is retried like any other network error. Photo uploads get at
-  least 60s.
-- `PAPRIKA_SYNC_BOOT_TIMEOUT` (default `10s`) caps how long startup waits for that first
-  sync. Past it, the server starts serving from the on-disk cache and the sync finishes in
-  the background. Until it does, tools that need a completed sync answer "not yet synced"
-  and the agent can retry. Set it to `0s` to never wait, or raise it if you would rather
-  start late than serve cached data.
+  included, that takes longer. The abort is retried like any other network error. Photo
+  uploads get at least 60s.
+- `PAPRIKA_SYNC_BOOT_TIMEOUT` (default `10s`) applies to HTTP only, which logs in and syncs
+  before it listens. It caps how long startup waits for the first sync; past it, the server
+  starts on cached data and the sync finishes in the background. `0s` never waits.
+
+### Logging in to Paprika
+
+Paprika throttles its login endpoint, so the server logs in as rarely as it can:
+
+- The bearer token is cached in `paprika-token.json` in the cache directory (mode `0600`,
+  keyed by a hash of the account email) and reused across restarts. An expired token is
+  replaced on the first HTTP 401. Your password is never written.
+- While there is a cached token, a wrong password isn't caught at startup. It shows up when
+  the token expires and the next login is refused. To check a new password right away, delete
+  the file and restart.
+- After a failed login, requests fail fast with the same error for a while instead of trying
+  again: 5 minutes when Paprika is throttling logins, 15 minutes for rejected credentials,
+  30 seconds for anything else, such as a timeout or an outage.
+- Rejected credentials stop the server at startup. After any other login failure it starts on
+  cached data and logs in later.
 
 ### Photo uploads from local files
 
