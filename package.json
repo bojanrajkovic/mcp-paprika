@@ -97,7 +97,7 @@
     "@vitest/coverage-v8": "5.1.2",
     "esbuild": "0.28.2",
     "esbuild-svelte": "0.9.5",
-    "fast-check": "4.11.1",
+    "fast-check": "5.0.1",
     "lefthook": "2.3.3",
     "msw": "3.0.12",
     "oxfmt": "0.83.0",
@@ -107,8 +107,8 @@
     "svelte": "5.61.1",
     "svelte-check": "4.8.1",
     "tsx": "4.23.16",
-    "type-fest": "5.10.0",
-    "typescript": "6.0.3",
+    "type-fest": "6.0.3",
+    "typescript": "7.1.2",
     "vitest": "5.1.2"
   },
   "engines": {
