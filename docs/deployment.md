@@ -144,8 +144,10 @@ Two non-obvious constraints when running the HTTP image in Kubernetes:
   degraded-but-up service. Roll a new image with
   `kubectl -n <namespace> set image deployment/mcp-paprika mcp-paprika=<image>` and watch the
   single pod come up before assuming success.
-- **Startup authentication fails fast.** The server authenticates to the Paprika API once at
-  startup and treats a failure as fatal (it does not retry forever). A _transient_ egress
-  blip to the Paprika API during a rollout can therefore wedge the new pod in
-  `CrashLoopBackOff` even when the image is fine. Before blaming the image, confirm egress to
-  the Paprika API is healthy, then force a fresh pod during a good window.
+- **Only rejected credentials stop startup.** If Paprika refuses the email or password, the
+  server exits, so a pod in `CrashLoopBackOff` with `paprika authentication` in its log needs
+  its Secret fixed. Any other login failure (a timeout, an outage, throttling) logs
+  `paprika login failed; starting on cached data`, and the pod comes up on whatever `/data`
+  holds, logging in again later. A Ready pod therefore doesn't prove Paprika is reachable:
+  check the log for that line after a rollout. Nor does it prove a changed password is right,
+  because a [cached token](configuration.md#logging-in-to-paprika) skips the login.

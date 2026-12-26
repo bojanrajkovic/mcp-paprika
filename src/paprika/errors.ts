@@ -36,14 +36,39 @@ export class PaprikaError extends Error {
 }
 
 /**
- * Error thrown when authentication fails.
- * Indicates that the provided credentials are invalid or expired.
- * Authentication failures are unrecoverable and typically require user intervention.
+ * Error thrown when authentication fails, for any reason. The subclasses name the two
+ * reasons callers act on: {@link PaprikaCredentialsRejectedError} and
+ * {@link PaprikaLoginThrottledError}.
  */
 export class PaprikaAuthError extends PaprikaError {
   constructor(message = "Authentication failed", options?: ErrorOptions) {
     super(message, options);
     this.name = "PaprikaAuthError";
+  }
+}
+
+/**
+ * Paprika refused the email or password: HTTP 401/403 from the login endpoint, or an error
+ * body that says so. Only this error means the credentials are wrong. Every other login
+ * failure (timeout, network, 5xx, throttling, an answer we don't recognize) can clear up by
+ * itself, so only this one may end the process.
+ */
+export class PaprikaCredentialsRejectedError extends PaprikaAuthError {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "PaprikaCredentialsRejectedError";
+  }
+}
+
+/**
+ * Login refused because of too many recent attempts, not because of the credentials.
+ * Paprika reports this as HTTP 429, or as HTTP 200 with an `{ error }` body. Waiting fixes
+ * it, and trying again right away makes it worse.
+ */
+export class PaprikaLoginThrottledError extends PaprikaAuthError {
+  constructor(message: string, options?: ErrorOptions) {
+    super(`Paprika is rate-limiting logins: ${message}`, options);
+    this.name = "PaprikaLoginThrottledError";
   }
 }
 
