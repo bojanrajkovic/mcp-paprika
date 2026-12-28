@@ -7,8 +7,9 @@ FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba5
 
 WORKDIR /app
 
-# Enable corepack so the pnpm version pinned in package.json is used.
-RUN corepack enable
+# Corepack runs the pnpm version pinned in package.json. Node 25 and later
+# ship without corepack, so install it before enabling it.
+RUN npm install -g corepack@0.37.0 && corepack enable
 
 # Install dependencies first for a clean Docker layer cache. The pnpm store
 # cache mount survives across builds and dramatically speeds up `pnpm install`.
@@ -45,7 +46,7 @@ RUN mkdir -p /opt/data/config /opt/data/cache
 FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS prod-deps
 
 WORKDIR /app
-RUN corepack enable
+RUN npm install -g corepack@0.37.0 && corepack enable
 
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     --mount=type=bind,source=package.json,target=package.json \
