@@ -9,7 +9,7 @@ import { PaprikaCredentialsRejectedError } from "../paprika/errors.js";
 import { buildBrandedServer, buildInfraBase } from "../server/build.js";
 import { createIndexEvents } from "../server/index-events.js";
 import { createServerRef, singleServerNotifier } from "../server/notifier.js";
-import { runSyncLoop } from "../server/sync-loop.js";
+import { startBackgroundSync } from "../server/sync-loop.js";
 import { shutdownTelemetry } from "../telemetry/bootstrap.js";
 import { clientAttrs, clientFingerprint, recordClientConnection } from "../telemetry/client-fingerprint.js";
 import { ATTR_MCP_PAPRIKA_TRANSPORT, mcpServerSessionDuration } from "../telemetry/instruments.js";
@@ -121,7 +121,7 @@ export async function startStdio(config: PaprikaConfig): Promise<TransportHandle
   // boundary question — see docs/telemetry.md); a SIGKILL loses the point,
   // as it loses any final metric.
   let sessionEnded = false;
-  let loop: ReturnType<typeof runSyncLoop> | null = null;
+  let loop: ReturnType<typeof startBackgroundSync> | null = null;
   const endSession = (): void => {
     if (sessionEnded) return;
     sessionEnded = true;
@@ -178,12 +178,7 @@ export async function startStdio(config: PaprikaConfig): Promise<TransportHandle
     if (loginError !== undefined) tlog.warn({ err: loginError }, "paprika login failed; serving cached data");
     await kernel.runBoot();
     if (sessionEnded) return;
-    if (!config.sync.enabled) {
-      tlog.info("background sync disabled");
-      return;
-    }
-    loop = runSyncLoop(async () => (await kernel.syncOnce()).outcome, config.sync.interval);
-    tlog.info({ intervalMs: config.sync.interval }, "sync engine started");
+    loop = startBackgroundSync(kernel, client, config.sync, tlog);
   })();
 
   return {

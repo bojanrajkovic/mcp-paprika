@@ -1,11 +1,17 @@
-import { describe, expect, it, vi } from "vitest";
+import { scheduler } from "node:timers/promises";
 
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { SyncOutcome } from "../kernel/sync.js";
+
+import { SILENT_LOG } from "../utils/log.js";
 import {
   BOOT_PACE,
   MAX_CONVERGING_MISSES,
   nextSyncPace,
   PARTIAL_RETRY_MS,
   runSyncLoop,
+  startBackgroundSync,
   type SyncPace,
 } from "./sync-loop.js";
 
@@ -60,6 +66,19 @@ describe("nextSyncPace", () => {
       expect(nextSyncPace(steady, outcome, INTERVAL)).toEqual({ pace: steady, delayMs: INTERVAL });
     },
   );
+
+  it("waits out a login throttle before the next try, and still gives up after the same number of tries", () => {
+    const THROTTLED = 5 * 60_000;
+    let pace: SyncPace = BOOT_PACE;
+    const delays: number[] = [];
+    for (let i = 0; i < MAX_CONVERGING_MISSES; i++) {
+      const next = nextSyncPace(pace, "core_aborted", INTERVAL, THROTTLED);
+      pace = next.pace;
+      delays.push(next.delayMs);
+    }
+    expect(delays).toEqual([THROTTLED + 1_000, THROTTLED + 1_000, INTERVAL]);
+    expect(pace).toEqual(steady);
+  });
 
   it("never retries slower than the interval itself", () => {
     expect(nextSyncPace(steady, "core_partial", 30_000).delayMs).toBe(30_000);
@@ -139,5 +158,72 @@ describe("runSyncLoop", () => {
     // Wait well past the interval — confirm the count is still 1
     await new Promise<void>((r) => setTimeout(r, INTERVAL + 50));
     expect(onCycle.mock.calls.length).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// startBackgroundSync (#698)
+// ---------------------------------------------------------------------------
+
+describe("startBackgroundSync after a login throttled at startup", () => {
+  const MINUTE = 60_000;
+  const INTERVAL = 15 * MINUTE;
+  const THROTTLED_UNTIL = 5 * MINUTE;
+  let handle: { stop(): void } | undefined;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: 0 });
+    // Fake timers don't reach node:timers/promises, which the loop sleeps on.
+    vi.spyOn(scheduler, "wait").mockImplementation(
+      (ms, options) =>
+        new Promise((resolve, reject) => {
+          setTimeout(resolve, ms);
+          options?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+        }),
+    );
+  });
+  afterEach(() => {
+    handle?.stop();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  /** A kernel whose cycles fail until `recoversAt`, recording when each one ran. */
+  function start(enabled: boolean, recoversAt: number): { cycles: number[] } {
+    const cycles: number[] = [];
+    let synced = recoversAt <= 0;
+    const kernel = {
+      runBoot: () => Promise.resolve(),
+      hasSynced: () => synced,
+      syncOnce: () => {
+        cycles.push(Date.now());
+        synced ||= Date.now() >= recoversAt;
+        const outcome: SyncOutcome = synced ? "ok" : "core_aborted";
+        return Promise.resolve({ outcome, results: [] });
+      },
+    };
+    const client = { loginThrottledForMs: () => Math.max(0, THROTTLED_UNTIL - Date.now()) };
+    handle = startBackgroundSync(kernel, client, { enabled, interval: INTERVAL }, SILENT_LOG);
+    return { cycles };
+  }
+
+  it("retries right after the throttle ends, then keeps the interval", async () => {
+    const { cycles } = start(true, THROTTLED_UNTIL);
+    await vi.advanceTimersByTimeAsync(21 * MINUTE);
+    expect(cycles).toEqual([0, THROTTLED_UNTIL + 1_000, THROTTLED_UNTIL + 1_000 + INTERVAL]);
+  });
+
+  it("with sync disabled, retries until one cycle succeeds, then stops", async () => {
+    const { cycles } = start(false, THROTTLED_UNTIL);
+    await vi.advanceTimersByTimeAsync(60 * MINUTE);
+    expect(cycles).toEqual([0, THROTTLED_UNTIL + 1_000]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("with sync disabled, never syncs again if the boot sync succeeded", async () => {
+    const { cycles } = start(false, 0);
+    await vi.advanceTimersByTimeAsync(60 * MINUTE);
+    expect(cycles).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

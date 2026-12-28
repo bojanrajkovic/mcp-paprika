@@ -30,7 +30,7 @@ import { buildKernel } from "../kernel/registry.js";
 import { buildInfraBase } from "../server/build.js";
 import { createIndexEvents } from "../server/index-events.js";
 import { broadcastNotifier } from "../server/notifier.js";
-import { runSyncLoop } from "../server/sync-loop.js";
+import { startBackgroundSync } from "../server/sync-loop.js";
 import { clientAttrs, clientFingerprint } from "../telemetry/client-fingerprint.js";
 import { mcpServerSessionDuration } from "../telemetry/instruments.js";
 import { recordMcpOperations } from "../telemetry/mcp-operations.js";
@@ -383,16 +383,7 @@ export async function startHttp(config: PaprikaConfig, opts: StartHttpOptions = 
   // The interval loop runs its first cycle immediately (then waits), so — with
   // buildKernel's initial cycle — startup syncs twice. The cycle keeps the local cache
   // warm; its results are discarded (no resource-list notification to fan out).
-  const loop = config.sync.enabled
-    ? runSyncLoop(async () => {
-        return (await kernel.syncOnce()).outcome;
-      }, config.sync.interval)
-    : null;
-  if (loop !== null) {
-    log.info({ intervalMs: config.sync.interval }, "sync engine started");
-  } else {
-    log.info("background sync disabled");
-  }
+  const loop = startBackgroundSync(kernel, client, config.sync, log);
 
   const hono = new Hono();
 
@@ -673,7 +664,7 @@ export async function startHttp(config: PaprikaConfig, opts: StartHttpOptions = 
       // sequence is wrapped in a hard timeout so a stuck in-flight request
       // can't hold shutdown past the k8s grace period.
       const drain = async (): Promise<void> => {
-        loop?.stop();
+        loop.stop();
         authContext?.cleanup.stop();
 
         const sessionSnapshot = [...sessions.entries()];

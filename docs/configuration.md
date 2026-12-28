@@ -140,6 +140,9 @@ Paprika throttles its login endpoint, so the server logs in as rarely as it can:
   30 seconds for anything else, such as a timeout or an outage.
 - Rejected credentials stop the server at startup. After any other login failure it starts on
   cached data and logs in later.
+- If throttling makes the first sync fail, the server retries it as soon as the 5 minutes are
+  up. With `PAPRIKA_SYNC_ENABLED=false` it also keeps retrying a failed first sync, for any
+  reason, until one succeeds, and then stops syncing.
 
 ### Photo uploads from local files
 

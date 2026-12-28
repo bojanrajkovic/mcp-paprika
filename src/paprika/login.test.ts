@@ -113,6 +113,36 @@ describe("throttled login (HTTP 200 with an error body)", () => {
   });
 });
 
+describe("loginThrottledForMs()", () => {
+  it("counts down only while a login is throttled", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    mockPaprika(
+      (n) => (n === 1 ? throttled() : issue(n)),
+      () => "token-2",
+    );
+    const client = makeClient();
+    expect(client.loginThrottledForMs()).toBe(0);
+
+    await client.ensureAuthenticated();
+    expect(client.loginThrottledForMs()).toBe(5 * 60_000);
+
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    expect(client.loginThrottledForMs()).toBe(0);
+    (await client.listRecipes())._unsafeUnwrap();
+    expect(client.loginThrottledForMs()).toBe(0);
+  });
+
+  it("stays 0 for other login failures", async () => {
+    mockPaprika(
+      () => new HttpResponse(null, { status: 504 }),
+      () => "",
+    );
+    const client = makeClient();
+    await client.ensureAuthenticated();
+    expect(client.loginThrottledForMs()).toBe(0);
+  });
+});
+
 describe("login failure classification", () => {
   const body = (message: string, code = 200): Response =>
     HttpResponse.json({ error: { code: 0, message } }, { status: code });
