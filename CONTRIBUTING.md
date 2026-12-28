@@ -6,7 +6,7 @@ The human-developer workflow for mcp-paprika. Agent-facing guidance and the proj
 
 ## Setup
 
-- **Runtime:** Node.js 24, managed via mise (`mise install`).
+- **Runtime:** Node.js 26, managed via mise (`mise install`).
 - **Package manager:** pnpm via corepack. Node.js 26 ships without corepack, so run `npm install -g corepack`, then `corepack enable`.
 - `pnpm install` pulls dependencies and runs `pnpm prepare`, which installs the lefthook git hooks. If you install dependencies another way, run `pnpm prepare` once so the hooks fire.
 - **In a fresh git worktree, run `pnpm install --ignore-scripts` once before anything else.** pnpm runs a deps-state check before each `run`/`exec`; an unrecorded state in a new worktree triggers an implicit `pnpm install` whose `prepare` step (`lefthook install`) fails because `core.hooksPath` already points at the main checkout's hooks — and that failure takes down the whole command, including every `git commit`/`git push` (the hooks shell out to `pnpm exec`). `--ignore-scripts` records the deps-state without re-running `prepare`. Don't touch `core.hooksPath` (it's shared with the main checkout).

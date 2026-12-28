@@ -55,10 +55,10 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
 
 
 # ─── Stage 3: runtime ────────────────────────────────────────────────────────
-# Distroless `nodejs24-debian13:nonroot` ships a built-in `ENTRYPOINT
+# Distroless `nodejs26-debian13:nonroot` ships a built-in `ENTRYPOINT
 # ["/nodejs/bin/node"]` and runs as user 65532 (nonroot). We only need to
 # supply CMD args.
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe
+FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661
 
 WORKDIR /app
 
