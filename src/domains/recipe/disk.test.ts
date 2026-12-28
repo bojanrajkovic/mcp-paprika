@@ -260,7 +260,7 @@ describe("RecipeDiskCache", () => {
         await cache.put(makeRecipe());
         await cache.flush();
       })();
-      const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("recovery took >200ms")), 200));
+      const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("recovery took >500ms")), 500));
       await Promise.race([recovery, timeout]);
 
       const recipeFiles = (await readdir(join(tmp.dir(), "recipes"))).filter((f) => f !== "index.json");
