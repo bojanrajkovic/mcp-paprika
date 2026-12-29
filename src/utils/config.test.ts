@@ -1558,12 +1558,21 @@ describe("Configuration loading", () => {
     });
   });
 
-  describe("AI feature config (shared OPENAI_API_KEY)", () => {
+  describe("AI feature config (shared OPENAI_* credentials)", () => {
     const parse = (env: Record<string, string>) =>
       paprikaConfigSchema.safeParse(buildEnvOverrides({ ...BASE_ENV, ...env }));
 
-    it("no OPENAI_API_KEY → both features off", () => {
-      const result = parse({});
+    const CREDS = { OPENAI_API_KEY: "key", OPENAI_BASE_URL: "https://example.com/v1" };
+
+    it.each([
+      ["nothing set", {}],
+      ["credentials alone", CREDS],
+      ["OPENAI_API_KEY alone", { OPENAI_API_KEY: "key" }],
+      ["OPENAI_BASE_URL alone", { OPENAI_BASE_URL: "https://example.com/v1" }],
+      ["credentials and IMAGE_GEN_ENABLED=false", { ...CREDS, IMAGE_GEN_ENABLED: "false" }],
+      ["IMAGE_GEN_ENABLED=false alone", { IMAGE_GEN_ENABLED: "false" }],
+    ])("both features are off with %s", (_name, env) => {
+      const result = parse(env);
       expect(result.success).toBe(true);
       if (result.success) {
         expect(resolveEmbeddingConfig(result.data)).toBeNull();
@@ -1571,66 +1580,54 @@ describe("Configuration loading", () => {
       }
     });
 
-    it("OPENAI_API_KEY alone → image generation on, with the OpenRouter default base URL; search off", () => {
-      const result = parse({ OPENAI_API_KEY: "key" });
-      expect(result.success).toBe(true);
-      if (result.success) {
-        expect(resolveImageGenConfig(result.data)).toEqual({ apiKey: "key", baseUrl: "https://openrouter.ai/api/v1" });
-        expect(resolveEmbeddingConfig(result.data)).toBeNull();
-      }
-    });
-
-    it("OPENAI_API_KEY + EMBEDDING_MODEL → search on, sharing the key and base URL", () => {
-      const result = parse({ OPENAI_API_KEY: "key", EMBEDDING_MODEL: "openai/text-embedding-3-small" });
+    it("EMBEDDING_MODEL turns on search but not photo generation", () => {
+      const result = parse({ ...CREDS, EMBEDDING_MODEL: "m" });
       expect(result.success).toBe(true);
       if (result.success) {
         expect(resolveEmbeddingConfig(result.data)).toEqual({
           apiKey: "key",
-          baseUrl: "https://openrouter.ai/api/v1",
-          model: "openai/text-embedding-3-small",
+          baseUrl: "https://example.com/v1",
+          model: "m",
         });
-        expect(resolveImageGenConfig(result.data)).toEqual({ apiKey: "key", baseUrl: "https://openrouter.ai/api/v1" });
-      }
-    });
-
-    it("a non-OpenRouter base URL keeps search on but photo generation off", () => {
-      const result = parse({
-        OPENAI_API_KEY: "ollama",
-        OPENAI_BASE_URL: "http://localhost:11434/v1",
-        EMBEDDING_MODEL: "nomic",
-      });
-      expect(result.success).toBe(true);
-      if (result.success) {
-        expect(resolveEmbeddingConfig(result.data)).toMatchObject({ baseUrl: "http://localhost:11434/v1" });
         expect(resolveImageGenConfig(result.data)).toBeNull();
       }
     });
 
-    it("IMAGE_GEN_ENABLED=false turns image generation off but leaves search on", () => {
-      const result = parse({ OPENAI_API_KEY: "key", EMBEDDING_MODEL: "m", IMAGE_GEN_ENABLED: "false" });
+    it("IMAGE_GEN_ENABLED=true turns on photo generation but not search, with any provider", () => {
+      const result = parse({ ...CREDS, IMAGE_GEN_ENABLED: "true" });
       expect(result.success).toBe(true);
       if (result.success) {
-        expect(resolveImageGenConfig(result.data)).toBeNull();
-        expect(resolveEmbeddingConfig(result.data)).not.toBeNull();
+        expect(resolveImageGenConfig(result.data)).toEqual({ apiKey: "key", baseUrl: "https://example.com/v1" });
+        expect(resolveEmbeddingConfig(result.data)).toBeNull();
       }
     });
 
-    it("EMBEDDING_MODEL without OPENAI_API_KEY is a validation error naming the missing key", () => {
-      const result = parse({ EMBEDDING_MODEL: "m" });
+    it.each([
+      ["EMBEDDING_MODEL with no credentials", { EMBEDDING_MODEL: "m" }],
+      ["EMBEDDING_MODEL with only a key", { EMBEDDING_MODEL: "m", OPENAI_API_KEY: "key" }],
+      ["IMAGE_GEN_ENABLED with no credentials", { IMAGE_GEN_ENABLED: "true" }],
+      ["IMAGE_GEN_ENABLED with only a URL", { IMAGE_GEN_ENABLED: "true", OPENAI_BASE_URL: "https://example.com/v1" }],
+    ])("rejects %s with an error that includes both credential settings", (_name, env) => {
+      const result = parse(env);
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(ConfigError.validation(result.error.issues).reason).toContain(
-          "semantic search also needs OPENAI_API_KEY",
-        );
+        const { reason } = ConfigError.validation(result.error.issues);
+        expect(reason).toContain(Object.keys(env)[0]);
+        expect(reason).toContain("needs OPENAI_BASE_URL and OPENAI_API_KEY");
       }
     });
 
-    it("OPENAI_BASE_URL without OPENAI_API_KEY is a validation error", () => {
-      const result = parse({ OPENAI_BASE_URL: "https://example.com/v1" });
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(ConfigError.validation(result.error.issues).reason).toContain("OPENAI_API_KEY");
-      }
-    });
+    it.each(["openrouter.ai/api/v1", "localhost:11434/v1"])(
+      "rejects OPENAI_BASE_URL=%s because it has no http:// or https:// scheme",
+      (url) => {
+        const result = parse({ ...CREDS, OPENAI_BASE_URL: url });
+        expect(result.success).toBe(false);
+        if (!result.success) {
+          const { reason } = ConfigError.validation(result.error.issues);
+          expect(reason).toContain("must start with http:// or https://");
+          expect(reason).toContain("OPENAI_BASE_URL");
+        }
+      },
+    );
   });
 });

@@ -1,7 +1,7 @@
 import type { PhotoGenApi } from "./api.js";
 
 import { defineModule, register } from "../../kernel/registry.js";
-import { isOpenRouterBaseUrl, resolveImageGenConfig } from "../../utils/config.js";
+import { resolveImageGenConfig } from "../../utils/config.js";
 import { PhotographyClient } from "../photography.js";
 import { generatePhotoTool } from "./tools/generate.js";
 
@@ -26,8 +26,8 @@ declare module "../../kernel/registry.js" {
  * seam (`Infra.generatedImageStore`) rather than either module's `state` — the same
  * reason a recipe→photo-gen dependency edge would be a cycle.
  *
- * `photographyClient` is the OpenRouter image-generation HTTP client, carried as a
- * NULLABLE field: `null` when image generation is unconfigured. The kernel registers
+ * `photographyClient` is the image-generation HTTP client, or `null` when image
+ * generation is unconfigured. The kernel registers
  * `generate_recipe_photo` unconditionally, so the feature gate lives
  * INSIDE the tool: it no-ops with a clear "not configured" message
  * when `photographyClient === null` rather than being conditionally registered.
@@ -49,14 +49,10 @@ register(
           ? new PhotographyClient(resolvedImageGen, infra.log.child({ component: "photography" }))
           : null;
 
-      // Photo generation bills per image and turns on with OPENAI_API_KEY, so say so at boot.
-      const log = infra.log.child({ component: "photo-gen" });
-      const ai = infra.config.features?.ai;
-      if (photographyClient !== null) {
-        log.info("photo generation enabled (set IMAGE_GEN_ENABLED=false to turn it off)");
-      } else if (ai !== undefined && !isOpenRouterBaseUrl(ai.baseUrl)) {
-        log.info("photo generation disabled: it needs OPENAI_BASE_URL to be OpenRouter");
-      }
+      // Log at boot whether photo generation is on, because the provider bills for each image.
+      infra.log
+        .child({ component: "photo-gen" })
+        .info(photographyClient !== null ? "photo generation enabled" : "photo generation disabled");
 
       return { photographyClient };
     })

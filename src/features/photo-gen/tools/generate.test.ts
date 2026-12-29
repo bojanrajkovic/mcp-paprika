@@ -184,7 +184,7 @@ describe("generate_recipe_photo tool", () => {
   });
 
   it("returns not-configured message when photo-gen client is null (feature gate)", async () => {
-    // Default setup: photographyClient is null (no OPENAI_API_KEY in test config).
+    // The test config doesn't set IMAGE_GEN_ENABLED, so photographyClient is null.
     // No injectPhotographyClient call — the gate fires.
     kh.seed({ recipes: [makeRecipe({ uid: RECIPE_UID })], photos: [] });
     const result = await kh.callTool("generate_recipe_photo", { recipe_uid: RECIPE_UID });

@@ -52,28 +52,30 @@ When `MCP_TRANSPORT=http`, see [http-transport.md](http-transport.md) and
 Semantic search (`discover_recipes`) and recipe photo generation (`generate_recipe_photo`)
 share one set of OpenAI-compatible credentials.
 
-| Variable            | Required | Default                        | Description                                                 |
-| ------------------- | -------- | ------------------------------ | ----------------------------------------------------------- |
-| `OPENAI_API_KEY`    | No       | —                              | API key for every AI feature                                |
-| `OPENAI_BASE_URL`   | No       | `https://openrouter.ai/api/v1` | OpenAI-compatible base URL, up to `/v1`                     |
-| `EMBEDDING_MODEL`   | No       | —                              | Embedding model; setting it turns on semantic search        |
-| `IMAGE_GEN_ENABLED` | No       | `true`                         | Set `false` to keep photo generation off while a key is set |
+| Variable            | Required | Default | Description                                             |
+| ------------------- | -------- | ------- | ------------------------------------------------------- |
+| `OPENAI_BASE_URL`   | No       | —       | Base URL of any OpenAI-compatible provider, up to `/v1` |
+| `OPENAI_API_KEY`    | No       | —       | That provider's API key                                 |
+| `EMBEDDING_MODEL`   | No       | —       | Embedding model; setting it turns on semantic search    |
+| `IMAGE_GEN_ENABLED` | No       | `false` | Set `true` to turn on photo generation                  |
 
-- **Semantic search** turns on when `OPENAI_API_KEY` and `EMBEDDING_MODEL` are both set.
-  Without them, `discover_recipes` answers that semantic search isn't configured, and
-  the server logs `semantic search disabled` on startup. [embedding-providers.md](embedding-providers.md)
+- **Semantic search** turns on when `EMBEDDING_MODEL` is set. Without it,
+  `discover_recipes` returns a "not configured" error, and the server logs
+  `semantic search disabled` on startup. [embedding-providers.md](embedding-providers.md)
   covers provider choices (Ollama, OpenAI, OpenRouter) with worked examples.
-- **Photo generation** turns on when `OPENAI_API_KEY` is set and `OPENAI_BASE_URL` is
-  OpenRouter (the default); it only works with OpenRouter's image models. It bills per
-  image, so set `IMAGE_GEN_ENABLED=false` if you want the key for search only. When it's
-  off, `generate_recipe_photo` answers that it isn't configured. The image models are
-  served through OpenRouter's chat-completions API, and the **model is chosen per
-  `generate_recipe_photo` call**, not in config.
+- **Photo generation** turns on when `IMAGE_GEN_ENABLED` is `true`. It's off by default
+  because providers bill for each image. While photo generation is off,
+  `generate_recipe_photo` returns a "not configured" error. The provider must accept
+  OpenRouter's model IDs and return images from chat completions in OpenRouter's format.
+  You choose the **model in each `generate_recipe_photo` call**, not in config.
 
-Setting `EMBEDDING_MODEL` or `OPENAI_BASE_URL` without `OPENAI_API_KEY` is a
-configuration error. Releases before 2.0 used `IMAGE_GEN_API_KEY`, `IMAGE_GEN_BASE_URL`,
-and `IMAGE_GEN_REUSE_EMBEDDINGS_CREDS` for photo generation; the server now stops at boot
-if any of them is set, with what to use instead.
+Both features need `OPENAI_BASE_URL` and `OPENAI_API_KEY`. The server stops at boot if a
+feature is on and either variable is missing. The URL must start with `http://` or
+`https://`.
+
+Releases before 2.0 used `IMAGE_GEN_API_KEY`, `IMAGE_GEN_BASE_URL`, and
+`IMAGE_GEN_REUSE_EMBEDDINGS_CREDS` for photo generation. If any of them is set, the
+server stops at boot with an error that explains what to use instead.
 
 ### Duration format
 
@@ -193,12 +195,13 @@ PAPRIKA_EMAIL=you@example.com
 PAPRIKA_PASSWORD=your-password
 PAPRIKA_SYNC_INTERVAL=15m
 
-# Optional: AI features, sharing one OpenRouter key
+# Optional: AI features. Both use the same provider.
+OPENAI_BASE_URL=https://openrouter.ai/api/v1
 OPENAI_API_KEY=sk-or-...
 # Semantic search (discover_recipes):
 EMBEDDING_MODEL=openai/text-embedding-3-small
-# Photo generation (generate_recipe_photo) is on whenever the key is set:
-# IMAGE_GEN_ENABLED=false
+# Uncomment to turn on photo generation (generate_recipe_photo). Providers bill for each image.
+# IMAGE_GEN_ENABLED=true
 ```
 
 The same variables work for HTTP; [quick-start-http.md](quick-start-http.md) shows the
