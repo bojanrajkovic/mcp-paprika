@@ -67,20 +67,19 @@ spec:
             # See docs/configuration.md § AI features.
             # - name: IMAGE_GEN_ENABLED
             #   value: "false"
-            # OpenTelemetry: traces + metrics export over OTLP/HTTP to the cluster
-            # collector (Grafana Alloy). The image's --import preload makes the OTel
-            # ESM loader hook effective here. See docs/telemetry.md.
-            - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: https://alloy.services.coderinserepeat.com:4318
+            # OpenTelemetry export is off until you set an OTLP/HTTP endpoint. The
+            # server ignores the other OTEL_* settings below while export is off.
+            # See docs/telemetry.md.
+            # - name: OTEL_EXPORTER_OTLP_ENDPOINT
+            #   value: http://<collector-host>:4318
             - name: OTEL_SERVICE_NAME
               value: mcp-paprika
             - name: OTEL_TRACES_SAMPLER
               value: parentbased_always_on
-            # MCP clients (ChatGPT, Claude) send a W3C traceparent, but they export to
-            # their own backends, not ours — adopting their trace context leaves every
-            # trace rooted in a span this collector never receives ("root span not yet
-            # received" in Tempo). Disable propagation so each request is a fresh root;
-            # nothing downstream (Paprika, the OIDC provider) shares this trace backend.
+            # MCP clients (ChatGPT, Claude) send a W3C traceparent, but they export
+            # their spans to their own backends. If the server used that traceparent,
+            # every trace would have a root span that your collector never receives.
+            # With `none`, the server starts a new trace for each request.
             - name: OTEL_PROPAGATORS
               value: none
             # k8s resource attributes via the downward API — the SDK's env
