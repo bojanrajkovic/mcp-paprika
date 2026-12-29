@@ -270,7 +270,7 @@ importers:
         specifier: ^8.2.0
         version: 8.2.0
       parse-duration:
-        specifier: ^2.2.1
+        specifier: ^2.3.0
         version: 2.3.0
       pino:
         specifier: ^10.4.0
