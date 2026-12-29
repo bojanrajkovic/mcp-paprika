@@ -57,9 +57,12 @@ const RENAMED_ENV_VARS: Readonly<Record<string, string>> = {
 
 /** Env vars removed in a breaking release, with what to do instead. */
 const REMOVED_ENV_VARS: Readonly<Record<string, string>> = {
-  IMAGE_GEN_API_KEY: "Image generation now uses OPENAI_API_KEY, shared with semantic search.",
-  IMAGE_GEN_BASE_URL: "Image generation now uses OPENAI_BASE_URL, shared with semantic search.",
-  IMAGE_GEN_REUSE_EMBEDDINGS_CREDS: "Image generation always uses OPENAI_API_KEY now; delete this setting.",
+  IMAGE_GEN_API_KEY:
+    "Delete this setting. Photo generation now uses OPENAI_API_KEY and is off unless IMAGE_GEN_ENABLED=true.",
+  IMAGE_GEN_BASE_URL:
+    "Delete this setting. Photo generation now uses OPENAI_BASE_URL and is off unless IMAGE_GEN_ENABLED=true.",
+  IMAGE_GEN_REUSE_EMBEDDINGS_CREDS:
+    "Delete this setting. Photo generation now uses the same credentials as semantic search and is off unless IMAGE_GEN_ENABLED=true.",
 };
 
 export class ConfigError extends Error {
@@ -159,15 +162,14 @@ const listField = z.union([z.array(z.string()), z.string()]).transform((val) => 
     .filter((s) => s.length > 0);
 });
 
-// Default base URL for every OpenAI-compatible feature. OpenRouter serves both the
-// embedding models and the image models behind `generate_recipe_photo`.
-const DEFAULT_AI_BASE_URL = "https://openrouter.ai/api/v1";
-
 // One credential block for every OpenAI-compatible feature (semantic search and image
-// generation). Per-feature config holds only what differs between them.
+// generation). Per-feature config holds only what differs between them. The base URL has
+// no default, so the server sends the key only to a provider the user chose. `apiKey` and
+// `baseUrl` are optional here because the user's shell may already export OPENAI_API_KEY
+// for another tool. The schema's superRefine requires both when a feature is on.
 const aiCredsSchema = z.object({
-  apiKey: z.string().min(1),
-  baseUrl: z.string().min(1).default(DEFAULT_AI_BASE_URL),
+  apiKey: z.string().min(1).optional(),
+  baseUrl: z.url({ protocol: /^https?$/, error: "must start with http:// or https://" }).optional(),
 });
 
 // Semantic search turns on when the shared creds AND a model are set.
@@ -175,11 +177,11 @@ const embeddingsFeatureSchema = z.object({
   model: z.string().min(1),
 });
 
-// Image generation turns on when the shared creds point at OpenRouter, unless switched
-// off: it bills per image, so a deployment sharing a key for search alone can opt out.
-// The model is chosen per `generate_recipe_photo` call, not here.
+// Image generation is off unless `enabled` is true, even when the shared creds are set,
+// because the provider bills for each image. The caller picks the model in each
+// `generate_recipe_photo` call.
 const imageGenFeatureSchema = z.object({
-  enabled: booleanField.default(true),
+  enabled: booleanField,
 });
 
 const pinoLevelSchema = z.enum(["trace", "debug", "info", "warn", "error", "fatal"]);
@@ -410,12 +412,18 @@ export const paprikaConfigSchema = z
   })
   // AI feature config is independent of transport.
   .superRefine((cfg, ctx) => {
-    // A model without creds would silently leave semantic search off.
-    if (cfg.features?.embeddings !== undefined && cfg.features.ai === undefined) {
+    if (resolveAiCreds(cfg) !== null) return;
+
+    // Without creds, a feature the user asked for would silently stay off.
+    const requested = [
+      ...(cfg.features?.embeddings !== undefined ? ["EMBEDDING_MODEL is set, but semantic search"] : []),
+      ...(cfg.features?.imageGen?.enabled === true ? ["IMAGE_GEN_ENABLED is true, but photo generation"] : []),
+    ];
+    for (const feature of requested) {
       ctx.addIssue({
         code: "custom",
-        path: ["features", "ai", "apiKey"],
-        message: "EMBEDDING_MODEL is set, but semantic search also needs OPENAI_API_KEY",
+        path: ["features", "ai"],
+        message: `${feature} needs OPENAI_BASE_URL and OPENAI_API_KEY`,
       });
     }
   });
@@ -428,6 +436,14 @@ export interface EmbeddingConfig {
   readonly model: string;
 }
 
+/** Returns the shared creds, or `null` if the key or the base URL is missing. */
+function resolveAiCreds(config: {
+  readonly features?: { readonly ai?: z.infer<typeof aiCredsSchema> | undefined } | undefined;
+}): ResolvedImageGenConfig | null {
+  const { apiKey, baseUrl } = config.features?.ai ?? {};
+  return apiKey !== undefined && baseUrl !== undefined ? { apiKey, baseUrl } : null;
+}
+
 /** Image generation's credentials. The model is chosen per tool call, so it isn't here. */
 export interface ResolvedImageGenConfig {
   readonly apiKey: string;
@@ -436,30 +452,14 @@ export interface ResolvedImageGenConfig {
 
 /** Semantic search's config, or `null` when it's off (no creds, or no `EMBEDDING_MODEL`). */
 export function resolveEmbeddingConfig(config: PaprikaConfig): EmbeddingConfig | null {
-  const ai = config.features?.ai;
+  const ai = resolveAiCreds(config);
   const embeddings = config.features?.embeddings;
-  return ai !== undefined && embeddings !== undefined ? { ...ai, model: embeddings.model } : null;
+  return ai !== null && embeddings !== undefined ? { ...ai, model: embeddings.model } : null;
 }
 
-/**
- * Whether a base URL is OpenRouter's. The photography client speaks OpenRouter's image
- * extension of chat completions (`modalities`, `message.images`) with OpenRouter model
- * IDs, so no other endpoint can serve it.
- */
-export function isOpenRouterBaseUrl(baseUrl: string): boolean {
-  return URL.canParse(baseUrl) && new URL(baseUrl).hostname === "openrouter.ai";
-}
-
-/**
- * Image generation's creds, or `null` when it's off: no creds, a base URL that isn't
- * OpenRouter, or `IMAGE_GEN_ENABLED=false`.
- */
+/** Returns the creds for image generation, or `null` when `IMAGE_GEN_ENABLED` isn't `true`. */
 export function resolveImageGenConfig(config: PaprikaConfig): ResolvedImageGenConfig | null {
-  const ai = config.features?.ai;
-  const enabled = config.features?.imageGen?.enabled ?? true;
-  return ai !== undefined && enabled && isOpenRouterBaseUrl(ai.baseUrl)
-    ? { apiKey: ai.apiKey, baseUrl: ai.baseUrl }
-    : null;
+  return config.features?.imageGen?.enabled === true ? resolveAiCreds(config) : null;
 }
 
 /**

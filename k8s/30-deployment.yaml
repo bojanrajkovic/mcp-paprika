@@ -62,11 +62,13 @@ spec:
             # See docs/oauth-configuration.md § "Trust proxy".
             - name: MCP_TRUST_PROXY
               value: "false"
-            # AI photo generation (generate_recipe_photo) is on whenever
-            # OPENAI_API_KEY (in the Secret) is set. Uncomment to keep it off.
+            # Uncomment to turn on AI photo generation (generate_recipe_photo).
+            # Providers bill for each image. In the Secret, set OPENAI_BASE_URL and
+            # OPENAI_API_KEY for OpenRouter or another provider that supports
+            # OpenRouter's image API.
             # See docs/configuration.md § AI features.
             # - name: IMAGE_GEN_ENABLED
-            #   value: "false"
+            #   value: "true"
             # OpenTelemetry export is off until you set an OTLP/HTTP endpoint. The
             # server ignores the other OTEL_* settings below while export is off.
             # See docs/telemetry.md.

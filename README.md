@@ -6,7 +6,7 @@ An [MCP](https://modelcontextprotocol.io/) server for the [Paprika](https://www.
 
 - **Full tool coverage** for recipe, pantry, grocery, meal-planner, and menu management — search, filter, CRUD, categories, pagination, pantry inventory, aisles, grocery lists and items, meal planning (the upcoming plan, history recall, meal types, dated planner entries), and menus (recipe collections, their items, and one-shot add-to-planner)
 - **Semantic search** via `discover_recipes` — find recipes by natural language description using any OpenAI-compatible embedding provider
-- **AI recipe photos** via `generate_recipe_photo` — generate a styled food photo for a recipe (or restyle its existing one) using OpenRouter image models, and attach it automatically
+- **AI recipe photos** via `generate_recipe_photo` — generate a styled food photo for a recipe (or restyle its existing one) using image models from OpenRouter or a compatible provider, and attach it automatically
 - **Background sync** — keeps your local cache in sync with Paprika's cloud
 - **Interactive widgets** — a recipe browser, a cooking view, grocery and pantry checklists, a meal-week planner, and menus, rendered as MCP Apps widgets on hosts that support them
 - **Two transports** — stdio (default, for CLI clients) and Streamable HTTP (for mobile/web clients)

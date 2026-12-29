@@ -292,7 +292,7 @@ Generate a styled food photo for a recipe with an AI image model and (by default
 **Parameters**
 
 - `recipe_uid` — UID of the recipe to generate a photo for.
-- `model` _(optional)_ — Image model (default seedream). Relative tradeoffs (not absolute prices, which change): seedream — inexpensive, fast, strong food realism (recommended). nano-banana (Google Gemini 2.5) — among the cheapest and fastest. nano-banana-2 (Gemini 3.1) — higher-end Gemini. gpt-image (GPT Image 2) — highest quality but markedly slower and pricier; its latency can exceed some MCP clients' request timeouts. Check OpenRouter for current per-image pricing.
+- `model` _(optional)_ — Image model (default seedream). Relative tradeoffs (not absolute prices, which change): seedream — inexpensive, fast, strong food realism (recommended). nano-banana (Google Gemini 2.5) — among the cheapest and fastest. nano-banana-2 (Gemini 3.1) — higher-end Gemini. gpt-image (GPT Image 2) — highest quality but markedly slower and pricier; its latency can exceed some MCP clients' request timeouts. Check the image provider for current per-image pricing.
 - `style` _(optional)_ — Optional free-text styling/plating guidance appended to the prompt (e.g. 'on a white marble surface, bright daylight'). Use it to steer plating, or to describe an obscure dish the model may not recognize from its name alone.
 - `aspect_ratio` _(optional)_ — Output aspect ratio (default 1:1, a square thumbnail). Options: 1:1, 4:3, 3:2, 16:9.
 - `restyle_existing` _(optional)_ — When true, restyle the recipe's CURRENT photo (image-to-image) instead of generating from scratch — useful to re-light or re-plate an existing shot. Errors if the recipe has no photo.

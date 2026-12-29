@@ -29,7 +29,7 @@ export const generatePhotoInputSchema = z.object({
         "nano-banana (Google Gemini 2.5) — among the cheapest and fastest. " +
         "nano-banana-2 (Gemini 3.1) — higher-end Gemini. " +
         "gpt-image (GPT Image 2) — highest quality but markedly slower and pricier; its latency can " +
-        "exceed some MCP clients' request timeouts. Check OpenRouter for current per-image pricing.",
+        "exceed some MCP clients' request timeouts. Check the image provider for current per-image pricing.",
     ),
   style: z
     .string()
@@ -111,8 +111,8 @@ export const generatePhotoTool = defineTool(
       const photographyClient = ctx.state.photographyClient;
       if (photographyClient === null) {
         return errorResult(
-          "AI photo generation is not configured on this server. Set OPENAI_API_KEY (and leave " +
-            "IMAGE_GEN_ENABLED unset or true) to enable generate_recipe_photo.",
+          "AI photo generation is not configured on this server. To turn it on, set " +
+            "IMAGE_GEN_ENABLED=true, OPENAI_BASE_URL, and OPENAI_API_KEY.",
         );
       }
 
