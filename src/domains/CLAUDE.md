@@ -28,7 +28,6 @@ The rule across the per-domain concerns: **co-locate at the lightest granularity
 - `../entity/CLAUDE.md` — the `EntityStore` base and the pending-write (#57) invariants every store inherits.
 - `../cache/CLAUDE.md` — the per-entity `DiskCache` each entity's `DiskCacheDescriptor` (in its `types.ts`) describes.
 - ADR-0026 (drop the user-attached resource surface) — the MCP surface is tools + widgets; no domain registers a `paprika://` resource (supersedes ADR-0004's Content-resource rule).
-- `../../docs/documentation-system.md` §4 — how a registrar / contract / `*State` / `*Writes` doc-comment is written (lead with purpose, keep only real WHY, no kernel-mechanism recital; names are nouns that name the tool).
 
 ## Sharp edges
 

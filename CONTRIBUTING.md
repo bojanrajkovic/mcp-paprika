@@ -1,8 +1,6 @@
 # Contributing to mcp-paprika
 
-Last verified: 2026-06-01
-
-The human-developer workflow for mcp-paprika. Agent-facing guidance and the project-wide index live in `CLAUDE.md`; the rules that govern the documentation system itself live in `docs/documentation-system.md`.
+This guide describes the development workflow for people working on mcp-paprika. Guidance for agents and the project-wide index are in `CLAUDE.md`.
 
 ## Setup
 

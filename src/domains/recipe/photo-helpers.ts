@@ -39,6 +39,11 @@ export interface NormalizePhotoOptions {
  * `sharp` is imported lazily so building the MCP server never eagerly loads its
  * native libvips binary — only a real photo upload pays that cost (keeps stdio /
  * HTTP startup fast for the common no-photo path).
+ *
+ * Don't merge this function with {@link resizePhotoJpeg} or `makeThumbnail`, even
+ * though they look alike. `normalizePhoto` decodes the upload once and encodes two
+ * images from it. The other two each encode one image, so using a shared version here
+ * would mean calling it twice and decoding every upload twice.
  */
 export async function normalizePhoto(
   input: Buffer,

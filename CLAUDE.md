@@ -1,6 +1,6 @@
 # CLAUDE.md — AI Agent Index
 
-> **Keep this file lean.** It is the project-wide pointer index for agents. Detailed docs live under `docs/`; the human dev workflow lives in `CONTRIBUTING.md`; the rules that govern the doc system live in `docs/documentation-system.md`. When you change a feature, update its architecture doc or the relevant directory `CLAUDE.md`, not this index.
+> **Keep this file lean.** It is the project-wide pointer index for agents. Detailed docs live under `docs/`; the human dev workflow lives in `CONTRIBUTING.md`. When you change a feature, update its architecture doc or the relevant directory `CLAUDE.md`, not this index.
 
 ## Project
 
@@ -36,20 +36,19 @@ For per-directory detail, read that directory's `CLAUDE.md`. For current counts 
 
 ## Documentation map
 
-| Topic                                   | Home                           |
-| --------------------------------------- | ------------------------------ |
-| How it works (current architecture)     | `docs/architecture.md`         |
-| Decisions, and why                      | `docs/adr/`                    |
-| Reverse-engineered Paprika wire formats | `docs/wire-format.md`          |
-| Configuration (env vars, paths)         | `docs/configuration.md`        |
-| HTTP transport config                   | `docs/http-transport.md`       |
-| OAuth 2.1 / OIDC config                 | `docs/oauth-configuration.md`  |
-| Telemetry (traces/metrics, local stack) | `docs/telemetry.md`            |
-| Tools reference                         | `docs/tools/`                  |
-| Embedding providers                     | `docs/embedding-providers.md`  |
-| Releasing                               | `docs/releasing.md`            |
-| Doc-system governance                   | `docs/documentation-system.md` |
-| Human dev workflow                      | `CONTRIBUTING.md`              |
+| Topic                                   | Home                          |
+| --------------------------------------- | ----------------------------- |
+| How it works (current architecture)     | `docs/architecture.md`        |
+| Decisions, and why                      | `docs/adr/`                   |
+| Reverse-engineered Paprika wire formats | `docs/wire-format.md`         |
+| Configuration (env vars, paths)         | `docs/configuration.md`       |
+| HTTP transport config                   | `docs/http-transport.md`      |
+| OAuth 2.1 / OIDC config                 | `docs/oauth-configuration.md` |
+| Telemetry (traces/metrics, local stack) | `docs/telemetry.md`           |
+| Tools reference                         | `docs/tools/`                 |
+| Embedding providers                     | `docs/embedding-providers.md` |
+| Releasing                               | `docs/releasing.md`           |
+| Human dev workflow                      | `CONTRIBUTING.md`             |
 
 ## Invariants
 
@@ -58,9 +57,13 @@ For per-directory detail, read that directory's `CLAUDE.md`. For current counts 
 - **ESM with `.js` import extensions**, strict TypeScript, `readonly` by default.
 - **neverthrow in the core** — `Result` with `.match()` / `.andThen()`; never `.isOk()` / `.isErr()`; code we own never throws to signal an outcome. A `throw` survives only in the recognized forms of [ADR-0014](docs/adr/0014-neverthrow-core-foreign-boundaries.md) (foreign-protocol crossings via `resourceNotFound` / cockatiel / the OAuth router, `assertNever`, and boot), enforced by a conformance test.
 - **No `console`** — stdout is the MCP wire in stdio mode; use `ctx.log`. The `no-console` oxlint rule enforces it. Three documented `process.stderr.write` exceptions: `src/index.ts`, `src/transport/stdio.ts`, and `src/telemetry/bootstrap.ts` (startup and shutdown notes, before any logger exists). The OTel diag logger in `src/telemetry/sdk.ts` writes structured pino records instead (see `src/telemetry/CLAUDE.md`).
-- **Slim directory `CLAUDE.md`** — each one points at its canonical doc plus reactively-accreted Sharp edges; it is not a mini architecture doc. See `docs/documentation-system.md`.
-- **`AGENTS.md` symlinks** — every `CLAUDE.md` has a sibling `AGENTS.md` symlink, so agents that look for `AGENTS.md` get the same guidance; the symlink keeps the two identical.
-- **Reference content is read from source, never enumerated in prose** — counts, store lists, field tables, and env dumps live in the registry, the Zod schemas, and `package.json`, not here. See `docs/documentation-system.md`.
+
+## Docs
+
+- When a change alters behavior that a doc describes, update the doc in the same PR.
+- Document reasons, operator settings, failure behavior, and mistakes that are easy to make. Leave out history, counts, lists of tools or fields, and anything a reader can learn from the code.
+- When someone makes a mistake that nothing warned them about, explain it in a comment beside the code. If the mistake involves several files, explain it in the `CLAUDE.md` of the directory that contains them.
+- Put an `AGENTS.md` symlink beside each `CLAUDE.md`, because some agents look for `AGENTS.md` instead.
 
 ## Designing, Building, and Shipping Changes
 
@@ -73,7 +76,7 @@ When designing, building, and shipping a change here:
 4. **Pin "done" and "out of scope" before designing.** Name the deliverable, the success criteria, and what you are explicitly _not_ doing. This is the line between a plan and a brainstorm, and the thing that keeps a change from sprawling.
 5. **Brainstorm two or three alternatives: don't ship the first idea**, each with its hazards and its fit to what already exists. Hold two forces in tension: prefer the smallest change that fits the existing patterns (don't build a framework for a future that may never arrive), _and_ invest in the right abstraction when the repetition is real or clearly coming.
 6. **Be adversarial: attack your own proposal.** Hunt the failure mode, the edge case, the thing that breaks under concurrency, a hostile input, or a partial sync. A design no one tried to break is untested.
-7. **Record decisions with real alternatives as ADRs, at decision time.** If a choice had alternatives someone might later question, write the ADR while the reasoning is fresh; backfilling it later costs more and loses detail. See `docs/documentation-system.md` for which decisions are ADR-worthy.
+7. **Record decisions with real alternatives as ADRs, at decision time.** If a choice had alternatives someone might later question, write the ADR while the reasoning is fresh; backfilling it later costs more and loses detail.
 8. **Update the docs as part of the change, not after.** The affected `docs/architecture.md`, the directory `CLAUDE.md` sharp edges, and any ADRs are part of "done": a change whose docs still describe the old world isn't finished.
 9. **Know who the tool surface is for: an LLM agent acting for a non-technical user, not a developer.** Optimize the **tool surface** to minimize the agent's chance of getting it wrong — hide fields with no meaningful agent choice, prefer discriminated unions over stale enums, default to human intent, give errors a remediation hint; and when external MCP guidance conflicts with an established local precedent, local convention wins (agents pattern-match within one server, not across them). This is scoped to the surface — the engine behind it (kernel, stores, sync) is held to the opposite, maintainability-first bar. See [ADR-0004](docs/adr/0004-tool-vs-resource-classification.md) and [ADR-0008](docs/adr/0008-tool-surface-command-language.md).
 10. **Before you ship, review the diff with `/code-review`, scaled to the change.** When the change is code-complete (and rebased onto current `main` per step 0), run `/code-review` on the final diff and address what survives its verification pass. Scale the effort to the change's size and blast radius: `low`/`medium` for a small or localized change, `high` for a larger or cross-cutting one, `max` for a sweeping refactor or anything in the kernel / sync / auth core. This is the last check before the PR — complementary to the typecheck/test/lint the hooks already enforce, since it hunts the correctness and cleanup issues those can't see (a dropped guard, a now-inaccurate doc, a missed reuse).
