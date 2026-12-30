@@ -96,7 +96,7 @@ function Cooking({ app, recipe }: { app: App; recipe: Recipe }) {
       });
       return result.isError ? Promise.reject(new Error("Couldn't log the meal")) : result;
     },
-    onError: () => showError("Couldn’t log that — try again."),
+    onError: () => showError("Couldn’t log the meal. Try again."),
   });
 
   function logToday(): void {
@@ -139,8 +139,8 @@ function Cooking({ app, recipe }: { app: App; recipe: Recipe }) {
     setNote(null);
     const sent = await askAssistant(
       app,
-      `Re-anchor the cooking steps for ${recipe.name} differently: ${note.trim()}`,
-      "Asked the assistant to re-anchor the steps.",
+      `Show the cooking view for ${recipe.name} again with this correction, but don’t change the saved recipe: ${note.trim()}`,
+      "Asked the assistant to correct the steps.",
     );
     // Open the form again with the user's text, unless the user has already opened it.
     if (!sent) setNote((current) => current ?? note);
@@ -149,7 +149,7 @@ function Cooking({ app, recipe }: { app: App; recipe: Recipe }) {
   function logOtherDay(): void {
     void askAssistant(
       app,
-      `I cooked ${recipe.name}. Log it as ${mealType.toLowerCase()} for a different day — ask me which day, then log it.`,
+      `I cooked ${recipe.name}, but not today. Ask me which day, then log it as ${mealType.toLowerCase()}.`,
       "Asked the assistant to log it for another day.",
     );
   }

@@ -122,14 +122,14 @@ export function createGroceryStore(app: App) {
 
     if (isError) {
       flash(uid);
-      showError("Couldn’t mark that purchased — try again.");
+      showError("Couldn’t mark that item as purchased. Try again.");
       return;
     }
     const list = store.getState();
     // A call that's still running can fail, so wait for all of them.
     if (list.phase === "ready" && !list.celebrated && list.items.every((row) => row.purchased && !row.busy)) {
       setList((current) => ({ ...current, celebrated: true }));
-      showInfo("That’s the list — clear it or move it to pantry.");
+      showInfo("You’ve got everything. Clear the items or move them to your pantry.");
     }
   }
 
@@ -154,7 +154,7 @@ export function createGroceryStore(app: App) {
     if (add.isError) {
       patch(item.uid, { busy: false });
       flash(item.uid);
-      showError("Couldn’t add that back — try again.");
+      showError("Couldn’t add that item back to the list. Try again.");
       return;
     }
 
@@ -179,7 +179,7 @@ export function createGroceryStore(app: App) {
         return remove.isError ? [{ ...row, busy: false }, ...missing] : missing;
       }),
     );
-    if (remove.isError) showInfo("Re-added, but couldn’t remove the bought copy.");
+    if (remove.isError) showInfo("The item is back on your list, but the purchased copy is still there.");
   }
 
   /**
@@ -214,14 +214,18 @@ export function createGroceryStore(app: App) {
   }
 
   const clearPurchased = () =>
-    removePurchased("clear_purchased_grocery_items", (list) => ({ listUid: list.uid }), "Couldn’t clear — try again.");
+    removePurchased(
+      "clear_purchased_grocery_items",
+      (list) => ({ listUid: list.uid }),
+      "Couldn’t clear the purchased items. Try again.",
+    );
 
   const movePurchasedToPantry = () =>
     removePurchased(
       "move_grocery_items_to_pantry",
       // The user can be putting a busy row back on the list.
       (list) => ({ uids: list.items.filter((row) => row.purchased && !row.busy).map((row) => row.uid) }),
-      "Couldn’t move to pantry — try again.",
+      "Couldn’t move the purchased items to your pantry. Try again.",
     );
 
   return { store, receive, toggle, clearPurchased, movePurchasedToPantry };

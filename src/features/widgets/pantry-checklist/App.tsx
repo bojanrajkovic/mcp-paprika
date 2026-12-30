@@ -30,7 +30,7 @@ export function PantryChecklistApp({ app }: { app: App }) {
         <StatusScreen
           icon={Milk}
           title="Your pantry is empty"
-          description="Tell your assistant what’s on your shelves — “add flour, olive oil, and eggs to my pantry” — and they’ll show up here, grouped by aisle."
+          description="Tell your assistant what you have. For example, say “add flour, olive oil, and eggs to my pantry”. The items appear here, grouped by aisle."
         />
       )}
       {state.phase === "ready" && state.items.length > 0 && (
@@ -74,7 +74,7 @@ function PantryList({ host, items, resultId, clearing, pantry }: PantryListProps
           <StatusScreen
             icon={Milk}
             title="Everything’s out of stock"
-            description="Restock things as you replace them — each heads back to its aisle."
+            description="When you restock an item, it goes back to its aisle."
           />
         </div>
       ) : (

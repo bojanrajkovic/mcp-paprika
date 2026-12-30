@@ -67,7 +67,7 @@ export function MenuApp({ app }: { app: App }) {
             <StatusScreen
               icon={UtensilsCrossed}
               title="Nothing on this menu yet"
-              description="Dishes land here day by day. Ask your assistant to add some — “put eggs Benedict on day 1” — or let it plan the whole menu."
+              description="Ask your assistant to plan the whole menu or add a dish. For example, say “put eggs Benedict on day 1”."
             >
               <Button
                 variant="outline"
@@ -94,7 +94,7 @@ export function MenuApp({ app }: { app: App }) {
                   onClick={() =>
                     void askAssistant(
                       app,
-                      `Schedule the “${view.menu.name}” menu onto my meal plan — help me pick a start date.`,
+                      `Schedule the “${view.menu.name}” menu on my meal plan. Help me pick a start date.`,
                       "Asked the assistant to schedule this menu.",
                     )
                   }

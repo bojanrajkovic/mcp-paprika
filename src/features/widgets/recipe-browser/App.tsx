@@ -92,7 +92,7 @@ function NoRecipes({ browse: { source, query } }: { browse: Browse }) {
       <StatusScreen
         icon={CookingPot}
         title="No recipes yet"
-        description="Your Paprika recipes appear here. Ask your assistant to save one — “save this recipe” — and it’ll be ready to cook."
+        description="Your Paprika recipes appear here. To add one, share a recipe with your assistant and say “save this recipe”."
       />
     );
   }
@@ -103,8 +103,8 @@ function NoRecipes({ browse: { source, query } }: { browse: Browse }) {
         title="Nothing to suggest"
         description={
           query === null
-            ? "Nothing surfaced this time. Ask your assistant to try a different angle."
-            : `Nothing surfaced for “${query}”. Ask for a different mood or ingredient.`
+            ? "No recipes matched. Ask your assistant to try a different search."
+            : `No recipes matched “${query}”. Ask for a different dish or ingredient.`
         }
       />
     );

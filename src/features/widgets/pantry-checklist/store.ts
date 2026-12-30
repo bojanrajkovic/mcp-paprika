@@ -115,10 +115,10 @@ export function createPantryStore(app: App) {
 
     if (isError) {
       flash(uid, "failed");
-      showError("Couldn’t update that — try again.");
+      showError("Couldn’t mark that item as out of stock. Try again.");
       return;
     }
-    showInfo(`${item.ingredient} — out of stock`, { label: "Undo", onClick: () => void restock(uid) });
+    showInfo(`Marked “${item.ingredient}” as out of stock.`, { label: "Undo", onClick: () => void restock(uid) });
   }
 
   async function restock(uid: string): Promise<void> {
@@ -130,7 +130,7 @@ export function createPantryStore(app: App) {
     patch(uid, { inStock: !isError, busy: false });
 
     if (isError) {
-      showError("Couldn’t restock that — try again.");
+      showError("Couldn’t restock that item. Try again.");
       return;
     }
     flash(uid, "restocked");
@@ -159,7 +159,7 @@ export function createPantryStore(app: App) {
     dismissToast();
     const { isError } = await callTool(app, "clear_out_of_stock_pantry_items", {});
     if (isError) {
-      showError("Couldn’t clear — try again.");
+      showError("Couldn’t clear the out-of-stock items. Try again.");
       return;
     }
     const read = await callTool(app, "list_pantry_items", {});

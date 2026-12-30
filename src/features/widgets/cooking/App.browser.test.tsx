@@ -210,29 +210,29 @@ describe("CookingApp", () => {
     await finishCooking();
     await button("Log as today’s").click();
 
-    await expect.element(page.getByText("Couldn’t log that — try again.")).toBeVisible();
+    await expect.element(page.getByText("Couldn’t log the meal. Try again.")).toBeVisible();
     await expect.element(button("Log as today’s")).toBeEnabled();
   });
 
   it("asks the assistant to log the meal for another day", async () => {
     const { app } = await renderCooking();
     await finishCooking();
-    await button("Log a different day…").click();
+    await button("Log for a different day…").click();
 
     await expect.element(page.getByText("Asked the assistant to log it for another day.")).toBeVisible();
-    expect(JSON.stringify(app.sendMessage.mock.calls)).toContain("I cooked Eggs Benedict. Log it as dinner");
+    expect(JSON.stringify(app.sendMessage.mock.calls)).toContain("I cooked Eggs Benedict, but not today");
   });
 
   it("sends the user's correction to the assistant", async () => {
     const { app } = await renderCooking();
-    await button("Re-anchor differently…").click();
+    await button("Correct the steps…").click();
     await expect.element(button("Send")).toBeDisabled();
     await page.getByRole("textbox").fill("  the yolks go with the eggs ");
     await button("Send").click();
 
     await vi.waitFor(() =>
       expect(JSON.stringify(app.sendMessage.mock.calls)).toContain(
-        "Re-anchor the cooking steps for Eggs Benedict differently: the yolks go with the eggs",
+        "Show the cooking view for Eggs Benedict again with this correction, but don’t change the saved recipe: the yolks go with the eggs",
       ),
     );
     await expect.element(page.getByRole("textbox")).not.toBeInTheDocument();
@@ -241,7 +241,7 @@ describe("CookingApp", () => {
   it("keeps the user's correction when the host can't send it", async () => {
     const { app } = await renderCooking();
     app.sendMessage.mockResolvedValue({ isError: true });
-    await button("Re-anchor differently…").click();
+    await button("Correct the steps…").click();
     await expect.element(page.getByRole("textbox")).toHaveFocus();
     await page.getByRole("textbox").fill("swap the first two steps");
     await button("Send").click();
