@@ -36,7 +36,7 @@ export function MenuApp({ app }: { app: App }) {
     const menu = parseMenu(result.structuredContent);
     if (menu !== null) {
       setView({ phase: "ready", menu });
-      reader.close();
+      reader.reset();
     } else {
       // If a later result isn't a menu, the current menu stays on screen.
       setView((current) => (current.phase === "loading" ? { phase: "error", message: errorText(result) } : current));

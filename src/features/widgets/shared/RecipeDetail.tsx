@@ -20,10 +20,15 @@ interface RecipeDetailProps {
   readonly onBack: () => void;
   /** The Back button's accessible name, which says where it goes. */
   readonly backLabel: string;
+  /**
+   * The `view-transition-name` of the title in the list row. The browser animates the title into
+   * the heading.
+   */
+  readonly titleTransitionName?: string;
 }
 
 /** Shows a read-only recipe in place of the widget's list. */
-export function RecipeDetail({ app, recipe, onBack, backLabel }: RecipeDetailProps) {
+export function RecipeDetail({ app, recipe, onBack, backLabel, titleTransitionName }: RecipeDetailProps) {
   const hero = usePhoto(app, recipe.photoResourceUri, HERO_WIDTH_PX);
   const ingredients = lines(recipe.ingredients);
   const directions = lines(recipe.directions);
@@ -47,7 +52,12 @@ export function RecipeDetail({ app, recipe, onBack, backLabel }: RecipeDetailPro
               className="mt-1.5 mb-2.5 block max-h-55 w-full rounded-lg object-cover"
             />
           )}
-          <h2 className="mt-1.5 mb-0.5 text-xl leading-tight font-[650] tracking-[-0.01em]">{recipe.name}</h2>
+          <h2
+            className="mt-1.5 mb-0.5 text-xl leading-tight font-[650] tracking-[-0.01em]"
+            style={{ viewTransitionName: titleTransitionName }}
+          >
+            {recipe.name}
+          </h2>
           {meta !== "" && <p className="text-sm text-muted-foreground">{meta}</p>}
 
           {ingredients.length > 0 && (
