@@ -54,6 +54,8 @@ describe("buildRehydration", () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     await Promise.all([...sessions.values()].map((s) => s.server.close()));
+    // `rehydrate` writes the session's record in the background. Wait for that write, or `rm` can fail with ENOTEMPTY.
+    (await store.flush())._unsafeUnwrap();
     await rm(dir, { recursive: true, force: true });
   });
 
