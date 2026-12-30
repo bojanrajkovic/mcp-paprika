@@ -18,10 +18,10 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
 
 # Now bring in the source and compile. `pnpm build` is `tsc && build:widgets`,
-# so the widget build script (and the Svelte sources under src/) must be in the
+# so the widget build scripts (and the widget sources under src/) must be in the
 # builder context; the runtime stage still copies only the built dist/.
 COPY tsconfig.json ./
-COPY scripts/build-widgets.ts ./scripts/build-widgets.ts
+COPY scripts/build-widgets.ts scripts/widget-vite.ts ./scripts/
 COPY src ./src
 
 # Prerelease tags bypass release-please, so package.json can lag the release.

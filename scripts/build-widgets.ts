@@ -1,47 +1,43 @@
 /**
- * Compiles each widget under `src/features/widgets/<name>/` into a `dist/widgets/<name>.html`
- * that the widgets kernel module serves as a `ui://widget/<name>` resource (ADR-0019), plus ONE
- * shared `dist/widgets/vendor-<hash>.js` carrying the `@modelcontextprotocol/ext-apps` browser
- * runtime (ext-apps + the MCP SDK + zod, ~329 KB) for every widget to import (ADR-0025).
+ * Compiles each widget under `src/features/widgets/<name>/` into a `dist/widgets/<name>.html` that
+ * the widgets kernel module serves as a `ui://widget/<name>` resource (ADR-0019), plus two shared
+ * modules that every widget imports:
  *
- * The vendor is EXTERNAL, not inlined: each widget bundle keeps a bare
- * `import … from "@modelcontextprotocol/ext-apps"` (esbuild `external`), and the served HTML
- * carries an `<script type="importmap">` resolving that specifier — to the self-hosted
- * `vendor-<hash>.js` URL under HTTP (fetched once, `immutable`-cached across all widgets), or to an
- * inline `data:` URL under stdio (no HTTP server on a local pipe). The serving layer fills the
- * `WIDGET_VENDOR_SLOT`; this build only emits the artifacts. ext-apps stays a BUILD-TIME-only
- * devDependency: the value import lives ONLY in the browser bundles esbuild compiles (never the
- * Node runtime path), and the vendor file is its pre-bundled `app-with-deps` copied verbatim.
+ * - `vendor-<hash>.js`: the `@modelcontextprotocol/ext-apps` browser runtime (ADR-0025), copied as
+ *   published.
+ * - `ui-<hash>.js`: React and the UI libraries in `UI_MODULES` (ADR-0028), bundled here.
  *
- * The vendor is content-hashed (so `immutable` caching is correct — the URL changes only when
- * ext-apps changes) and pre-compressed at build (brotli-11 + gzip), so the self-hosted route serves
- * `Content-Encoding`-negotiated bytes (~60 KB br) with zero per-request CPU.
+ * The widget bundles don't include either module. They import both by bare specifier
+ * (`EXT_APPS_SPECIFIER` and `UI_SPECIFIER`), and the serving layer fills `WIDGET_VENDOR_SLOT` with
+ * an import map. The import map resolves the specifiers to self-hosted URLs over HTTP, or to inline
+ * `data:` URLs over stdio.
  *
- * Because the vendor lives in its own `<script>`, the widget bundle no longer shares module scope
- * with it, so it is built as **ESM** (the old IIFE existed only to avoid top-level name collisions
- * with the inlined runtime in one shared script) and **fully minified** — env-gated (`MCP_WIDGETS_DEBUG=1`,
- * and off by default under `--watch`) so `pnpm dev:widgets` stays readable for debugging.
+ * Each shared file's name contains a hash of its content, so clients can cache the file as
+ * `immutable`. The build also writes brotli and gzip copies, so the HTTP route never compresses at
+ * request time.
  *
- * The build is an esbuild `context` whose `onEnd` plugin wraps each entry's bundled JS in the HTML
- * shell — so the one-shot `buildWidgets()` (a `rebuild()`) and the `--watch` loop (`ctx.watch()`)
- * share the exact same wrapping pipeline. `buildWidgets` is exported and parameterized for tests; the
- * thin CLI tail runs it only when invoked directly (`tsx scripts/build-widgets.ts`).
+ * Vite builds the React widgets (`main.tsx`), and esbuild builds the Svelte widgets (`main.ts`).
+ * Bundles are minified unless `MCP_WIDGETS_DEBUG=1` is set or the build runs with `--watch`.
  */
 import { createHash } from "node:crypto";
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { brotliCompressSync, gzipSync, constants as zlibConstants } from "node:zlib";
 
-import type { BuildContext, Plugin } from "esbuild";
+import type { Plugin } from "esbuild";
 import { context } from "esbuild";
+import type { InlineConfig, Plugin as VitePlugin } from "vite";
+import { build } from "vite";
 
 import {
   EXT_APPS_SPECIFIER,
+  UI_SPECIFIER,
   WIDGET_INJECT_SLOT,
   WIDGET_VENDOR_SLOT,
 } from "../src/features/widgets/shared/server-caps-key.js";
+import { WIDGETS_SRC_DIR, widgetViteConfig } from "./widget-vite.js";
 
 const require = createRequire(import.meta.url);
 
@@ -52,54 +48,188 @@ const require = createRequire(import.meta.url);
 const esbuildSvelte = require("esbuild-svelte") as typeof import("esbuild-svelte").default;
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..");
-const DEFAULT_SRC_DIR = join(REPO_ROOT, "src", "features", "widgets");
 const DEFAULT_OUT_DIR = join(REPO_ROOT, "dist", "widgets");
+
+/**
+ * The modules that the build puts in the shared UI file. If a widget imports a module that isn't
+ * listed here, the widget still works, but its bundle includes its own copy of the module.
+ */
+const UI_MODULES = [
+  "react",
+  "react/jsx-runtime",
+  "react/compiler-runtime",
+  "react-dom",
+  "react-dom/client",
+  "@base-ui/react/button",
+  "@base-ui/react/merge-props",
+  "@base-ui/react/use-render",
+  "@tanstack/react-query",
+  "class-variance-authority",
+  "cn",
+  "sonner",
+];
 
 export interface BuildWidgetsOptions {
   /** Directory holding the per-widget source subdirs. Defaults to `src/features/widgets`. */
   readonly srcDir?: string;
-  /** Directory the `<name>.html` files and the shared `vendor-<hash>.js` are written to. Defaults to `dist/widgets`. */
+  /**
+   * Directory the `<name>.html` files and the shared `vendor-<hash>.js` are written to. Defaults to
+   * `dist/widgets`.
+   */
   readonly outDir?: string;
-  /** Minify the widget bundles. Defaults on (`MCP_WIDGETS_DEBUG=1` disables); `watchWidgets` defaults it off. */
+  /**
+   * Minify the widget bundles. Defaults on (`MCP_WIDGETS_DEBUG=1` disables); `watchWidgets`
+   * defaults it off.
+   */
   readonly minify?: boolean;
 }
 
 /** Build every widget once and return the built widget names. */
 export async function buildWidgets(options: BuildWidgetsOptions = {}): Promise<readonly string[]> {
-  const { ctx, names } = await makeContext(options);
-  try {
-    await ctx.rebuild();
-    return names;
-  } finally {
-    await ctx.dispose();
-  }
+  return run(options, false);
+}
+
+/** Build every widget, then rebuild on change until the process exits. Doesn't minify by default. */
+export async function watchWidgets(options: BuildWidgetsOptions = {}): Promise<void> {
+  await run({ ...options, minify: options.minify ?? false }, true);
+}
+
+async function run(options: BuildWidgetsOptions, watch: boolean): Promise<readonly string[]> {
+  // Vite and the React plugin emit development output unless NODE_ENV is "production".
+  process.env["NODE_ENV"] = "production";
+  const srcDir = options.srcDir ?? WIDGETS_SRC_DIR;
+  const outDir = options.outDir ?? DEFAULT_OUT_DIR;
+  const minify = options.minify ?? process.env["MCP_WIDGETS_DEBUG"] !== "1";
+  const [svelteNames, reactNames] = await Promise.all([
+    discoverWidgets(srcDir, "main.ts"),
+    discoverWidgets(srcDir, "main.tsx"),
+  ]);
+  await mkdir(outDir, { recursive: true });
+  await Promise.all([
+    readFile(require.resolve(`${EXT_APPS_SPECIFIER}/app-with-deps`)).then((js) => emitShared(outDir, "vendor", js)),
+    bundleUiModules(minify).then((js) => emitShared(outDir, "ui", Buffer.from(js))),
+    buildSvelteWidgets({ srcDir, outDir, minify, names: svelteNames, watch }),
+    // Each widget needs its own build, because Vite moves code that two entries share into a third file.
+    ...reactNames.map((name) => build(reactWidgetConfig({ srcDir, outDir, minify, name, watch }))),
+  ]);
+  return [...svelteNames, ...reactNames].sort();
+}
+
+interface ReactWidget {
+  readonly srcDir: string;
+  readonly outDir: string;
+  readonly minify: boolean;
+  readonly name: string;
+  readonly watch: boolean;
+}
+
+function reactWidgetConfig({ srcDir, outDir, minify, name, watch }: ReactWidget): InlineConfig {
+  const { plugins = [], resolve: resolveOptions = {} } = widgetViteConfig();
+  return {
+    configFile: false,
+    root: REPO_ROOT,
+    publicDir: false,
+    logLevel: "error",
+    plugins: [...plugins, wrapViteBundle(name)],
+    resolve: resolveOptions,
+    build: {
+      outDir,
+      emptyOutDir: false,
+      minify,
+      target: "es2022",
+      modulePreload: false,
+      watch: watch ? {} : null,
+      rolldownOptions: {
+        input: join(srcDir, name, "main.tsx"),
+        external: [EXT_APPS_SPECIFIER, ...UI_MODULES],
+        // All the UI modules share one specifier, because the stdio import map would repeat the
+        // file's `data:` URL for each extra specifier.
+        output: { format: "es", paths: (id) => (UI_MODULES.includes(id) ? UI_SPECIFIER : id) },
+      },
+    },
+  };
+}
+
+/** Replaces a widget's script and stylesheet with one `<name>.html` that contains both. */
+function wrapViteBundle(name: string): VitePlugin {
+  return {
+    name: "wrap-widget-html",
+    enforce: "post",
+    generateBundle(_options, bundle) {
+      let js = "";
+      let css = "";
+      for (const [file, output] of Object.entries(bundle)) {
+        if (output.type === "chunk") js += output.code;
+        else if (file.endsWith(".css")) css += output.source.toString();
+        delete bundle[file];
+      }
+      this.emitFile({ type: "asset", fileName: `${name}.html`, source: renderShell(name, js, css) });
+    },
+  };
+}
+
+/** Bundles `UI_MODULES` into one ES module that re-exports all of their named exports. */
+async function bundleUiModules(minify: boolean): Promise<string> {
+  const id = "virtual:widget-ui";
+  const result = await build({
+    configFile: false,
+    root: REPO_ROOT,
+    publicDir: false,
+    logLevel: "error",
+    plugins: [
+      {
+        name: "widget-ui-entry",
+        resolveId: (source) => (source === id ? join(REPO_ROOT, "widget-ui.js") : null),
+        load: (path) => (path === join(REPO_ROOT, "widget-ui.js") ? uiEntrySource() : null),
+      },
+    ],
+    build: {
+      write: false,
+      minify,
+      target: "es2022",
+      modulePreload: false,
+      rolldownOptions: { input: id, preserveEntrySignatures: "strict", output: { format: "es" } },
+    },
+  });
+  const outputs = [result].flat().flatMap((r) => ("output" in r ? r.output : []));
+  const chunk = outputs.find((o) => o.type === "chunk");
+  if (chunk === undefined) throw new Error("the shared UI bundle produced no JavaScript");
+  return chunk.code;
 }
 
 /**
- * Build every widget, then watch the source tree and rebuild on change. Returns
- * the live context so a caller can `dispose()` it; the CLI keeps the process
- * alive instead. Minification defaults OFF here so `pnpm dev:widgets` is readable.
+ * Returns the source of the shared UI module's entry file, which re-exports each name explicitly.
+ * `export *` silently skips the exports of a CommonJS module such as React.
  */
-export async function watchWidgets(options: BuildWidgetsOptions = {}): Promise<BuildContext> {
-  const { ctx } = await makeContext({ ...options, minify: options.minify ?? false });
-  await ctx.watch();
-  return ctx;
+function uiEntrySource(): string {
+  const owners = new Map<string, { readonly specifier: string; readonly value: unknown }>();
+  for (const specifier of UI_MODULES) {
+    const exports = require(specifier) as Record<string, unknown>;
+    for (const [name, value] of Object.entries(exports)) {
+      if (name === "default" || name === "__esModule") continue;
+      const owner = owners.get(name);
+      if (owner === undefined) owners.set(name, { specifier, value });
+      else if (owner.value !== value) {
+        throw new Error(`${owner.specifier} and ${specifier} export different values named "${name}"`);
+      }
+    }
+  }
+  return [...owners].map(([name, o]) => `export { ${name} } from ${JSON.stringify(o.specifier)};`).join("\n");
 }
 
-async function makeContext(options: BuildWidgetsOptions): Promise<{ ctx: BuildContext; names: readonly string[] }> {
-  const srcDir = options.srcDir ?? DEFAULT_SRC_DIR;
-  const outDir = options.outDir ?? DEFAULT_OUT_DIR;
-  const minify = options.minify ?? process.env["MCP_WIDGETS_DEBUG"] !== "1";
-  await emitVendor(outDir);
-  const names = await discoverWidgets(srcDir);
+interface SvelteBuild {
+  readonly srcDir: string;
+  readonly outDir: string;
+  readonly minify: boolean;
+  readonly names: readonly string[];
+  readonly watch: boolean;
+}
+
+async function buildSvelteWidgets({ srcDir, outDir, minify, names, watch }: SvelteBuild): Promise<void> {
   const ctx = await context({
     entryPoints: Object.fromEntries(names.map((name) => [name, join(srcDir, name, "main.ts")])),
     bundle: true,
     write: false,
-    // ESM, not IIFE: the ext-apps runtime is a SEPARATE `<script>` (the import map's target), so the
-    // widget bundle no longer shares module scope with it and an ESM bundle's top-level names can't
-    // collide with the runtime's. esbuild keeps the bare `@modelcontextprotocol/ext-apps` import
-    // (external) for the import map to resolve at runtime.
     format: "esm",
     external: [EXT_APPS_SPECIFIER],
     minify,
@@ -109,7 +239,15 @@ async function makeContext(options: BuildWidgetsOptions): Promise<{ ctx: BuildCo
     logLevel: "silent",
     plugins: [esbuildSvelte({ compilerOptions: { css: "injected" } }), wrapAsHtml(outDir)],
   });
-  return { ctx, names };
+  if (watch) {
+    await ctx.watch();
+    return;
+  }
+  try {
+    await ctx.rebuild();
+  } finally {
+    await ctx.dispose();
+  }
 }
 
 /**
@@ -140,40 +278,30 @@ function wrapAsHtml(outDir: string): Plugin {
   };
 }
 
-/** Enumerate widget source dirs: a direct subdir of `srcDir` containing a `main.ts`. */
-async function discoverWidgets(srcDir: string): Promise<readonly string[]> {
-  const entries = await readdir(srcDir, { withFileTypes: true });
-  const names: string[] = [];
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-    const main = await readFile(join(srcDir, entry.name, "main.ts"), "utf8").then(
-      () => true,
-      () => false,
-    );
-    if (main) names.push(entry.name);
-  }
-  return names.sort();
+/** Lists the subdirectories of `srcDir` that contain `entry`. */
+async function discoverWidgets(srcDir: string, entry: "main.ts" | "main.tsx"): Promise<readonly string[]> {
+  const dirs = (await readdir(srcDir, { withFileTypes: true })).filter((d) => d.isDirectory());
+  const names = await Promise.all(
+    dirs.map((dir) =>
+      access(join(srcDir, dir.name, entry)).then(
+        () => dir.name,
+        () => null,
+      ),
+    ),
+  );
+  return names.filter((name) => name !== null).sort();
 }
 
 /**
- * Emit the ONE shared vendor file every widget imports: ext-apps' pre-bundled `app-with-deps`
- * (ext-apps + MCP SDK + zod) copied VERBATIM — it is already minified and, being fully bundled
- * (no top-level `import`s), is a self-contained ES module exporting `App` + the host-style helpers.
- *
- * Content-hashed so `immutable` caching is correct (the URL changes only when ext-apps changes), and
- * pre-compressed (brotli-11 + gzip) so the self-hosted route serves `Content-Encoding`-negotiated
- * bytes with no per-request CPU. Stale `vendor-*.js*` from an earlier ext-apps version is cleared
- * first so the serving layer finds exactly one vendor file. Returns the emitted base filename.
+ * Writes a shared module as `<prefix>-<hash>.js`, with brotli and gzip copies. Before it writes, it
+ * deletes the files from earlier builds, because the serving layer expects one file per prefix.
  */
-async function emitVendor(outDir: string): Promise<string> {
-  const content = await readFile(require.resolve(`${EXT_APPS_SPECIFIER}/app-with-deps`));
+async function emitShared(outDir: string, prefix: "vendor" | "ui", content: Buffer): Promise<void> {
   const hash = createHash("sha256").update(content).digest("hex").slice(0, 16);
-  const base = `vendor-${hash}.js`;
-  await mkdir(outDir, { recursive: true });
-  for (const file of await readdir(outDir).catch(() => [] as string[])) {
-    if (/^vendor-[0-9a-f]+\.js(\.gz|\.br)?$/.test(file) && file !== base && !file.startsWith(`${base}.`)) {
-      await rm(join(outDir, file));
-    }
+  const base = `${prefix}-${hash}.js`;
+  const stale = new RegExp(`^${prefix}-[0-9a-f]+\\.js(\\.gz|\\.br)?$`);
+  for (const file of await readdir(outDir)) {
+    if (stale.test(file) && !file.startsWith(base)) await rm(join(outDir, file));
   }
   await Promise.all([
     writeFile(join(outDir, base), content),
@@ -183,7 +311,6 @@ async function emitVendor(outDir: string): Promise<string> {
       brotliCompressSync(content, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11 } }),
     ),
   ]);
-  return base;
 }
 
 /**
@@ -197,13 +324,14 @@ function inlineScriptSafe(js: string): string {
   return js.replace(/<\/script/gi, "<\\/script");
 }
 
-function renderShell(name: string, widgetBundle: string): string {
+function renderShell(name: string, widgetBundle: string, css = ""): string {
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>${name} widget</title>
+    <style>${css}</style>
   </head>
   <body>
     ${WIDGET_INJECT_SLOT}

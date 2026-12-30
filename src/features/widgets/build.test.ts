@@ -2,43 +2,42 @@ import { execFileSync } from "node:child_process";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { buildWidgets } from "../../../scripts/build-widgets.js";
 import { useTempDir } from "../../../test/support/disk-caches.js";
 
 /**
- * Drives the real widget build into a temp outDir against the real widget source
- * (`src/features/widgets/<name>/`), asserting each widget compiles to ONE `<name>.html` that
- * EXTERNALIZES the ext-apps runtime (a bare import the serving layer's import map resolves), plus the
- * single shared, content-hashed, pre-compressed `vendor-<hash>.js` every widget imports (ADR-0025).
- * The demo widget is the build's subject.
+ * Builds the real widgets into a temp directory. The tests check each widget's `<name>.html`, the
+ * shared `vendor-<hash>.js` (ADR-0025) and `ui-<hash>.js` (ADR-0028), and the compressed copies.
  */
 describe("buildWidgets", () => {
   const tmp = useTempDir("mcp-paprika-widgets-");
 
-  beforeEach(async () => {
+  let built: readonly string[];
+
+  // All the tests share one build. It takes a few seconds, or longer on a busy machine.
+  beforeAll(async () => {
     await tmp.setup();
-  });
-  afterEach(async () => {
+    built = await buildWidgets({ outDir: tmp.dir() });
+  }, 60_000);
+  afterAll(async () => {
     await tmp.teardown();
   });
 
-  it("compiles each widget to <name>.html plus one shared vendor file", async () => {
-    const built = await buildWidgets({ outDir: tmp.dir() });
-
+  it("compiles each widget to <name>.html plus the shared modules", async () => {
     // The demo widget is discovered and built.
     expect(built).toContain("demo");
 
     const files = (await readdir(tmp.dir())).sort();
     // Exactly one HTML per widget (Svelte CSS is injected; esbuild's raw JS is wrapped into HTML).
     expect(files.filter((f) => f.endsWith(".html"))).toEqual(built.map((name) => `${name}.html`).sort());
-    // Exactly one shared vendor module, with its brotli + gzip siblings (content-hashed name).
-    const vendors = files.filter((f) => /^vendor-[0-9a-f]+\.js$/.test(f));
-    expect(vendors).toHaveLength(1);
-    const vendor = vendors[0];
-    expect(files).toContain(`${vendor}.br`);
-    expect(files).toContain(`${vendor}.gz`);
+    for (const prefix of ["vendor", "ui"]) {
+      const shared = files.filter((f) => new RegExp(`^${prefix}-[0-9a-f]+\\.js$`).test(f));
+      expect(shared).toHaveLength(1);
+      expect(files).toContain(`${shared[0]}.br`);
+      expect(files).toContain(`${shared[0]}.gz`);
+    }
 
     const html = await readFile(join(tmp.dir(), "demo.html"), "utf8");
 
@@ -54,14 +53,29 @@ describe("buildWidgets", () => {
     expect(html).toContain("mcp-paprika widget demo");
   });
 
+  it.each(["menu"])(
+    "%s imports React from the shared UI module and imports only names that the module exports",
+    async (name) => {
+      const html = await readFile(join(tmp.dir(), `${name}.html`), "utf8");
+      const imported = [...html.matchAll(/import\{([^}]*)\}from"widget-ui"/g)]
+        .flatMap((match) => (match[1] ?? "").split(","))
+        .map((binding) => (binding.split(" as ")[0] ?? "").trim());
+      expect(imported).toContain("createRoot");
+
+      const uiFile = (await readdir(tmp.dir())).find((f) => /^ui-[0-9a-f]+\.js$/.test(f)) ?? "";
+      const ui = (await import(/* @vite-ignore */ join(tmp.dir(), uiFile))) as Record<string, unknown>;
+      // If a widget imports a name that the UI module doesn't export, the whole widget fails to load.
+      expect(imported.filter((name) => !(name in ui))).toEqual([]);
+    },
+  );
+
   // Every widget must compile to an inline ESM script that parses under module semantics and keeps the
   // externalized ext-apps import (never the inlined runtime). The grocery-checklist's larger compiled
   // output is the more likely place a regression sneaks in, so the guard runs per widget — add a name
   // here when a widget ships.
-  it.each(["demo", "grocery-checklist", "pantry-checklist", "meal-week-planner", "recipe-browser"])(
+  it.each(["demo", "grocery-checklist", "pantry-checklist", "meal-week-planner", "menu", "recipe-browser"])(
     "%s compiles to an inline ESM module that externalizes the ext-apps runtime",
     async (name) => {
-      await buildWidgets({ outDir: tmp.dir() });
       const html = await readFile(join(tmp.dir(), `${name}.html`), "utf8");
 
       // Externalized, not inlined: the bare import is present and the runtime is not copied in.

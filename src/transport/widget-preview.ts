@@ -8,8 +8,13 @@ import type {
 import { Hono } from "hono";
 import type { Logger } from "pino";
 
-import { loadWidgetArtifacts, widgetsDir } from "../features/widgets/artifacts.js";
-import { SERVER_CAPS_KEY, WIDGET_INJECT_SLOT, WIDGET_VENDOR_SLOT } from "../features/widgets/shared/server-caps-key.js";
+import { importMapScript, loadInlineImports, loadWidgetArtifacts, widgetsDir } from "../features/widgets/artifacts.js";
+import {
+  EXT_APPS_SPECIFIER,
+  SERVER_CAPS_KEY,
+  WIDGET_INJECT_SLOT,
+  WIDGET_VENDOR_SLOT,
+} from "../features/widgets/shared/server-caps-key.js";
 
 /**
  * A dev-only Hono router serving
@@ -72,11 +77,12 @@ export function buildWidgetPreviewRouter(log: Logger, opts: { readonly dir?: str
       return c.text(`Unknown widget "${name}". Available widgets: ${available}`, 404);
     }
 
-    // Resolve the widget's `@modelcontextprotocol/ext-apps` import to the shim module via the vendor
-    // slot's import map; the caps inject slot is unused (the shim's App constructor sets the caps).
-    // Function replacement so a `$` in the import map is never treated as a String.replace
-    // substitution pattern ($&, $1, …) — base64 has none, but the guard is free.
-    return c.html(html.replace(WIDGET_INJECT_SLOT, "").replace(WIDGET_VENDOR_SLOT, () => PREVIEW_IMPORTMAP));
+    // The shim replaces only the ext-apps module. The preview loads the real React and UI
+    // libraries. The shim's App constructor sets the capabilities, so the inject slot stays empty.
+    const importMap = importMapScript({ ...(await loadInlineImports(dir)), [EXT_APPS_SPECIFIER]: PREVIEW_SHIM_URL });
+    // This passes a function, because `String.replace` interprets `$` patterns in a replacement
+    // string.
+    return c.html(html.replace(WIDGET_INJECT_SLOT, "").replace(WIDGET_VENDOR_SLOT, () => importMap));
   });
 
   return app;
@@ -304,13 +310,7 @@ export class App {
 }`;
 
 /**
- * The `<script type="importmap">` injected into the vendor slot, pointing the bare ext-apps
- * specifier at {@link PREVIEW_SHIM_MODULE} as a base64 `data:` URL module. Base64 (not percent-
- * encoding) because its alphabet can't contain `</script`, so the data URL is safe inside the
- * importmap `<script>`. Computed once — the shim is static.
+ * {@link PREVIEW_SHIM_MODULE} as a `data:` URL. Base64 can't contain `</script`, so the URL is safe
+ * inside the import map's `<script>`.
  */
-const PREVIEW_IMPORTMAP = `<script type="importmap">${JSON.stringify({
-  imports: {
-    "@modelcontextprotocol/ext-apps": `data:text/javascript;base64,${Buffer.from(PREVIEW_SHIM_MODULE).toString("base64")}`,
-  },
-})}</script>`;
+const PREVIEW_SHIM_URL = `data:text/javascript;base64,${Buffer.from(PREVIEW_SHIM_MODULE).toString("base64")}`;

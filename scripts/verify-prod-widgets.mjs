@@ -1,12 +1,12 @@
 // Verify that widgets still build-and-serve with PRODUCTION-only dependencies —
 // run in CI after `pnpm build` then `pnpm prune --prod` (ADR-0019 C1, risk g).
 //
-// The build toolchain (esbuild, esbuild-svelte, svelte) and the apps SDK
-// (@modelcontextprotocol/ext-apps) are build-time-only devDependencies: the
-// server reads the finished widget HTML as a string and nothing on the runtime
-// path may import them, or the container (which ships prod-only deps) crashes.
-// This is the mechanical proof — it runs as plain node (no tsx; that is pruned
-// too) against the built `dist/`, after devDependencies are gone.
+// The build tools (Vite, esbuild, Svelte), the UI libraries (React and others), and the apps SDK
+// (@modelcontextprotocol/ext-apps) are devDependencies, used only at build time. The server reads
+// the finished widget HTML as a string. If a file on the runtime path imported one of these
+// packages, the container would crash, because it ships only production dependencies. This is the
+// mechanical proof — it runs as plain node (no tsx; that is pruned too) against the built `dist/`,
+// after devDependencies are gone.
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,8 +21,8 @@ function fail(message) {
 
 // 1. The build produced at least one widget that EXTERNALIZES the ext-apps runtime (ADR-0025): each
 //    widget keeps a bare import for the serving layer's import map to resolve and must NOT inline the
-//    runtime, and exactly one shared, content-hashed vendor module is emitted with its brotli + gzip
-//    variants. (Enumerated, not a hardcoded name — survives the widget set changing.)
+//    runtime. The build also emits exactly one content-hashed file per shared module (ext-apps, and
+//    React with the UI libraries), each with brotli and gzip copies.
 let allFiles = [];
 try {
   allFiles = await readdir(DIST_WIDGETS);
@@ -30,13 +30,13 @@ try {
   fail(`could not read dist/widgets — did \`pnpm build\` run? (${String(err)})`);
 }
 const htmlFiles = allFiles.filter((file) => file.endsWith(".html"));
-const vendorFiles = allFiles.filter((file) => /^vendor-[0-9a-f]+\.js$/.test(file));
 if (htmlFiles.length === 0) fail("dist/widgets contains no built widgets — `pnpm build` produced nothing to serve");
-if (vendorFiles.length !== 1) {
-  fail(`expected exactly one vendor-<hash>.js in dist/widgets, found ${vendorFiles.length} — the shared runtime`);
-}
-for (const ext of ["gz", "br"]) {
-  if (!allFiles.includes(`${vendorFiles[0]}.${ext}`)) fail(`dist/widgets/${vendorFiles[0]}.${ext} is missing`);
+for (const prefix of ["vendor", "ui"]) {
+  const shared = allFiles.filter((file) => new RegExp(`^${prefix}-[0-9a-f]+\\.js$`).test(file));
+  if (shared.length !== 1) fail(`expected exactly one ${prefix}-<hash>.js in dist/widgets, found ${shared.length}`);
+  for (const ext of ["gz", "br"]) {
+    if (!allFiles.includes(`${shared[0]}.${ext}`)) fail(`dist/widgets/${shared[0]}.${ext} is missing`);
+  }
 }
 for (const file of htmlFiles) {
   const html = await readFile(join(DIST_WIDGETS, file), "utf8");
@@ -50,7 +50,7 @@ for (const file of htmlFiles) {
 }
 
 // 2. Importing the runtime widget path must NOT pull a pruned devDependency. A
-//    leaked value import of esbuild/svelte/ext-apps throws ERR_MODULE_NOT_FOUND
+//    leaked value import of vite/react/svelte/ext-apps throws ERR_MODULE_NOT_FOUND
 //    here, now that devDependencies are gone. (ext-apps is referenced only
 //    type-only in the preview module, so its import must have been erased.)
 let loadWidgetArtifacts;

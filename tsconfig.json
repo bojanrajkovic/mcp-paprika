@@ -10,6 +10,8 @@
     "src/**/*.test.ts",
     "src/**/*.test.*.ts",
     "src/transport/e2e-server.ts",
+    "src/**/*.tsx",
+    "src/features/widgets/*/model.ts",
     "src/features/widgets/mount-widget.ts",
     "src/features/widgets/*/main.ts",
     "src/features/widgets/shared/**/*.ts",

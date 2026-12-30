@@ -9,7 +9,7 @@ import type { App } from "@modelcontextprotocol/ext-apps";
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { flushMicrotasks, useExtApp } from "../../../../test/support/widget-ext-app.js";
+import { fakeExtApp, flushMicrotasks } from "../../../../test/support/widget-ext-app.js";
 import { blobDataUri, callTool, connectHost, errorText, readResource, reportWidgetTiming } from "./host-bridge.js";
 import { TRACEPARENT_KEY } from "./server-caps-key.js";
 
@@ -28,7 +28,7 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 describe("connectHost", () => {
   it("sets ontoolresult and onhostcontextchanged BEFORE calling connect", () => {
-    const { app } = useExtApp();
+    const { app } = fakeExtApp();
     let handlersSetBeforeConnect = false;
     app.connect.mockImplementationOnce(() => {
       handlersSetBeforeConnect =
@@ -42,14 +42,14 @@ describe("connectHost", () => {
   });
 
   it("calls connect()", () => {
-    const { app } = useExtApp();
+    const { app } = fakeExtApp();
     connectHost(app as unknown as App, { onResult: vi.fn() });
     expect(app.connect).toHaveBeenCalledOnce();
   });
 
   it("calls onContext with getHostContext() result after connect resolves", async () => {
     const ctx = { theme: "dark" as const, userAgent: "claude" };
-    const { app } = useExtApp(ctx);
+    const { app } = fakeExtApp(ctx);
     const onContext = vi.fn();
 
     connectHost(app as unknown as App, { onResult: vi.fn(), onContext });
@@ -60,7 +60,7 @@ describe("connectHost", () => {
   });
 
   it("calls applyHostStyles (sets --widget-font) after connect resolves", async () => {
-    const { app } = useExtApp({ theme: "light", userAgent: "claude" });
+    const { app } = fakeExtApp({ theme: "light", userAgent: "claude" });
 
     connectHost(app as unknown as App, { onResult: vi.fn() });
     await flushMicrotasks();
@@ -69,7 +69,7 @@ describe("connectHost", () => {
   });
 
   it("delivers tool results to onResult via the ontoolresult handler", async () => {
-    const { app, fireToolResult } = useExtApp();
+    const { app, fireToolResult } = fakeExtApp();
     const onResult = vi.fn();
     const payload = { structuredContent: { uid: "abc", items: [] } };
 
@@ -81,7 +81,7 @@ describe("connectHost", () => {
   });
 
   it("re-runs onContext and applyHostStyles when onhostcontextchanged fires", async () => {
-    const { app, fireHostContextChanged } = useExtApp({ theme: "light" });
+    const { app, fireHostContextChanged } = fakeExtApp({ theme: "light" });
     const onContext = vi.fn();
 
     connectHost(app as unknown as App, { onResult: vi.fn(), onContext });
@@ -109,14 +109,14 @@ describe("reportWidgetTiming", () => {
   });
 
   it("does nothing when no traceparent was injected", async () => {
-    const { app } = useExtApp();
+    const { app } = fakeExtApp();
     reportWidgetTiming(app as unknown as App);
     await vi.runAllTimersAsync();
     expect(app.callServerTool).not.toHaveBeenCalled();
   });
 
   it("reports only the paprika-widget measures to record_widget_timing, deferred", async () => {
-    const { app } = useExtApp();
+    const { app } = fakeExtApp();
     app.callServerTool.mockResolvedValue({});
     vi.stubGlobal(TRACEPARENT_KEY, "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01");
     vi.stubGlobal("performance", {
@@ -149,7 +149,7 @@ describe("reportWidgetTiming", () => {
   });
 
   it("does not report when there are no widget measures", async () => {
-    const { app } = useExtApp();
+    const { app } = fakeExtApp();
     vi.stubGlobal(TRACEPARENT_KEY, "00-aaa-bbb-01");
     vi.stubGlobal("performance", { timeOrigin: 1, getEntriesByType: () => [] });
 
@@ -165,7 +165,7 @@ describe("reportWidgetTiming", () => {
 // ---------------------------------------------------------------------------
 describe("callTool", () => {
   it("returns isError:false and structuredContent on a successful call", async () => {
-    const { app } = useExtApp();
+    const { app } = fakeExtApp();
     app.callServerTool.mockResolvedValueOnce({
       isError: false,
       structuredContent: { uid: "x", items: [] },
@@ -177,7 +177,7 @@ describe("callTool", () => {
   });
 
   it("returns isError:true and undefined structuredContent when the server reports an error", async () => {
-    const { app } = useExtApp();
+    const { app } = fakeExtApp();
     app.callServerTool.mockResolvedValueOnce({ isError: true, structuredContent: undefined });
 
     const result = await callTool(app as unknown as App, "mark_grocery_item_purchased", { uid: "x" });
@@ -186,7 +186,7 @@ describe("callTool", () => {
   });
 
   it("returns isError:true when callServerTool rejects (transport failure)", async () => {
-    const { app } = useExtApp();
+    const { app } = fakeExtApp();
     app.callServerTool.mockRejectedValueOnce(new Error("network error"));
 
     const result = await callTool(app as unknown as App, "read_grocery_list", {});
@@ -226,7 +226,7 @@ describe("errorText", () => {
 // ---------------------------------------------------------------------------
 describe("readResource", () => {
   it("returns the first content block, content-type-agnostic", async () => {
-    const { app } = useExtApp();
+    const { app } = fakeExtApp();
     const block = { uri: "ui://recipe/r1/photo", mimeType: "image/jpeg", blob: "QUJD" };
     app.readServerResource.mockResolvedValueOnce({ contents: [block, { uri: "x", text: "second" }] });
 
@@ -237,19 +237,19 @@ describe("readResource", () => {
   });
 
   it("returns a text content block unchanged (no image assumption)", async () => {
-    const { app } = useExtApp();
+    const { app } = fakeExtApp();
     app.readServerResource.mockResolvedValueOnce({ contents: [{ uri: "u", text: "hi" }] });
     expect(await readResource(app as unknown as App, "u")).toEqual({ uri: "u", text: "hi" });
   });
 
   it("returns null when there are no contents", async () => {
-    const { app } = useExtApp();
+    const { app } = fakeExtApp();
     app.readServerResource.mockResolvedValueOnce({ contents: [] });
     expect(await readResource(app as unknown as App, "u")).toBeNull();
   });
 
   it("returns null when the read rejects", async () => {
-    const { app } = useExtApp();
+    const { app } = fakeExtApp();
     app.readServerResource.mockRejectedValueOnce(new Error("not found"));
     expect(await readResource(app as unknown as App, "u")).toBeNull();
   });

@@ -1,12 +1,14 @@
+import { playwright } from "@vitest/browser-playwright";
 import { configDefaults, defineConfig } from "vitest/config";
 
-// The suite is split into four projects by file-suffix tier (ADR-0013). A plain
-// `pnpm test` runs all four and stays the single gate; the tier is visible in the
-// run output and a `--project <name>` filter runs one tier. The `unit` project owns
-// both pure-unit and the harness-driven module-integration tests (both `*.test.ts`),
-// plus property tests; it must exclude the e2e/external files, which also end in
-// `.test.ts`. Integration (`*.test.integration.ts`) is naturally excluded — it does
-// not end in `.test.ts`.
+import { widgetViteConfig } from "./scripts/widget-vite.js";
+
+// The suite is split into five projects by file-suffix tier (ADR-0013). A plain `pnpm test` runs
+// all of them, and `--project <name>` runs one tier. The `unit` project owns both pure-unit and the
+// harness-driven module-integration tests (both `*.test.ts`), plus property tests; it must exclude
+// the e2e/external files, which also end in `.test.ts`. Integration (`*.test.integration.ts`) is
+// naturally excluded — it does not end in `.test.ts`. The `browser` project renders widgets in
+// Chromium (`*.browser.test.tsx`).
 export default defineConfig({
   test: {
     projects: [
@@ -35,6 +37,28 @@ export default defineConfig({
         test: {
           name: "external",
           include: ["src/**/*.external.test.ts"],
+        },
+      },
+      {
+        ...widgetViteConfig(),
+        // Vite uses these entries to find every dependency before the first test. If it finds one
+        // later, it reloads the page, and the running tests fail.
+        optimizeDeps: { entries: ["src/**/*.browser.test.tsx", "src/features/widgets/*/main.tsx"] },
+        test: {
+          name: "browser",
+          include: ["src/**/*.browser.test.tsx"],
+          // A failing `expect.element` retries for most of the test timeout, so the 15 s default
+          // makes every failure slow.
+          testTimeout: 5000,
+          browser: {
+            enabled: true,
+            headless: true,
+            screenshotFailures: false,
+            // The planner and pantry do date math, so the tests use a time zone far from UTC to
+            // catch time zone mistakes.
+            provider: playwright({ contextOptions: { timezoneId: "Asia/Tokyo", locale: "en-US" } }),
+            instances: [{ browser: "chromium" }],
+          },
         },
       },
     ],

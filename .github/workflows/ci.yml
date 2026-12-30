@@ -40,6 +40,9 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Install Chromium for the widget tests
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+
       - name: Test
         run: pnpm test
 
@@ -60,15 +63,14 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # Build with the full toolchain (esbuild/svelte are devDependencies)...
+      # Build with the full toolchain (Vite and React are devDependencies)...
       - name: Build
         run: pnpm build
 
-      # ...then drop devDependencies and prove the widget runtime path imports
-      # none of them — a leaked esbuild/svelte/ext-apps import would only crash in
-      # the prod container otherwise (ADR-0019, risk g).
-      # --ignore-scripts: the `prepare` lifecycle (lefthook install) would fail
-      # once lefthook itself is pruned.
+      # ...then drop devDependencies and check that the widget runtime path doesn't import them.
+      # Without this check, a stray vite/react/ext-apps import would first crash in the prod
+      # container (ADR-0019, risk g). --ignore-scripts: the `prepare` lifecycle (lefthook install)
+      # would fail once lefthook itself is pruned.
       - name: Prune to production dependencies
         run: pnpm prune --prod --ignore-scripts
 

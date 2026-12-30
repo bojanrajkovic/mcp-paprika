@@ -34,3 +34,9 @@ export const WIDGET_VENDOR_SLOT = "<!-- __widget-vendor__ -->";
  * module both `scripts/build-widgets.ts` and `artifacts.ts` already import, rather than duplicated.
  */
 export const EXT_APPS_SPECIFIER = "@modelcontextprotocol/ext-apps";
+
+/**
+ * The bare specifier of the shared UI module (ADR-0028). The build rewrites each import of React or
+ * a UI library to this specifier, and the served import map resolves it.
+ */
+export const UI_SPECIFIER = "widget-ui";

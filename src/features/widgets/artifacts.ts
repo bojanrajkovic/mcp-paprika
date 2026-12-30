@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Logger } from "pino";
 
-import { EXT_APPS_SPECIFIER } from "./shared/server-caps-key.js";
+import { EXT_APPS_SPECIFIER, UI_SPECIFIER } from "./shared/server-caps-key.js";
 
 /**
  * The directory holding the built `<name>.html` widgets, resolved from
@@ -57,68 +57,88 @@ export async function loadWidgetArtifacts(dir: string, log: Logger): Promise<Rea
   return new Map(entries);
 }
 
-/** Locate the single content-hashed vendor module the build emits (`vendor-<hash>.js`), if present. */
-async function findVendorFile(dir: string): Promise<string | null> {
+/** The modules that every widget shares, by the specifier that widgets import them from. */
+const SHARED_MODULES = [
+  { specifier: EXT_APPS_SPECIFIER, pattern: /^vendor-[0-9a-f]+\.js$/ },
+  { specifier: UI_SPECIFIER, pattern: /^ui-[0-9a-f]+\.js$/ },
+];
+
+/** Finds the content-hashed file of each shared module. Returns null if any is missing. */
+async function findSharedFiles(dir: string): Promise<ReadonlyMap<string, string> | null> {
   const files = await readdir(dir).catch(() => [] as string[]);
-  return files.find((f) => /^vendor-[0-9a-f]+\.js$/.test(f)) ?? null;
+  const found = new Map<string, string>();
+  for (const { specifier, pattern } of SHARED_MODULES) {
+    const file = files.find((f) => pattern.test(f));
+    if (file === undefined) return null;
+    found.set(specifier, file);
+  }
+  return found;
 }
 
-/** The `<script type="importmap">` that points the bare ext-apps specifier at `target`. */
-function importMapScript(target: string): string {
-  return `<script type="importmap">${JSON.stringify({ imports: { [EXT_APPS_SPECIFIER]: target } })}</script>`;
+/** A URL for each shared module, by specifier. */
+export type SharedImports = Readonly<Record<string, string>>;
+
+export function importMapScript(imports: SharedImports): string {
+  return `<script type="importmap">${JSON.stringify({ imports })}</script>`;
+}
+
+/** Reads the shared modules into `data:` URLs, or returns null if any is missing. */
+export async function loadInlineImports(dir: string): Promise<SharedImports | null> {
+  const files = await findSharedFiles(dir);
+  if (files === null) return null;
+  const entries = await Promise.all(
+    [...files].map(async ([specifier, file]) => {
+      const bytes = await readFile(join(dir, file));
+      return [specifier, `data:text/javascript;base64,${bytes.toString("base64")}`] as const;
+    }),
+  );
+  return Object.fromEntries(entries);
 }
 
 /**
- * How a served widget's HTML resolves its externalized ext-apps runtime (ADR-0025): the
- * `<script type="importmap">` injected into `WIDGET_VENDOR_SLOT`, plus the `_meta.ui.csp` value (when
- * the runtime is a cross-origin URL the host must allowlist).
+ * The import map and CSP value that a served widget needs to load the shared modules (ADR-0025,
+ * ADR-0028).
  */
 export interface VendorImportMap {
   /** The full `<script type="importmap">…</script>` for the vendor slot. */
   readonly importMap: string;
-  /** `_meta.ui.csp` for the served content item — present only when the vendor is a self-hosted URL (HTTP). */
+  /** `_meta.ui.csp` for the served content item. Present only over HTTP. */
   readonly csp: { readonly resourceDomains: readonly string[] } | undefined;
 }
 
 /**
- * Build the import map a `resources/read` injects, transport-conditionally (ADR-0025):
+ * Builds the import map that a `resources/read` injects:
  *
- * - **HTTP** (`publicUrl` set) — point the specifier at the self-hosted, `immutable`-cached
- *   `{origin}/widgets/vendor-<hash>.js` (served by {@link buildWidgetVendorRouter}), and allowlist
- *   that origin via `_meta.ui.csp.resourceDomains` so the host's iframe CSP admits it under `script-src`.
- * - **stdio** (no `publicUrl`) — no HTTP server on a local pipe, so inline the vendor bytes as a
- *   `data:` URL module: self-contained and offline-capable, exactly like the old inlined runtime.
- *   No `csp` (a `data:` URL needs no origin allowlist).
+ * - **HTTP** (`publicUrl` set): each specifier resolves to `{publicUrl}/widgets/<file>`, which
+ *   {@link buildWidgetVendorRouter} serves. `_meta.ui.csp.resourceDomains` allows the origin of
+ *   `publicUrl`.
+ * - **stdio** (no `publicUrl`): each specifier resolves to an inline `data:` URL, because stdio has
+ *   no HTTP server.
  *
- * Returns `null` when no vendor file is present (degrades with the rest of the widget surface).
+ * Returns null and logs a warning when a shared file is missing.
  */
 export async function loadVendorImportMap(
   dir: string,
   publicUrl: string | undefined,
   log: Logger,
 ): Promise<VendorImportMap | null> {
-  const filename = await findVendorFile(dir);
-  if (filename === null) {
-    log.warn({ dir }, "no widget vendor file found; widgets will not resolve the ext-apps runtime");
+  const files = await findSharedFiles(dir);
+  if (files === null) {
+    log.warn({ dir }, "shared widget modules not found; widgets will not load (run pnpm build:widgets)");
     return null;
   }
   if (publicUrl !== undefined) {
-    // Build the URL from the FULL publicUrl (trailing-slash-stripped at parse), like the OAuth routes'
-    // `${publicUrl}/oauth/callback` — so a path-prefixed deployment (`https://host/paprika`) resolves
-    // through the proxy prefix. The CSP source must be a bare ORIGIN (scheme+host+port), so resolve
-    // that separately; the browser's fetch origin matches it regardless of any path.
-    return {
-      importMap: importMapScript(`${publicUrl}/widgets/${filename}`),
-      csp: { resourceDomains: [new URL(publicUrl).origin] },
-    };
+    // The file URLs include `publicUrl`'s path, because the server can run behind a path prefix.
+    // The CSP source is only the origin.
+    const imports = Object.fromEntries([...files].map(([spec, file]) => [spec, `${publicUrl}/widgets/${file}`]));
+    return { importMap: importMapScript(imports), csp: { resourceDomains: [new URL(publicUrl).origin] } };
   }
-  const bytes = await readFile(join(dir, filename));
-  return { importMap: importMapScript(`data:text/javascript;base64,${bytes.toString("base64")}`), csp: undefined };
+  const imports = await loadInlineImports(dir);
+  return imports && { importMap: importMapScript(imports), csp: undefined };
 }
 
-/** The vendor module's bytes and its content-hashed filename, with the pre-built brotli/gzip variants. */
+/** A shared module's bytes, with the brotli and gzip copies from the build. */
 export interface VendorBytes {
-  readonly filename: string;
   readonly raw: Uint8Array<ArrayBuffer>;
   readonly gzip: Uint8Array<ArrayBuffer> | null;
   readonly brotli: Uint8Array<ArrayBuffer> | null;
@@ -132,18 +152,21 @@ function toBytes(buf: Buffer): Uint8Array<ArrayBuffer> {
 }
 
 /**
- * Load the self-hosted vendor module and its pre-compressed siblings for the HTTP route
- * ({@link buildWidgetVendorRouter}). Returns `null` when no vendor file is present (the route then
- * 404s, mirroring the empty-artifacts degrade). The `.gz`/`.br` are best-effort: a missing variant
- * just narrows what the route can serve, never fails the load.
+ * Loads the shared modules for {@link buildWidgetVendorRouter}, keyed by filename. Returns an empty
+ * map when a module is missing. If only a compressed copy is missing, the route can't serve that
+ * encoding.
  */
-export async function loadVendorBytes(dir: string): Promise<VendorBytes | null> {
-  const filename = await findVendorFile(dir);
-  if (filename === null) return null;
-  const [raw, gzip, brotli] = await Promise.all([
-    readFile(join(dir, filename)),
-    readFile(join(dir, `${filename}.gz`)).catch(() => null),
-    readFile(join(dir, `${filename}.br`)).catch(() => null),
-  ]);
-  return { filename, raw: toBytes(raw), gzip: gzip && toBytes(gzip), brotli: brotli && toBytes(brotli) };
+export async function loadVendorBytes(dir: string): Promise<ReadonlyMap<string, VendorBytes>> {
+  const files = (await findSharedFiles(dir))?.values() ?? [];
+  const entries = await Promise.all(
+    [...files].map(async (filename) => {
+      const [raw, gzip, brotli] = await Promise.all([
+        readFile(join(dir, filename)),
+        readFile(join(dir, `${filename}.gz`)).catch(() => null),
+        readFile(join(dir, `${filename}.br`)).catch(() => null),
+      ]);
+      return [filename, { raw: toBytes(raw), gzip: gzip && toBytes(gzip), brotli: brotli && toBytes(brotli) }] as const;
+    }),
+  );
+  return new Map(entries);
 }

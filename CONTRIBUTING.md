@@ -13,19 +13,19 @@ The human-developer workflow for mcp-paprika. Agent-facing guidance and the proj
 
 ## Commands
 
-| Command                              | Description                                                                                                                                          |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`                           | Run the dev server via tsx                                                                                                                           |
-| `pnpm build`                         | Compile TypeScript to `dist/`                                                                                                                        |
-| `pnpm build:widgets` / `dev:widgets` | Build the widgets into `dist/widgets` (once / rebuild on change)                                                                                     |
-| `pnpm dev:preview`                   | Browse the built widgets in a plain browser tab with a fake host shim, no Paprika or OAuth (port 8899)                                               |
-| `pnpm test` / `pnpm test:watch`      | Run the vitest suite (once / in watch mode)                                                                                                          |
-| `pnpm typecheck`                     | Type-check source (`tsc --noEmit`), the test project (`tsconfig.test.json`), and the widget browser source (`svelte-check`, via `typecheck:widgets`) |
-| `pnpm lint` / `pnpm lint:fix`        | oxlint (`--deny-warnings`) over `src/`                                                                                                               |
-| `pnpm format` / `pnpm format:check`  | oxfmt over the tree                                                                                                                                  |
-| `pnpm generate:fixtures`             | Regenerate typed fixtures from the HAR captures in `docs/wire-captures/`                                                                             |
+| Command                              | Description                                                                                                                      |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                           | Run the dev server via tsx                                                                                                       |
+| `pnpm build`                         | Compile TypeScript to `dist/`                                                                                                    |
+| `pnpm build:widgets` / `dev:widgets` | Build the widgets into `dist/widgets` (once / rebuild on change)                                                                 |
+| `pnpm dev:preview`                   | Browse the built widgets in a plain browser tab with a fake host shim, no Paprika or OAuth (port 8899)                           |
+| `pnpm test` / `pnpm test:watch`      | Run the vitest suite (once / in watch mode)                                                                                      |
+| `pnpm typecheck`                     | Type-check source (`tsc --noEmit`), the test project (`tsconfig.test.json`), and the widget browser source (`typecheck:widgets`) |
+| `pnpm lint` / `pnpm lint:fix`        | oxlint (`--deny-warnings`) over `src/`                                                                                           |
+| `pnpm format` / `pnpm format:check`  | oxfmt over the tree                                                                                                              |
+| `pnpm generate:fixtures`             | Regenerate typed fixtures from the HAR captures in `docs/wire-captures/`                                                         |
 
-`tsconfig.json` excludes tests and fixtures; `tsconfig.test.json` extends it to type-check everything with `noEmit`, so build output is unaffected. The widget browser entries (`main.ts`, `mount-widget.ts`, `*.svelte`) are excluded from both — esbuild bundles them and `tsc` can't parse `.svelte` — and are type-checked separately by `svelte-check` against `tsconfig.widgets.json` (browser `lib`, no Node types).
+`tsconfig.json` excludes tests and fixtures; `tsconfig.test.json` extends it to type-check everything with `noEmit`, so build output is unaffected. Both exclude the widget browser source. `pnpm typecheck:widgets` checks it against `tsconfig.widgets.json` (browser `lib`, no Node types), with `tsc` for the React widgets and `svelte-check` for the Svelte widgets.
 
 ## Code conventions
 
@@ -38,7 +38,7 @@ The human-developer workflow for mcp-paprika. Agent-facing guidance and the proj
 
 ## Testing
 
-- Runner: **vitest**, split into four projects by tier ([ADR-0013](docs/adr/0013-test-pyramid-and-tiers.md)). `pnpm test` runs all four and is the gate; `pnpm test:unit` / `test:integration` / `test:e2e` / `test:external` run one tier. Tests stay colocated in `src/` next to the code they exercise:
+- Runner: **vitest**, split into projects by tier ([ADR-0013](docs/adr/0013-test-pyramid-and-tiers.md)). `pnpm test` runs all of them; `pnpm test:unit` / `test:integration` / `test:e2e` / `test:external` / `test:browser` each run one tier. The browser tests (`*.browser.test.tsx`) render widgets in Chromium. Before you run them for the first time, install it with `pnpm exec playwright install --only-shell chromium`. Tests stay colocated in `src/` next to the code they exercise:
   - **unit** (`*.test.ts`) — a single unit in isolation (a store, a helper, a schema), the harness-driven **module-integration** tool/resource tests (`useKernelHarness` builds a module plus its dependency closure and real caches — no sync, no transport), and property tests (`*.property.test.ts`, fast-check). All end in `.test.ts`.
   - **integration** (`*.test.integration.ts`) — several real subsystems short of the wire (the real `buildKernel` running its boot sync, cold-start disk persistence).
   - **e2e** (`*.e2e.test.ts`) — crosses the real transport or process boundary (the MCP SDK over stdio, HTTP with the OAuth flow).
