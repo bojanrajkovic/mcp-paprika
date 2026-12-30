@@ -30,7 +30,7 @@ export const WIDGET_VENDOR_SLOT = "<!-- __widget-vendor__ -->";
 /**
  * The bare specifier every widget bundle imports and the served import map resolves (ADR-0025). It is
  * a build↔serve contract that MUST be byte-identical on both sides — the build emits `import … from`
- * this exact string (esbuild `external`) and the import map keys on it — so it lives here, the one
+ * this exact string (Rolldown `external`) and the import map keys on it — so it lives here, the one
  * module both `scripts/build-widgets.ts` and `artifacts.ts` already import, rather than duplicated.
  */
 export const EXT_APPS_SPECIFIER = "@modelcontextprotocol/ext-apps";

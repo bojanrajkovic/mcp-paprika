@@ -1,8 +1,5 @@
-// The two ext-apps style helpers are VALUE imports of the bare specifier the import map resolves at
-// runtime (ADR-0025) — the same vendor module `mount-widget` imports `App` from. esbuild keeps it
-// external, and this file (under `shared/`) is compiled by esbuild only, excluded from the Node
-// `tsc` graph, so the value import never reaches the prod runtime path and ext-apps stays a
-// build-time-only devDependency. Each helper no-ops internally when the host can't honor it.
+// The import map resolves this import at runtime to the shared vendor file (ADR-0025). Each helper
+// does nothing if the host didn't send the styles it applies.
 import { applyHostFonts, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps";
 
 // The host-context fields that drive typography. Structurally satisfied by the full

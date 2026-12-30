@@ -1,8 +1,7 @@
 {
-  // Type-checks the browser widget source: the React and Svelte components, each widget's entry and
-  // logic files, and `shared/`. The two Node-side tsconfigs exclude these files. The widget build
-  // strips types without checking them. `pnpm typecheck:widgets` runs `tsc` and `svelte-check` with
-  // this config.
+  // Type-checks the browser widget source: the components, each widget's entry and logic
+  // files, and `shared/`. The two Node-side tsconfigs exclude these files. The widget build strips
+  // types without checking them, so `pnpm typecheck:widgets` runs `tsc` with this config.
   "extends": ["@tsconfig/strictest/tsconfig.json", "@tsconfig/node26/tsconfig.json"],
   "compilerOptions": {
     // The widgets run in a sandboxed iframe, so `lib` includes the browser globals and `types`
@@ -18,13 +17,10 @@
     "noEmit": true
   },
   "include": [
-    "src/features/widgets/mount-widget.ts",
-    "src/features/widgets/*/main.ts",
     "src/features/widgets/*/model.ts",
     "src/features/widgets/*/store.ts",
     "src/features/widgets/*/store.test.ts",
     "src/features/widgets/shared/**/*.ts",
-    "src/features/widgets/**/*.svelte",
     "src/**/*.tsx",
     "test/**/*.tsx"
   ]

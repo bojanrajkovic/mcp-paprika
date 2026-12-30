@@ -1,20 +1,19 @@
 /**
- * The widget-facing view of the server's structured-output shapes — the single, TYPE-ONLY surface
- * the widgets consume so a widget binds to the server's own inferred types instead of hand-mirroring
- * them. A server output-field rename now breaks the consuming widget at COMPILE time (a `svelte-check`
- * error) rather than drifting silently against a re-declared interface.
+ * The server's structured-output types that the widgets use. If you rename a server output field, every
+ * widget that uses it fails to compile.
  *
- * TYPE-ONLY by hard constraint (ADR-0025, the `prod-widgets` CI gate): every name here is re-exported
- * with `export type`, so esbuild erases the whole module from the widget bundle — no value import
- * (zod, the kernel, server internals) ever reaches the browser. Each source is an import-CLEAN leaf
- * (zod + branded-id leaves only): the kernel-heavy tool files (`cook.ts`, `search.ts`, the recipe/
- * pantry `list.ts`) and the catalog-importing `meal/tools/helpers.ts` would drag the Node-typed
- * server graph into the DOM-lib `svelte-check` and fail it, so their output schemas live in these
- * leaves (`recipe-helpers.ts`, `pantry-helpers.ts`, `meal-schema.ts`) instead.
+ * Re-export with `export type` only (ADR-0025). The build then erases this module, so the widget bundles
+ * don't include zod, the kernel, or other server code.
  *
- * These are the parse TARGET, not a validator. The widgets discriminate the host payload by shape and
- * spot-check only the arrays they iterate (a malicious host owns the iframe — full re-validation is
- * theater; a buggy host is the honest residual, and only a non-array `.map` actually throws).
+ * Re-export only from files that import nothing but zod and the branded-ID files. The tool files
+ * (`cook.ts`, `search.ts`, the recipe and pantry `list.ts`) import the kernel, and
+ * `meal/tools/helpers.ts` imports the catalog. Re-exporting from them would add Node-typed server code to
+ * the widget typecheck, which uses the DOM lib and would fail. Their output schemas are in
+ * `recipe-helpers.ts`, `pantry-helpers.ts`, and `meal-schema.ts` instead.
+ *
+ * These types don't validate anything. The widgets check a payload's shape and the arrays that they
+ * loop over, and trust the rest. A malicious host already controls the iframe, so validating every field
+ * wouldn't stop it.
  */
 
 export type {

@@ -7,8 +7,8 @@ function stubDocument() {
   const finishers: (() => void)[] = [];
   const doc = {
     documentElement: { dataset },
-    startViewTransition: (cb: () => Promise<void> | void) => {
-      void cb();
+    startViewTransition: (cb: () => void) => {
+      cb();
       return {
         ready: Promise.resolve(),
         finished: new Promise<void>((resolve) => {

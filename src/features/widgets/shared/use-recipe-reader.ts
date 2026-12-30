@@ -1,7 +1,6 @@
 import type { App } from "@modelcontextprotocol/ext-apps";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { flushSync } from "react-dom";
 
 import type { RecipeDetailData } from "./recipe-detail.js";
 
@@ -47,7 +46,7 @@ export function useRecipeReader(app: App): RecipeReader {
     // The callback runs on a later frame. If the recipe was closed in the meantime, skip the
     // update.
     viewTransition(() => {
-      if (cancels.current === cancelsBefore) flushSync(() => setRecipe(next));
+      if (cancels.current === cancelsBefore) setRecipe(next);
     }, ["recipeView", next === null ? "out" : "in"]);
   }
 

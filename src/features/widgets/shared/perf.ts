@@ -4,8 +4,7 @@
  * host-placeholder window into parse/eval (timeOrigin → boot) vs handshake (boot → connected)
  * vs data delivery (connected → first-result) vs initial render (boot → mounted).
  *
- * Pure client-side measurement, read during a profile and reported back to the server. Browser
- * only (compiled by esbuild / svelte-check, never the node tsc), so `performance` is the DOM global.
+ * The widget also reports these times to the server.
  */
 const PREFIX = "paprika-widget";
 

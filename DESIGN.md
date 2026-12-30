@@ -68,21 +68,24 @@ components:
     rounded: "{rounded.md}"
     padding: "11px 14px"
     typography: "{typography.body}"
-  pill-neutral:
-    backgroundColor: "transparent"
-    textColor: "{colors.muted}"
-    rounded: "{rounded.pill}"
-    padding: "5px 11px"
-  pill-accent:
-    backgroundColor: "transparent"
-    textColor: "{colors.accent}"
-    rounded: "{rounded.pill}"
-    padding: "4px 12px"
-  pill-danger:
-    backgroundColor: "transparent"
-    textColor: "{colors.muted}"
-    rounded: "{rounded.pill}"
-    padding: "5px 12px"
+  widget-button:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+    padding: "0 10px"
+    height: "32px"
+  widget-button-primary:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.accent-ink}"
+    rounded: "{rounded.md}"
+    padding: "0 10px"
+    height: "32px"
+  widget-button-destructive:
+    backgroundColor: "{colors.alert-red-bg}"
+    textColor: "{colors.alert-red}"
+    rounded: "{rounded.md}"
+    padding: "0 10px"
+    height: "32px"
   list-row:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.ink}"
@@ -95,7 +98,7 @@ components:
     backgroundColor: "{colors.hover}"
     textColor: "{colors.ink}"
     rounded: "{rounded.md}"
-    padding: "9px 12px"
+    padding: "16px"
   brand-tile:
     backgroundColor: "{colors.brand}"
     textColor: "{colors.brand-ink}"
@@ -132,7 +135,7 @@ A rationed, food-warm palette: one brand identity color, three semantic signals,
 
 - **Paprika** (`oklch(0.543 0.174 30)` light / `oklch(0.7 0.155 33)` dark, `#C0392B`): The connector's one identity color. An earthy, brick-like red. It nods to the Paprika app it bridges without claiming that brand. Used sparingly, as identity and action, never as decoration. Two token pairs carry it:
   - **`brand` / `brand-ink`** (`oklch(0.543 0.174 30)` light / `oklch(0.7 0.155 33)` dark) — the identity, used only as a fill behind its own ink: the header "P" tile on the widgets; the brand dot and the **Allow** button on the consent screen.
-  - **`accent` / `accent-ink`** (`oklch(0.5 0.174 30)`, `#B1291C`, light / `oklch(0.7 0.155 33)` dark) — the widgets' interactive accent: focus rings, the **Restock** pill, rating dots, filled action buttons, and the toast's **Undo**.
+  - **`accent` / `accent-ink`** (`oklch(0.5 0.174 30)`, `#B1291C`, light / `oklch(0.7 0.155 33)` dark) — the widgets' interactive accent: focus rings, the **Restock** button's text, rating dots, and filled action buttons.
 
   The two pairs are separate tokens because they have different jobs. The brand appears only as a fill. The accent is also the color of small text, such as today's date in the meal planner, and that text sometimes has a `hover` fill behind it. The light accent is therefore one step darker than the brand (L0.50), with the same hue and chroma. Its contrast is 6.4:1 on `paper` and 5.8:1 on `hover`, above the 4.5:1 that WCAG AA requires. Don't lighten it to the brand value. The dark theme's accent equals the brand, and its lowest contrast is 5.5:1. The consent page is a separate, light-only surface that paints its dot and Allow button with one `--paprika-red` token, the brand value.
 
@@ -147,7 +150,7 @@ A rationed, food-warm palette: one brand identity color, three semantic signals,
 - **Paper** (`oklch(0.99 0.004 75)` light / `oklch(0.22 0.008 72)` dark): The base background. Warm, near-white in light; warm charcoal in dark.
 - **Card** (`oklch(0.995 0.004 75)`): The one raised surface — the consent screen's card, lifted a hair above the page.
 - **Ink** (`oklch(0.27 0.012 72)` light / `oklch(0.95 0.005 75)` dark): Primary text.
-- **Muted** (`oklch(0.52 0.012 72)` light / `oklch(0.72 0.01 72)` dark): Secondary text — quantities, sub-labels, resting pill text.
+- **Muted** (`oklch(0.52 0.012 72)` light / `oklch(0.72 0.01 72)` dark): Secondary text — quantities, sub-labels, descriptions.
 - **Faint** (`oklch(0.64 0.01 72)` light / `oklch(0.58 0.01 72)` dark): Tertiary text, such as the count next to an aisle's name. Muted and faint **swap relative lightness** across the theme flip: on light, faint sits above muted; on dark, muted lifts above faint. Secondary text keeps its legibility and tertiary text keeps receding in both themes.
 - **Line** (`oklch(0.91 0.007 72)` light / `oklch(0.31 0.01 72)` dark): Hairline dividers and borders — 1px, never a heavy stroke.
 - **Hover** (`oklch(0.96 0.006 72)` light / `oklch(0.26 0.012 72)` dark): The hover wash and the neutral toast surface.
@@ -179,7 +182,7 @@ The widget surface themes to the host (light/dark, lightness shifts while hue ho
 - **Quantity / meta** (13px, muted, `font-variant-numeric: tabular-nums`): The ` · quantity` after an ingredient and other secondary metadata; tabular figures so columns of numbers align.
 - **Mono anchor** (weight 700, 1.3rem, monospace): The OAuth redirect host on the consent screen — the largest, most deliberate element on that surface.
 
-Widgets use only the first five sizes. React widgets set them with Tailwind classes: `text-xs` for labels, `text-sm` for meta, `text-base` for body, `text-lg` for titles, and `text-xl` for the document title.
+Widgets use only the first five sizes. Each size has a Tailwind class: `text-xs` for labels, `text-sm` for meta, `text-base` for body, `text-lg` for titles, and `text-xl` for the document title.
 
 ### Named Rules
 
@@ -193,7 +196,7 @@ This system is flat by default. Surfaces sit directly on the warm paper, separat
 
 ### Shadow Vocabulary
 
-- **Floating toast** (`box-shadow: 0 8px 24px -12px oklch(0 0 0 / 0.5)`): The widget toast, which overlays the list at the top of the viewport. The negative spread keeps it a soft lift, not a hard drop.
+- **Floating toast** (`box-shadow: 0 4px 12px rgb(0 0 0 / 0.1)`): The widget toast, which overlays the list at the top of the viewport.
 - **Lifted card** (`box-shadow: 0 1px 2px oklch(0.5 0.02 70 / 0.05), 0 8px 24px oklch(0.5 0.02 70 / 0.06)`): The consent screen's card, lifted a hair off the page. Two layers — a tight contact shadow plus a diffuse ambient one — both warm-tinted and very low alpha.
 
 ### Named Rules
@@ -204,9 +207,7 @@ This system is flat by default. Surfaces sit directly on the warm paper, separat
 
 Every component leads with its character, then its exact shape, color, and state treatment. Buttons and rows are the load-bearing primitives; the brand mark and the destination anchor are the signature pieces.
 
-On the widget surface these are not per-widget re-implementations. The toolkit lives once in `src/features/widgets/shared/*` — `WidgetShell` (the sole home of the theme tokens, the focus ring, and the CSS reduced-motion block), `PillButton`, `RatingDots`, `Toast`, `StatusScreen`, `BrandMark`, `Spinner`, `RecipeThumb` — and every widget composes it. A widget consumes the shared component and lets `WidgetShell`'s tokens cascade. It never re-declares a palette token. The token tables and component snippets in this file and `.impeccable/design.json` mirror that shared source; keep the three in step when a shared value changes.
-
-React widgets use the shadcn controls in `src/features/widgets/components/ui/` and the tokens in `src/features/widgets/theme.css`. That file uses shadcn's names for the palette in this document:
+The widgets share the shadcn controls in `src/features/widgets/components/ui/`, the components in `src/features/widgets/shared/`, and the tokens in `src/features/widgets/theme.css`. When a shared value changes, update this file and `.impeccable/design.json` to match. `theme.css` uses shadcn's names for the palette in this document:
 
 - `primary` is `accent`.
 - `destructive` is `alert-red`.
@@ -215,17 +216,25 @@ React widgets use the shadcn controls in `src/features/widgets/components/ui/` a
 - `muted-foreground` is `muted`.
 - `border` is `line`.
 
-React widgets use shadcn buttons with a 10px radius. A screen's main action uses the `default` variant (filled paprika), and a button that removes items uses `destructive`. Every other button uses `outline`. When every row has a button, such as the pantry's Restock, use `outline` with `primary` text, because a column of filled buttons distracts from the item names. An empty slot that the user can fill, such as an unplanned meal, is an `outline` button with a dashed border. Icons come from Lucide; don't use emoji. Sonner shows toasts one at a time. The pill, status screen, and toast descriptions below apply only to the Svelte widgets.
+Choose a button's variant by what the button does:
+
+- A screen's main action uses `default` (filled paprika).
+- A button that removes items uses `destructive`. The grocery list's Clear button is an exception: it uses `outline` until the widget asks the user to confirm, because a red button would draw attention away from the Move button beside it.
+- A button that every row has, such as the pantry's Restock, uses `outline` with `primary` text. A column of filled buttons distracts from the item names.
+- An empty slot that the user can fill, such as an unplanned meal, uses `outline` with a dashed border.
+- Every other button uses `outline`.
+
+Icons come from Lucide. Don't use emoji.
 
 ### Buttons
 
-The surface has two button families: the consent screen's full-width action buttons, and the widgets' compact action pills.
+The surface has two button families: the consent screen's full-width action buttons, and the widgets' compact shadcn buttons.
 
-- **Shape:** Action buttons are gently rounded (10px). Pills are fully round (999px).
+- **Shape:** Buttons in both families have a 10px radius.
 - **Primary (consent Allow):** Paprika fill (`brand`) with light ink (`brand-ink`), weight 600, padding 11px 14px, radius 10px. The single emphatic control on the trust surface.
 - **Ghost (consent Deny):** Transparent with ink text and a 1px `line-2` border, same size as Primary. Deny is given equal visual weight to Allow — the screen does not steer.
-- **Pills (widget actions):** 12px/600 text, padding ~5px 11px, fully round, 1px `line` border, transparent fill. The shared `PillButton` carries four variants: **neutral** (muted → ink on hover, hover wash), **accent** (`accent` outline + text), **danger** (muted → alert-red on hover), **danger-strong** (alert-red outline + text at rest). On coarse (touch) pointers every pill grows to a **44px min-height** tap target with its label centered; fine pointers keep the compact pill.
-- **Focus:** A 2px `accent` focus ring, offset 2px — defined once in `WidgetShell` (`:focus-visible`) and inherited by every focusable control; always visible on keyboard focus, never suppressed. Full-bleed rows use an inset offset (`-2px`) so the ring isn't clipped at the row's edge.
+- **Widget buttons:** 13px/500 text, 32px tall, with a 1px `line` border on the outline variant. On touch devices, every button is at least 44px tall and wide.
+- **Focus:** Every control shows an `accent` ring on keyboard focus. A shadcn control has a 3px ring at half opacity and an `accent` border. For everything else, `theme.css` sets a 2px outline with a 2px offset. Full-bleed rows set the offset to `-2px`, because the row's edge would clip an outer outline.
 - **Adaptive outline border:** A button or control outline that sits on a non-base surface (an expanded detail strip, which uses the `hover` background) borders with `1px solid color-mix(in oklch, var(--ink) 22%, transparent)` — a percentage of the theme's own ink — not the fixed `line` token. `line` is tuned for separators on the base surface and washes out against the darker `hover` fill, especially in dark mode; mixing from ink keeps the outline legible on either surface, light or dark. Prefer it over `line` for control outlines off the base surface.
 
 ### Chips / Badges
@@ -266,7 +275,7 @@ The "never boxed cards" guideline doesn't apply to the planner, because the plan
 
 ### Status Screen
 
-The shared loading / empty / error state (`StatusScreen`): a centered stack of an optional decorative emoji `icon` (30px, `aria-hidden`), a `title` (weight 600, `ink`), and a `desc` (13px, `muted`, capped at 34ch). It covers a bare "Loading…" (desc only) through a full empty state (icon + title + desc), with an `inline` variant that sits in-flow inside a scroll region. An optional trailing call-to-action renders after the desc (the recipe browser's "Clear filters"), and `animate` fades the block in for an empty state that appears reactively, such as a filter emptying the list. It is a `role="status"` live region (`aria-live="polite"`), so a screen reader announces a phase change (loading → error → content). It is the one home for a widget's empty and loading states: a taught empty state, not "nothing here," and never a bare spinner floating in the content well.
+Every widget shows its empty and error states with `StatusScreen`. It centers a Lucide icon on a 32px `hover` tile, a 15px title, and an optional 13px `muted` description. An action can follow, such as the recipe browser's button that clears the filters. In an empty state, the description tells the user what to do next. `LoadingScreen` shows a spinner beside a short label. `StatusScreen` and `LoadingScreen` are both `role="status"` live regions, so a screen reader announces them when they appear.
 
 ### Rating Dots (signature)
 
@@ -278,9 +287,9 @@ A 48px rounded (10px) color tile standing in for a recipe photo until real thumb
 
 ### Toast
 
-- **Style:** A floating status strip at the top of the widget, radius 10px, padding 9px 12px, with the floating-toast shadow.
-- **Variants:** **info** is the neutral `hover` surface with ink text; **error** is the `alert-red` surface with alert-red text. An optional action (the pantry Undo) renders in `accent`. An error toast is a `role="alert"` live region (assertive); an info toast is `role="status"` (polite).
-- **Motion:** A 0.2s ease-out entrance, fully disabled under `prefers-reduced-motion`.
+- **Style:** A Sonner toast at the top of the widget, with a 10px radius, 16px padding, and the floating-toast shadow. Only one shows at a time.
+- **Variants:** An info toast has the neutral `hover` background and `ink` text. It can have an action, such as the pantry's Undo, which is a small `ink` button with light text. An error toast has an `alert-red` tint, text, and border. Its `alert` role makes screen readers announce it immediately.
+- **Motion:** The toast slides in from the top. The animation is off under `prefers-reduced-motion`.
 
 ### Brand Mark (signature)
 

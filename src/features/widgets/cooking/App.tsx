@@ -2,7 +2,6 @@ import type { App } from "@modelcontextprotocol/ext-apps";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, CookingPot } from "lucide-react";
 import { useState } from "react";
-import { flushSync } from "react-dom";
 
 import type { ReceivedResult } from "../shared/host-bridge.js";
 import type { Marks, Recipe } from "./model.js";
@@ -111,7 +110,7 @@ function Cooking({ app, recipe }: { app: App; recipe: Recipe }) {
   const step = steps[screen - 1];
 
   function go(direction: "forward" | "back", update: (current: Place) => Place): void {
-    viewTransition(() => flushSync(() => setPlace(update)), ["cookDirection", direction]);
+    viewTransition(() => setPlace(update), ["cookDirection", direction]);
   }
 
   const showTab = (next: Place["tab"]): void =>

@@ -16,19 +16,17 @@
  * `immutable`. The build also writes brotli and gzip copies, so the HTTP route never compresses at
  * request time.
  *
- * Vite builds the React widgets (`main.tsx`), and esbuild builds the Svelte widgets (`main.ts`).
- * Bundles are minified unless `MCP_WIDGETS_DEBUG=1` is set or the build runs with `--watch`.
+ * Each widget's entry file is `main.tsx`. Bundles are minified unless `MCP_WIDGETS_DEBUG=1` is set or
+ * the build runs with `--watch`.
  */
 import { createHash } from "node:crypto";
 import { access, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { basename, dirname, join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { brotliCompressSync, gzipSync, constants as zlibConstants } from "node:zlib";
 
-import type { Plugin } from "esbuild";
-import { context } from "esbuild";
-import type { InlineConfig, Plugin as VitePlugin } from "vite";
+import type { InlineConfig, Plugin } from "vite";
 import { build } from "vite";
 
 import {
@@ -41,11 +39,6 @@ import { WIDGETS_SRC_DIR, widgetViteConfig } from "./widget-vite.js";
 
 const require = createRequire(import.meta.url);
 
-// esbuild-svelte ships dual CJS/ESM with no `exports` map, so under nodenext BOTH
-// the default import and the namespace resolve to a non-callable shape. Load it via
-// require (runtime: CJS `module.exports = sveltePlugin`, a function) and recover the
-// plugin factory's type from the package's own default-export type.
-const esbuildSvelte = require("esbuild-svelte") as typeof import("esbuild-svelte").default;
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..");
 const DEFAULT_OUT_DIR = join(REPO_ROOT, "dist", "widgets");
@@ -107,22 +100,18 @@ async function run(options: BuildWidgetsOptions, watch: boolean): Promise<readon
   const srcDir = options.srcDir ?? WIDGETS_SRC_DIR;
   const outDir = options.outDir ?? DEFAULT_OUT_DIR;
   const minify = options.minify ?? process.env["MCP_WIDGETS_DEBUG"] !== "1";
-  const [svelteNames, reactNames] = await Promise.all([
-    discoverWidgets(srcDir, "main.ts"),
-    discoverWidgets(srcDir, "main.tsx"),
-  ]);
+  const names = await discoverWidgets(srcDir);
   await mkdir(outDir, { recursive: true });
   await Promise.all([
     readFile(require.resolve(`${EXT_APPS_SPECIFIER}/app-with-deps`)).then((js) => emitShared(outDir, "vendor", js)),
     bundleUiModules(minify).then((js) => emitShared(outDir, "ui", Buffer.from(js))),
-    buildSvelteWidgets({ srcDir, outDir, minify, names: svelteNames, watch }),
     // Each widget needs its own build, because Vite moves code that two entries share into a third file.
-    ...reactNames.map((name) => build(reactWidgetConfig({ srcDir, outDir, minify, name, watch }))),
+    ...names.map((name) => build(widgetConfig({ srcDir, outDir, minify, name, watch }))),
   ]);
-  return [...svelteNames, ...reactNames].sort();
+  return names;
 }
 
-interface ReactWidget {
+interface WidgetBuild {
   readonly srcDir: string;
   readonly outDir: string;
   readonly minify: boolean;
@@ -130,14 +119,14 @@ interface ReactWidget {
   readonly watch: boolean;
 }
 
-function reactWidgetConfig({ srcDir, outDir, minify, name, watch }: ReactWidget): InlineConfig {
+function widgetConfig({ srcDir, outDir, minify, name, watch }: WidgetBuild): InlineConfig {
   const { plugins = [], resolve: resolveOptions = {} } = widgetViteConfig();
   return {
     configFile: false,
     root: REPO_ROOT,
     publicDir: false,
     logLevel: "error",
-    plugins: [...plugins, wrapViteBundle(name)],
+    plugins: [...plugins, wrapAsHtml(name)],
     resolve: resolveOptions,
     build: {
       outDir,
@@ -159,7 +148,7 @@ function reactWidgetConfig({ srcDir, outDir, minify, name, watch }: ReactWidget)
 }
 
 /** Replaces a widget's script and stylesheet with one `<name>.html` that contains both. */
-function wrapViteBundle(name: string): VitePlugin {
+function wrapAsHtml(name: string): Plugin {
   return {
     name: "wrap-widget-html",
     enforce: "post",
@@ -229,73 +218,12 @@ function uiEntrySource(): string {
   return [...owners].map(([name, o]) => `export { ${name} } from ${JSON.stringify(o.specifier)};`).join("\n");
 }
 
-interface SvelteBuild {
-  readonly srcDir: string;
-  readonly outDir: string;
-  readonly minify: boolean;
-  readonly names: readonly string[];
-  readonly watch: boolean;
-}
-
-async function buildSvelteWidgets({ srcDir, outDir, minify, names, watch }: SvelteBuild): Promise<void> {
-  const ctx = await context({
-    entryPoints: Object.fromEntries(names.map((name) => [name, join(srcDir, name, "main.ts")])),
-    bundle: true,
-    write: false,
-    format: "esm",
-    external: [EXT_APPS_SPECIFIER],
-    minify,
-    platform: "browser",
-    target: "es2022",
-    outdir: outDir,
-    logLevel: "silent",
-    plugins: [esbuildSvelte({ compilerOptions: { css: "injected" } }), wrapAsHtml(outDir)],
-  });
-  if (watch) {
-    await ctx.watch();
-    return;
-  }
-  try {
-    await ctx.rebuild();
-  } finally {
-    await ctx.dispose();
-  }
-}
-
-/**
- * An esbuild plugin that, after each build, wraps every entry's bundled JS in the
- * HTML shell and writes `<outDir>/<name>.html`. Runs for both `rebuild()` and the
- * `watch()` loop. esbuild is configured with `write: false`, so the raw `.js` is
- * never emitted — only the finished HTML.
- */
-function wrapAsHtml(outDir: string): Plugin {
-  return {
-    name: "wrap-widget-html",
-    setup(build) {
-      build.onEnd(async (result) => {
-        // One `<name>.js` per entry (css is injected, no sourcemaps). Filter to
-        // `.js` so a future extra output (a sourcemap, an asset chunk) is never
-        // wrapped into a bogus `<name>.<ext>.html` the resource would then serve.
-        const outputs = (result.outputFiles ?? []).filter((file) => file.path.endsWith(".js"));
-        if (outputs.length === 0) return;
-        await mkdir(outDir, { recursive: true });
-        await Promise.all(
-          outputs.map((file) => {
-            const name = basename(file.path).replace(/\.js$/, "");
-            return writeFile(join(outDir, `${name}.html`), renderShell(name, file.text), "utf8");
-          }),
-        );
-      });
-    },
-  };
-}
-
-/** Lists the subdirectories of `srcDir` that contain `entry`. */
-async function discoverWidgets(srcDir: string, entry: "main.ts" | "main.tsx"): Promise<readonly string[]> {
+/** Lists the subdirectories of `srcDir` that contain a `main.tsx`. */
+async function discoverWidgets(srcDir: string): Promise<readonly string[]> {
   const dirs = (await readdir(srcDir, { withFileTypes: true })).filter((d) => d.isDirectory());
   const names = await Promise.all(
     dirs.map((dir) =>
-      access(join(srcDir, dir.name, entry)).then(
+      access(join(srcDir, dir.name, "main.tsx")).then(
         () => dir.name,
         () => null,
       ),
@@ -329,14 +257,14 @@ async function emitShared(outDir: string, prefix: "vendor" | "ui", content: Buff
  * Neutralize any literal `</script` in JS being inlined into an HTML `<script>`
  * block: an embedded `</script>` (e.g. inside a string literal in a bundled
  * library) would otherwise terminate the inline script early and break the widget.
- * `<\/script` is identical JS but not an HTML end-tag — the same escape esbuild's
- * and webpack's own HTML inliners apply; the hand-rolled shell must do it too.
+ * JavaScript reads `<\/script` as the same string, but the HTML parser doesn't treat
+ * it as an end tag. Bundlers that inline scripts into HTML use the same escape.
  */
 function inlineScriptSafe(js: string): string {
   return js.replace(/<\/script/gi, "<\\/script");
 }
 
-function renderShell(name: string, widgetBundle: string, css = ""): string {
+function renderShell(name: string, widgetBundle: string, css: string): string {
   return `<!doctype html>
 <html lang="en">
   <head>

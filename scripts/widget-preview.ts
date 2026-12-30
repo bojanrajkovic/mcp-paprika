@@ -361,7 +361,7 @@ const BROWSE_SEARCH_EMPTY = { context: { source: "search", query: "durian souffl
 
 interface Variant {
   readonly label: string;
-  readonly payload?: unknown; // omitted → no result (the `demo` widget)
+  readonly payload?: unknown; // omitted when `rawText` is set
   // A raw, non-JSON string handed to the shim verbatim: `JSON.parse` fails, so `structuredContent`
   // stays undefined and the widget takes its error path with this as the message (a clean error
   // state — the object `payload` would instead be dumped as JSON by the shim's text-content mirror).
@@ -458,12 +458,6 @@ const WIDGETS: readonly WidgetSample[] = [
       { label: "Empty library (first run)", payload: BROWSE_EMPTY },
       { label: "No search results", payload: BROWSE_SEARCH_EMPTY },
     ],
-  },
-  {
-    name: "demo",
-    title: "Demo",
-    blurb: "The build-pipeline proof — needs no payload.",
-    variants: [{ label: "Default" }],
   },
 ];
 

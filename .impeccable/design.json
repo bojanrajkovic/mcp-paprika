@@ -316,8 +316,8 @@
     "shadows": [
       {
         "name": "floating-toast",
-        "value": "0 8px 24px -12px oklch(0 0 0 / 0.5)",
-        "purpose": "The widget toast overlaying the list. Negative spread keeps it a soft lift."
+        "value": "0 4px 12px rgb(0 0 0 / 0.1)",
+        "purpose": "The widget toast, which overlays the list at the top of the viewport."
       },
       {
         "name": "lifted-card",
@@ -332,9 +332,9 @@
         "purpose": "Toast entrance; fully disabled under prefers-reduced-motion."
       },
       {
-        "name": "pill-state",
-        "value": "0.13s (background, color, border-color)",
-        "purpose": "Pill hover/focus color transition."
+        "name": "button-state",
+        "value": "0.15s (all properties)",
+        "purpose": "Button hover, focus, and press transition."
       },
       {
         "name": "checkbox-fill",
@@ -343,8 +343,8 @@
       },
       {
         "name": "row-reorder",
-        "value": "animate:flip, gated to 0ms under prefers-reduced-motion",
-        "purpose": "A checked item sinking to the bottom of its aisle group. JS-driven slide/flip read prefers-reduced-motion explicitly, since Svelte JS transitions slip past the CSS reduced-motion block."
+        "value": "auto-animate, off under prefers-reduced-motion",
+        "purpose": "Moves a checked item to the bottom of its aisle group."
       }
     ],
     "breakpoints": [
@@ -378,20 +378,20 @@
       "css": ".ds-btn-ghost { background: transparent; color: oklch(0.26 0.012 70); font: 600 0.92rem system-ui, -apple-system, sans-serif; padding: 11px 28px; border: 1px solid oklch(0.83 0.010 70); border-radius: 9px; cursor: pointer; transition: background 0.15s; } .ds-btn-ghost:hover { background: oklch(0.96 0.006 72); } .ds-btn-ghost:focus-visible { outline: 2px solid oklch(0.543 0.174 30); outline-offset: 2px; }"
     },
     {
-      "name": "Accent Pill (Restock)",
-      "kind": "chip",
-      "refersTo": "pill-accent",
-      "description": "A widget action pill in the paprika brand accent — the pantry Restock.",
-      "html": "<button class=\"ds-pill-accent\">Restock</button>",
-      "css": ".ds-pill-accent { appearance: none; background: transparent; color: oklch(0.5 0.174 30); font: 600 12px system-ui, -apple-system, sans-serif; padding: 4px 12px; border: 1px solid color-mix(in oklch, oklch(0.5 0.174 30) 45%, transparent); border-radius: 999px; cursor: pointer; transition: background 0.13s; } @media (hover: hover) { .ds-pill-accent:hover { background: color-mix(in oklch, oklch(0.5 0.174 30) 12%, transparent); } } .ds-pill-accent:active { background: color-mix(in oklch, oklch(0.5 0.174 30) 12%, transparent); } .ds-pill-accent:focus-visible { outline: 2px solid oklch(0.5 0.174 30); outline-offset: 2px; }"
+      "name": "Outline Button, Accent Text (Restock)",
+      "kind": "button",
+      "refersTo": "widget-button",
+      "description": "The outline button for an action that repeats on every row, such as the pantry's Restock.",
+      "html": "<button class=\"ds-btn-restock\">Restock</button>",
+      "css": ".ds-btn-restock { appearance: none; height: 32px; background: oklch(0.99 0.004 75); color: oklch(0.5 0.174 30); font: 500 13px system-ui, -apple-system, sans-serif; padding: 0 10px; border: 1px solid oklch(0.91 0.007 72); border-radius: 10px; cursor: pointer; transition: all 0.15s; } @media (hover: hover) { .ds-btn-restock:hover { background: oklch(0.96 0.006 72); } } .ds-btn-restock:active { transform: translateY(1px); } .ds-btn-restock:focus-visible { outline: none; border-color: oklch(0.5 0.174 30); box-shadow: 0 0 0 3px oklch(0.5 0.174 30 / 0.5); }"
     },
     {
-      "name": "Neutral Pill (Clear)",
-      "kind": "chip",
-      "refersTo": "pill-neutral",
-      "description": "A muted widget action pill that resolves to ink on hover — grocery's Clear / Keep.",
-      "html": "<button class=\"ds-pill-neutral\">Clear purchased</button>",
-      "css": ".ds-pill-neutral { appearance: none; background: transparent; color: oklch(0.52 0.012 72); font: 600 12px system-ui, -apple-system, sans-serif; padding: 5px 11px; border: 1px solid oklch(0.91 0.007 72); border-radius: 999px; cursor: pointer; transition: background 0.13s, color 0.13s; } @media (hover: hover) { .ds-pill-neutral:hover { background: oklch(0.96 0.006 72); color: oklch(0.27 0.012 72); } } .ds-pill-neutral:active { background: oklch(0.96 0.006 72); color: oklch(0.27 0.012 72); } .ds-pill-neutral:focus-visible { outline: 2px solid oklch(0.5 0.174 30); outline-offset: 2px; }"
+      "name": "Outline Button (Clear)",
+      "kind": "button",
+      "refersTo": "widget-button",
+      "description": "The outline button that widgets use for most actions, such as the grocery list's Clear and Keep.",
+      "html": "<button class=\"ds-btn-outline\">Clear purchased</button>",
+      "css": ".ds-btn-outline { appearance: none; height: 32px; background: oklch(0.99 0.004 75); color: oklch(0.27 0.012 72); font: 500 13px system-ui, -apple-system, sans-serif; padding: 0 10px; border: 1px solid oklch(0.91 0.007 72); border-radius: 10px; cursor: pointer; transition: all 0.15s; } @media (hover: hover) { .ds-btn-outline:hover { background: oklch(0.96 0.006 72); } } .ds-btn-outline:active { transform: translateY(1px); } .ds-btn-outline:focus-visible { outline: none; border-color: oklch(0.5 0.174 30); box-shadow: 0 0 0 3px oklch(0.5 0.174 30 / 0.5); }"
     },
     {
       "name": "List Row (done)",
@@ -413,9 +413,9 @@
       "name": "Toast (info)",
       "kind": "custom",
       "refersTo": "toast",
-      "description": "The floating status strip at the top of a widget, with the floating-toast shadow and an optional accent action.",
+      "description": "The floating status strip at the top of a widget, with the floating-toast shadow and an optional action button.",
       "html": "<div class=\"ds-toast\"><span>Moved to pantry</span><button class=\"ds-toast-undo\">Undo</button></div>",
-      "css": ".ds-toast { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: oklch(0.96 0.006 72); color: oklch(0.27 0.012 72); border: 1px solid oklch(0.91 0.007 72); border-radius: 10px; padding: 9px 12px; font: 550 13px system-ui, -apple-system, sans-serif; box-shadow: 0 8px 24px -12px oklch(0 0 0 / 0.5); } .ds-toast-undo { appearance: none; border: 0; background: transparent; color: oklch(0.5 0.174 30); font: 700 13px system-ui, -apple-system, sans-serif; cursor: pointer; padding: 2px 4px; }"
+      "css": ".ds-toast { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: oklch(0.96 0.006 72); color: oklch(0.27 0.012 72); border: 1px solid oklch(0.91 0.007 72); border-radius: 10px; padding: 16px; font: 500 13px system-ui, -apple-system, sans-serif; box-shadow: 0 4px 12px rgb(0 0 0 / 0.1); } .ds-toast-undo { appearance: none; border: 0; border-radius: 4px; height: 24px; background: oklch(0.27 0.012 72); color: oklch(0.96 0.006 72); font: 500 12px system-ui, -apple-system, sans-serif; cursor: pointer; padding: 0 8px; }"
     },
     {
       "name": "Brand Mark",
@@ -435,9 +435,9 @@
     {
       "name": "Status Screen",
       "kind": "custom",
-      "description": "The shared loading / empty / error state — a centered decorative icon, title, and desc in a role=status live region so a phase change is announced. The one home for a widget's empty and loading states; a taught empty state, never a bare spinner in the content well.",
-      "html": "<div class=\"ds-status\" role=\"status\" aria-live=\"polite\"><div class=\"ds-status-icon\" aria-hidden=\"true\">🧺</div><p class=\"ds-status-title\">Nothing in stock</p><p class=\"ds-status-desc\">Items you mark in stock show up here.</p></div>",
-      "css": ".ds-status { display: grid; place-content: center; justify-items: center; text-align: center; gap: 6px; padding: 40px 24px; color: oklch(0.52 0.012 72); } .ds-status-icon { font-size: 30px; } .ds-status-title { color: oklch(0.27 0.012 72); font-weight: 600; margin: 0; } .ds-status-desc { font-size: 13px; max-width: 34ch; margin: 0; }"
+      "description": "The shared screen for loading, empty, and error states. It centers an icon tile, a title, and a description in a role=status live region, so screen readers announce the screen when it appears.",
+      "html": "<div class=\"ds-status\" role=\"status\"><div class=\"ds-status-icon\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\"><path d=\"M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8\"/></svg></div><p class=\"ds-status-title\">Nothing in stock</p><p class=\"ds-status-desc\">Items you mark in stock show up here.</p></div>",
+      "css": ".ds-status { display: grid; place-content: center; justify-items: center; text-align: center; gap: 6px; padding: 40px 24px; color: oklch(0.52 0.012 72); } .ds-status-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: oklch(0.96 0.006 72); color: oklch(0.27 0.012 72); } .ds-status-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; } .ds-status-title { color: oklch(0.27 0.012 72); font-weight: 500; font-size: 15px; margin: 0; } .ds-status-desc { font-size: 13px; max-width: 34ch; margin: 0; }"
     },
     {
       "name": "Destination Anchor",
