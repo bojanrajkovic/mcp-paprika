@@ -216,8 +216,8 @@ describe("HTTP e2e: full claude.ai connector flow", () => {
     // Redirect getCacheDir() / getConfigDir() to an isolated temp dir
     await xdg.setup();
 
-    // Register MSW handlers before startHttp so discovery + Paprika auth
-    // during buildAppContext are intercepted correctly.
+    // Register MSW handlers before startHttp, so that MSW intercepts the discovery
+    // and Paprika auth requests sent during startup.
     oidcStub = createOidcStub({
       issuer: OIDC_ISSUER,
       clientId: "test-upstream-client",

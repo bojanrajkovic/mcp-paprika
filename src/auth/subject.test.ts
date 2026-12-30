@@ -12,7 +12,7 @@ describe("requestSubject", () => {
     expect(requestSubject(authInfo({ email: "a@example.com", sub: "alice", source: "email" }))).toBe("alice");
   });
 
-  it("is undefined when no AuthInfo was verified (dev-auth bypass)", () => {
+  it("is undefined when no AuthInfo was verified", () => {
     expect(requestSubject(undefined)).toBeUndefined();
   });
 
@@ -40,7 +40,7 @@ describe("subjectMatches", () => {
     expect(subjectMatches("alice", undefined)).toBe(false);
   });
 
-  it("matches two subjectless sides (dev-auth bypass owns and uses the session)", () => {
+  it("matches when neither side has a subject", () => {
     expect(subjectMatches(undefined, undefined)).toBe(true);
   });
 });

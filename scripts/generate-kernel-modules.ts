@@ -2,7 +2,7 @@
 // every domain/feature module self-registers on load (the discovery half of the
 // kernel). A dumb filesystem glob: NO TypeScript compiler API, no bundler. A module
 // is any `module.ts` under src/ at any depth — data domains live at
-// src/<domain>/module.ts, features at src/features/<feature>/module.ts. Run via
+// src/domains/<domain>/module.ts, features at src/features/<feature>/module.ts. Run via
 // `pnpm generate:modules`; the output is committed.
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join, sep } from "node:path";

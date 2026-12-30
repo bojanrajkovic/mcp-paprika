@@ -91,7 +91,7 @@ export class DiskClientRegistrationStore {
     private readonly log: Logger,
     /**
      * Hard cap on the number of registered clients. Enforced atomically
-     * inside `registerClient` (via `DiskCache.tryPutOAuthClient`) so concurrent
+     * inside `registerClient` (via `DiskCache.tryPut`) so concurrent
      * registrations can't bypass it through a count-then-put race. Defaults to
      * `Infinity` for tests / callers that don't supply a cap; production wires
      * the cap from config (typically 50, matching the `buildClientCap`

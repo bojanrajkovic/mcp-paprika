@@ -71,8 +71,6 @@ export const restoreRecipeTool = defineTool(
         return structuredResult(recipeToReadStructured(recipe, categoryNames));
       }
 
-      // A pure inTrash flip; saveRecipe's hash recompute is a no-op (the hash is
-      // trash-independent), so the restored recipe round-trips verbatim.
       const updated = { ...recipe, inTrash: false };
 
       const saved = (await ctx.infra.client.saveRecipe(updated)).match(

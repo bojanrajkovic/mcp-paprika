@@ -18,7 +18,7 @@ import { PartialSyncError } from "../../../paprika/sync-types.js";
  * `PartialSyncError` the loop retries sooner (#483).
  *
  * `core` tier — runs first and in dependency order; `markSynced()` mid-cycle keeps
- * recipe tools available even if a later core reconcile (category) fails. Returns a
+ * recipe tools available even if a later core reconcile fails. Returns a
  * `RecipeSyncResult` (counted in the sync change metrics) AND emits `recipe-changed`/
  * `recipe-removed` on the kernel re-index seam for discover (the two are independent —
  * see the emit comment).
@@ -143,7 +143,7 @@ export function recipesSync(state: RecipeState): SyncContribution<RecipeState, n
           }
 
           // Recipe sync is complete; mark the store as synced now so recipe tools
-          // remain available even if category or pantry sync subsequently fails.
+          // remain available even if a later core sync, such as pantry, fails.
           store.markSynced();
 
           // Partition fetched recipes: added vs updated.

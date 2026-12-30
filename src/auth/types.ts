@@ -10,7 +10,7 @@
  * - OIDC upstream: IdTokenPayload
  * - Authorization info: AuthInfoExtra
  * - Wire schemas: OAuthClientWireRegisterSchema, OAuthClientWireResponseSchema
- * - AuthContext: OAuth runtime state bundle, used as AppContext.auth
+ * - AuthContext: the OAuth state that the HTTP transport builds at startup
  */
 
 import type { JWTVerifyGetKey } from "jose";
@@ -285,8 +285,8 @@ export type AuthInfoExtra = z.infer<typeof AuthInfoExtraSchema>;
 // ============================================================================
 // AuthContext
 // ============================================================================
-// OAuth runtime state bundle. Present on AppContext.auth when OAuth is
-// configured (HTTP mode); null in stdio mode (no auth required).
+// The OAuth state that the HTTP transport builds at startup. The stdio transport
+// doesn't use auth.
 export interface AuthContext {
   readonly provider: MintingOAuthServerProvider;
   readonly config: ResolvedOAuthConfig;

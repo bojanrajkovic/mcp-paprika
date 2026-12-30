@@ -24,7 +24,7 @@ export const MCP_SESSION_HEADER = "mcp-session-id";
 export interface Session {
   readonly server: McpServer;
   readonly transport: StreamableHTTPTransport;
-  /** The OAuth subject that opened this session, or `undefined` under dev-auth bypass. Only that subject may use it. */
+  /** The OAuth subject that opened this session, or `undefined` if no token was verified. Only that subject may use it. */
   readonly subject: string | undefined;
   /** Started at initialize — yields elapsed seconds for mcp.server.session.duration at close. */
   readonly elapsedSeconds: () => number;

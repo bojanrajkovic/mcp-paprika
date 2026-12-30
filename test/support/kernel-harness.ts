@@ -34,8 +34,8 @@ function makeTestConfig(): PaprikaConfig {
   // The modules read only `sync.{enabled,pendingWriteTtl}` (store pending-write TTL),
   // `sync.bootTimeout` (buildKernel's wait for the initial sync),
   // `photos.fileRoots` (upload_recipe_photo's path source) and `features` (the
-  // discover/photo-gen gates). A cast keeps the test free of the full
-  // schema — the historical test convention (cf. makeAppContext's `{} as …` casts).
+  // discover/photo-gen gates). The cast lets this function
+  // return only those fields.
   return {
     transport: "stdio",
     sync: { enabled: true, pendingWriteTtl: 60_000, interval: 60_000, recipeFetchConcurrency: 4, bootTimeout: 60_000 },
@@ -84,7 +84,7 @@ export interface MakeKernelInfraOptions {
 /**
  * A minimal test {@link Infra}: a stub notifier, silent log, a cache dir each module's
  * `DiskCache` opens under, features OFF, and an auto-stubbing mock `client` (see
- * {@link makeMockClient}). Mirrors `makeAppContext`'s "every field defaulted" contract.
+ * {@link makeMockClient}).
  */
 export function makeKernelInfra(opts: MakeKernelInfraOptions): Infra {
   const client = makeMockClient(opts.client);

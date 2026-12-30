@@ -58,7 +58,7 @@ describe("computeRecipeHash", () => {
     expect(computeRecipeHash(base())).toMatch(/^[0-9A-F]{64}$/);
   });
 
-  it("ignores the recipe's own hash field (blanked before hashing)", () => {
+  it("ignores the recipe's own hash field", () => {
     const a = computeRecipeHash({ ...base(), hash: "" });
     const b = computeRecipeHash({ ...base(), hash: "DEADBEEF".repeat(8) });
     expect(a).toBe(b);

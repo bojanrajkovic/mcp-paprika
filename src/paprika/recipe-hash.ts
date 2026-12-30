@@ -3,27 +3,28 @@ import { createHash } from "node:crypto";
 import type { Recipe } from "../domains/recipe/types.js";
 
 /**
- * Computes Paprika's client-owned recipe content hash locally, so writes can send
- * the correct `hash` instead of `""` (which forces the next sync to re-fetch the
- * recipe to reconcile). Reverse-engineered from the shipped `Paprika.framework`'s
- * `Recipe.hashValues` getter and verified against real framework output (#167).
+ * Computes a content hash for a recipe, so that writes send a stable `hash` instead of
+ * `""` (which forces the next sync to re-fetch the recipe to reconcile). The algorithm
+ * comes from the shipped `Paprika.framework`'s `Recipe.hashValues` getter. The result
+ * matches the app's hash for new recipes that aren't in the trash (#167).
  *
  * Algorithm:
  *
  *   hash = UPPERCASE_HEX( SHA256( NSJSONSerialization(hashValues, options: 0) ) )
  *
  * `hashValues` is a JSON **array** (not an object) of 27 fields sorted
- * alphabetically by their wire key. Per-field rules, all confirmed against the
- * framework:
+ * alphabetically by their wire key. Per-field rules:
  *
  * - `categories` → the category UIDs sorted ascending by plain code-unit order
  *   (`Array.prototype.sort()`), emitted as a nested array. The live framework
  *   canonicalizes its category Set to this order regardless of insertion order.
- * - `hash` → always `null`. It is self-referential; the framework blanks it before
- *   hashing. (Feeding the stored hash back in is why our old `hash: ""` never matched.)
- * - `in_trash` / `deleted` → always `false`. The hash is trash-independent (#125:
- *   Paprika echoes the existing hash unchanged across trash/hard-delete flips), so
- *   these are pinned false to keep the hash purely content-based.
+ * - `hash` → always `null` here. The app uses the recipe's previous hash, or `null` if
+ *   the recipe is new. Sync still works: Paprika stores whatever hash a client sends,
+ *   except on a permanent delete, which must repeat the stored hash. Sync only checks
+ *   whether the stored hash differs from the cached one.
+ * - `in_trash` / `deleted` → always `false` here, so that the hash covers only the
+ *   content. The app hashes the real `in_trash`, so it sends a new hash when it
+ *   trashes a recipe.
  * - `image_url`, `photo`, `photo_hash`, `photo_large`, `scale` → emitted **as-is**
  *   (the stored value: `null` stays `null`, `""` stays `""`). No coercion.
  * - Every other string field → `value ?? ""` (the framework stores these as `""`
@@ -41,13 +42,13 @@ export function computeRecipeHash(recipe: Readonly<Recipe>): string {
     [...recipe.categories].sort(), // categories
     recipe.cookTime ?? "", // cook_time
     recipe.created, // created
-    false, // deleted (trash-independent)
+    false, // deleted (always false)
     recipe.description ?? "", // description
     recipe.difficulty ?? "", // difficulty
     recipe.directions, // directions (schema coerces null → "")
-    null, // hash (blanked)
+    null, // hash (always null)
     recipe.imageUrl, // image_url (as-is)
-    false, // in_trash (trash-independent)
+    false, // in_trash (always false)
     recipe.ingredients, // ingredients (schema coerces null → "")
     recipe.isPinned, // is_pinned
     recipe.name, // name

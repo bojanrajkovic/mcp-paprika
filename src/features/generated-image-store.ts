@@ -67,8 +67,9 @@ export class GeneratedImageStore {
    * `createdAt` (and thus its original expiry). The attach path `consume`s a
    * token atomically up front — so single-use holds even under concurrent
    * `upload_recipe_photo` calls (the synchronous delete runs before any `await`) — and
-   * `restore`s it only when the attach fails or was mistargeted, so a retry can
-   * still recover the exact preview. Evicts the oldest if at capacity.
+   * `restore`s it only when the token belongs to a different recipe. After a
+   * failed attach, `upload_recipe_photo` doesn't restore the token, because the photo
+   * may already be on Paprika's server and a retry would upload it twice. Evicts the oldest if at capacity.
    */
   restore(token: string, entry: GeneratedImageEntry): void {
     if (this._entries.size >= this._maxEntries && !this._entries.has(token)) {

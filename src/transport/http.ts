@@ -56,7 +56,7 @@ const SHUTDOWN_TIMEOUT_MS = 10_000;
 declare module "hono" {
   interface ContextVariableMap {
     /**
-     * The token `bearerAuth` verified for this request; unset under dev-auth bypass.
+     * The token `bearerAuth` verified for this request; unset if no token was verified.
      * `@hono/mcp`'s transport reads the same key and forwards it to handlers as `extra.authInfo`.
      */
     auth: AuthInfo | undefined;
@@ -505,8 +505,8 @@ export async function startHttp(config: PaprikaConfig, opts: StartHttpOptions = 
         verifyToken: async (token, c) => {
           try {
             const authInfo = await auth.provider.verifyAccessToken(token);
-            // Sessions are bound to the token's subject. A token without one would
-            // look like dev-auth bypass and match every other subjectless token.
+            // Sessions are bound to the token's subject, and two tokens without a subject
+            // would match each other.
             if (requestSubject(authInfo) === undefined) return false;
             c.set("auth", authInfo);
             return true;

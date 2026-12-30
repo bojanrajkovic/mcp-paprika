@@ -11,11 +11,16 @@ import { DiskCache } from "../cache/disk-cache.js";
 import { isNodeError } from "../utils/errors.js";
 
 /**
- * What it takes to rebuild an HTTP session after a restart: the negotiated protocol
- * version and the client's declared identity and capabilities (replayed through a
- * synthetic `initialize`, see `session-rehydration.ts`), the OAuth subject that owns
- * the session (absent under `MCP_DEV_AUTH_BYPASS`), and the two timestamps behind the
- * TTL. `clientInfo` needs both fields because the replayed initialize does.
+ * The fields that the server needs to rebuild an HTTP session after a restart:
+ *
+ * - the protocol version that the client requested and the client's declared identity
+ *   and capabilities, all replayed through a synthetic `initialize` (see
+ *   `session-rehydration.ts`)
+ * - the OAuth subject that owns the session, which is absent if no token was verified
+ * - the two timestamps that the server uses for the TTL
+ *
+ * `clientInfo` requires both `name` and `version` because the replayed `initialize`
+ * requires them.
  */
 export const PersistedSessionSchema = z.object({
   sessionId: z.uuid(),

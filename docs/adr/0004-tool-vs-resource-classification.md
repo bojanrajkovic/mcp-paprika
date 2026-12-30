@@ -74,6 +74,5 @@ Rejected because it would deny the user the ability to attach an entity (a whole
 
 ## References
 
-- `docs/mcp-surface-design.md` — the original surface-design note this ADR supersedes; its drift-prone decision/audit tables (tool counts, per-entity surface inventory) are intentionally **not** carried forward, because `src/server/build.ts` is the canonical registration list.
 - `src/server/build.ts` — authoritative list of registered tools and resource families.
 - Related: `docs/architecture.md` for the in-memory-store / disk-cache / sync model that backs both surfaces; the per-entity store contracts in `src/server/CLAUDE.md` annotate each store with its Content/Data/Reference role.

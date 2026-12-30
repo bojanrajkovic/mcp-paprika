@@ -16,9 +16,8 @@ import { pruneOrphanCache } from "../../../paprika/sync.js";
  * The no-aisle drop preserves the documented failure semantics: Paprika returns
  * `aisle_uid: null` for an ingredient never filed into an aisle (the schema coerces
  * null → ""). Such a row carries no aisle memory — resolving it yields the same
- * Miscellaneous default as no catalog entry at all — so it is dropped, with a single
- * `warn`-level count so the drop is observable. (Historically the un-nullable schema
- * also threw on these rows, aborting the whole cycle before meals/menus could sync.)
+ * Miscellaneous default as no catalog entry at all — so the sync drops the
+ * row and logs the number of dropped rows at debug.
  *
  * `core` tier — an `err` here aborts the cycle. Returns `void`: ingredient changes
  * aren't counted in the sync change metrics. NO `sweep` — the plain store
@@ -41,13 +40,8 @@ export function groceryIngredientsSync(): SyncContribution<GroceryState, "aisle"
         // Intentionally NOT filtered by `deleted`: grocery ingredients hard-delete, so
         // `listGroceryIngredients()` never returns a `deleted:true` row (only recipes soft-delete) —
         // the only drop below is the no-aisle one. See docs/architecture.md (Caching and sync).
-        // Drop entries with no aisle. Paprika returns aisle_uid: null for an ingredient
-        // that was never filed into an aisle (GroceryIngredientSchema coerces that to "").
-        // Such a row carries no aisle memory — add_grocery_items resolves it to "" and the
-        // item then defaults to "Miscellaneous", identical to having no catalog entry at
-        // all — so keeping it just bloats the catalog. (Historically the null value also
-        // aborted the whole sync cycle before meals/menus could sync.) Log the dropped
-        // count at debug: it recurs every cycle and needs no action.
+        // Drop entries with no aisle (see the comment on this function). The count is logged
+        // at debug because the same rows come back every cycle.
         const filteredIngredients = groceryIngredients.filter((i) => i.aisleUid !== "");
         const droppedNoAisle = groceryIngredients.length - filteredIngredients.length;
         if (droppedNoAisle > 0) {

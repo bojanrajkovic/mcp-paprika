@@ -29,7 +29,7 @@ export class OAuthClientDiskCache extends DiskCache<OAuthClient> {
 /**
  * `oauthTokens` has no Paprika-entity home — it's an auth-layer concern — so its
  * descriptor lives here in `auth/disk.ts` alongside the auth cache factory, rather
- * than in a domain's `<entity>/disk.ts`.
+ * than in a domain's `types.ts`.
  */
 export const oauthTokensDiskDescriptor: DiskCacheDescriptor<OAuthToken> = {
   subdir: "oauthTokens",

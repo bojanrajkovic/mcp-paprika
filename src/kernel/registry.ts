@@ -154,10 +154,9 @@ export interface DomainCtx<State, Deps extends DomainId, Writes = Record<never, 
  * writes no per-module ctx alias; `flush` is optional.
  *
  * `writes` is the module's write-chokepoint surface, surfaced to its own tools as
- * `ctx.writes`. It is assembled HERE (not in `.state`) because the chokepoints close
- * over `infra`, which `.build` receives but `.state` does not — keeping `State` a pure
- * state interface. `Writes` is inferred from this object; a module with no
- * tool-invoked chokepoints omits it.
+ * `ctx.writes`. `.build` returns it so that `State` lists only what the module stores.
+ * `Writes` is inferred from this object; a module with no tool-invoked chokepoints
+ * omits it.
  *
  * `resources` is parallel to `tools`: each entry is a `defineResource` {@link ResourceDef}
  * the kernel registers via `resource.register(ctx)`, reading its own data via

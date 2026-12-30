@@ -18,10 +18,14 @@ import type { EntityStore } from "./store.js";
  * The pending mark shields a just-written UID from a sync cycle that reads a
  * canonical list issued before the write propagated; a failed commit clears
  * every mark it made, because a marked UID suppresses sync reconciliation
- * until TTL — all-or-nothing on failure is intentional (the server save
- * already succeeded, so local divergence is temporary and the next sync
- * reconciles it). `ResultAsync.combine` awaits every cache op (the underlying
- * promises never reject), so a failure cannot race `clearPending`.
+ * until TTL. The save to Paprika already succeeded, and for most entities the next
+ * sync repairs the local copy by replacing the whole list. Recipe sync fetches only the
+ * recipes whose hash differs from the cached hash, and the recipe cache records the new
+ * hash before the flush. If the flush fails, the next sync skips the recipe. The local
+ * copy can then stay out of date until the recipe changes in Paprika again or
+ * mcp-paprika restarts.
+ * `ResultAsync.combine` awaits every cache op (the underlying promises never reject),
+ * so a failure cannot race `clearPending`.
  *
  * Layering: the cache is typed structurally ({@link CommitCache}) and the
  * notify tail arrives as the `finish` thunk, so this file imports neither
