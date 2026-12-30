@@ -51,6 +51,7 @@ interface ChecklistProps {
 
 function Checklist({ host, list: { name, items, resultId, removing }, grocery }: ChecklistProps) {
   const purchased = items.filter((item) => item.purchased).length;
+  const saving = items.some((item) => item.busy);
   // The server sorts the items by aisle, in the order that the user walks the supermarket. This
   // code moves purchased items to the bottom of their aisle.
   const aisles = groupBy(items, (item) => item.aisle ?? "Other").map(({ key, items: rows }) => ({
@@ -65,7 +66,9 @@ function Checklist({ host, list: { name, items, resultId, removing }, grocery }:
           <BrandMark title={name} />
           <DoneRing done={purchased} total={items.length} />
         </div>
-        {purchased > 0 && <PurchasedActions key={resultId} count={purchased} removing={removing} grocery={grocery} />}
+        {purchased > 0 && (
+          <PurchasedActions key={resultId} count={purchased} disabled={removing || saving} grocery={grocery} />
+        )}
       </header>
       <GroupedList
         groups={aisles}
@@ -114,7 +117,11 @@ function DoneRing({ done, total }: { done: number; total: number }) {
 
 interface PurchasedActionsProps {
   readonly count: number;
-  readonly removing: boolean;
+  /**
+   * True while the server removes items or saves a change to an item. If the user moved or cleared
+   * the items during a save, the unsaved item would stay on the list.
+   */
+  readonly disabled: boolean;
   readonly grocery: GroceryStore;
 }
 
@@ -122,7 +129,7 @@ interface PurchasedActionsProps {
  * Shows the "Move to pantry" and "Clear" buttons. Each button asks for a second click, unless the
  * server asks the user to confirm.
  */
-function PurchasedActions({ count, removing, grocery }: PurchasedActionsProps) {
+function PurchasedActions({ count, disabled, grocery }: PurchasedActionsProps) {
   const [confirming, setConfirming] = useState<"move" | "clear" | null>(null);
 
   function run(action: "move" | "clear"): void {
@@ -140,7 +147,12 @@ function PurchasedActions({ count, removing, grocery }: PurchasedActionsProps) {
         <Button size="sm" variant="outline" onClick={() => setConfirming(null)}>
           Keep
         </Button>
-        <Button size="sm" variant={confirming === "move" ? "default" : "destructive"} onClick={() => run(confirming)}>
+        <Button
+          size="sm"
+          disabled={disabled}
+          variant={confirming === "move" ? "default" : "destructive"}
+          onClick={() => run(confirming)}
+        >
           {confirming === "move" ? "Move" : "Clear"}
         </Button>
       </div>
@@ -148,10 +160,10 @@ function PurchasedActions({ count, removing, grocery }: PurchasedActionsProps) {
   }
   return (
     <div className="flex animate-in items-center gap-2 fade-in *:flex-1">
-      <Button size="sm" disabled={removing} onClick={() => start("move")}>
+      <Button size="sm" disabled={disabled} onClick={() => start("move")}>
         Move {count} to pantry
       </Button>
-      <Button size="sm" variant="outline" disabled={removing} onClick={() => start("clear")}>
+      <Button size="sm" variant="outline" disabled={disabled} onClick={() => start("clear")}>
         Clear {count}
       </Button>
     </div>

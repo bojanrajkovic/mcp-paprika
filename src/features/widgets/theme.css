@@ -144,6 +144,8 @@
     ::after {
       animation-duration: 0.001ms !important;
       animation-delay: 0s !important;
+      /* A spinner that repeats this fast would flicker. */
+      animation-iteration-count: 1 !important;
       transition-duration: 0.001ms !important;
     }
   }

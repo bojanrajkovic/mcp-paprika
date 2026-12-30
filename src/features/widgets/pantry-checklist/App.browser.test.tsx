@@ -92,4 +92,16 @@ describe("PantryChecklistApp", () => {
     finish({ isError: true });
     await expect.element(page.getByRole("button", { name: "Clear all" })).toBeEnabled();
   });
+
+  it("disables the “Clear all” button until the server saves an item that the user marks out of stock", async () => {
+    const { app } = await renderWidget(PantryChecklistApp, { payload: PANTRY });
+    let finish = (_result: unknown): void => {};
+    app.callServerTool.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    await drawer.click();
+    await page.getByRole("button", { name: "Mark Flour out of stock" }).click();
+
+    await expect.element(page.getByRole("button", { name: "Clear all" })).toBeDisabled();
+    finish({});
+    await expect.element(page.getByRole("button", { name: "Clear all" })).toBeEnabled();
+  });
 });

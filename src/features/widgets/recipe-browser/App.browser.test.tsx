@@ -87,7 +87,7 @@ describe("RecipeBrowserApp", () => {
     await renderWidget(RecipeBrowserApp, { payload: LIBRARY });
 
     await row("Tacos").click();
-    await expect.element(page.getByText("Prep 10 min · Cook 20 min · Serves 4")).toBeVisible();
+    await expect.element(page.getByText("Prep 10 min · Cook 20 min · 4 servings")).toBeVisible();
     await row("Bread").click();
     await expect.element(row("Bread")).toHaveAttribute("aria-expanded", "true");
     await expect.element(row("Tacos")).toHaveAttribute("aria-expanded", "false");

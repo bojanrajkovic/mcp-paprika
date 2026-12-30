@@ -92,7 +92,7 @@ function PantryList({ host, items, resultId, clearing, pantry }: PantryListProps
           items={outOfStock}
           nothingInStock={inStock.length === 0}
           resultId={resultId}
-          clearing={clearing}
+          disableClear={clearing || items.some((item) => item.busy)}
           pantry={pantry}
         />
       )}

@@ -9,6 +9,7 @@ import type { Marks, Recipe } from "./model.js";
 import { askAssistant } from "../shared/ask-assistant.js";
 import { callTool, errorText } from "../shared/host-bridge.js";
 import { usePhoto } from "../shared/queries.js";
+import { servingsText } from "../shared/servings.js";
 import { showError } from "../shared/show-toast.js";
 import { LoadingScreen, StatusScreen } from "../shared/StatusScreen.js";
 import { useHostConnection } from "../shared/use-host-connection.js";
@@ -154,7 +155,7 @@ function Cooking({ app, recipe }: { app: App; recipe: Recipe }) {
     );
   }
 
-  const meta = [recipe.servings && `${recipe.servings} servings`, recipe.totalTime].filter(Boolean).join(" · ");
+  const meta = [servingsText(recipe.servings), recipe.totalTime].filter(Boolean).join(" · ");
 
   return (
     <Tabs value={tab} onValueChange={showTab} className="min-h-0 flex-1 gap-0">

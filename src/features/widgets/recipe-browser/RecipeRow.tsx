@@ -10,6 +10,7 @@ import { askAssistant } from "../shared/ask-assistant.js";
 import { RatingDots } from "../shared/RatingDots.js";
 import { relevantTime } from "../shared/recipe-time.js";
 import { RecipeThumb } from "../shared/RecipeThumb.js";
+import { servingsText } from "../shared/servings.js";
 import { primaryCategory } from "./model.js";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -99,7 +100,7 @@ function RecipeActions({
   const details = [
     recipe.prepTime && `Prep ${recipe.prepTime}`,
     recipe.cookTime && `Cook ${recipe.cookTime}`,
-    recipe.servings && `Serves ${recipe.servings}`,
+    servingsText(recipe.servings),
   ].filter(Boolean);
 
   return (
