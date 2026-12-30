@@ -258,8 +258,8 @@ export class App {
           return done();
         }
         case "add_grocery_items": {
-          // Echo the request back as rows. \`aisle: "" → null\`: the widget sends "" for a no-aisle
-          // re-add, and echoing "" would mint a phantom "" aisle group in groupConsecutive.
+          // Echo the request back as rows. \`aisle: "" → null\`: the widget sends "" for an item without
+          // an aisle, and echoing "" would make the widget show an aisle with a blank name.
           const rows = (Array.isArray(args.items) ? args.items : []).map((it) => ({
             uid: "preview-add-" + String(++this.#addSeq),
             ingredient: it && typeof it.ingredient === "string" ? it.ingredient : "Item",

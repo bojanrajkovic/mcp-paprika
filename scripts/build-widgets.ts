@@ -61,6 +61,7 @@ const UI_MODULES = [
   "react-dom",
   "react-dom/client",
   "@base-ui/react/button",
+  "@base-ui/react/checkbox",
   "@base-ui/react/collapsible",
   "@base-ui/react/input",
   "@base-ui/react/merge-props",
@@ -72,6 +73,7 @@ const UI_MODULES = [
   "class-variance-authority",
   "cn",
   "sonner",
+  "zustand",
 ];
 
 export interface BuildWidgetsOptions {

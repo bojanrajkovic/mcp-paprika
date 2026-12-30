@@ -2,7 +2,7 @@ import type { App } from "@modelcontextprotocol/ext-apps";
 
 import { applyHostStyles } from "./host-style.js";
 import { perfMark, perfMeasure } from "./perf.js";
-import { TRACEPARENT_KEY } from "./server-caps-key.js";
+import { SERVER_CAPS_KEY, TRACEPARENT_KEY } from "./server-caps-key.js";
 
 /** The `perf.ts` prefix on the render measures — the ones this widget owns and reports. */
 const WIDGET_MEASURE_PREFIX = "paprika-widget:";
@@ -73,6 +73,17 @@ export async function callTool(
   } catch {
     return { isError: true, structuredContent: undefined };
   }
+}
+
+/**
+ * Returns true if the server asks the user to confirm destructive tool calls, so that the widget
+ * can skip its own confirmation. `widgets-resource.ts` writes this setting into the served HTML.
+ */
+export function serverConfirms(): boolean {
+  const caps = (globalThis as Record<string, unknown>)[SERVER_CAPS_KEY];
+  return (
+    typeof caps === "object" && caps !== null && "supportsElicitation" in caps && caps.supportsElicitation === true
+  );
 }
 
 /**
