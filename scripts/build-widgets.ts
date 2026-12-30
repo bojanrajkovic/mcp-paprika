@@ -46,6 +46,7 @@ const DEFAULT_OUT_DIR = join(REPO_ROOT, "dist", "widgets");
 /**
  * The modules that the build puts in the shared UI file. If a widget imports a module that isn't
  * listed here, the widget still works, but its bundle includes its own copy of the module.
+ * Leave out `lucide-react`, because listing it would add every icon in the library to the shared file.
  */
 const UI_MODULES = [
   "react",

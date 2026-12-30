@@ -11,7 +11,11 @@ interface OutOfStockDrawerProps {
   readonly items: readonly PantryRow[];
   readonly nothingInStock: boolean;
   readonly resultId: number;
-  readonly clearing: boolean;
+  /**
+   * True while the server clears the items or saves a change to an item. If the user cleared the
+   * items during a save, the unsaved item would stay in the pantry.
+   */
+  readonly disableClear: boolean;
   readonly pantry: PantryStore;
 }
 
@@ -19,7 +23,7 @@ interface OutOfStockDrawerProps {
  * Lists the out-of-stock items below the in-stock items. The drawer starts closed, and opens by
  * itself when every item is out of stock.
  */
-export function OutOfStockDrawer({ items, nothingInStock, resultId, clearing, pantry }: OutOfStockDrawerProps) {
+export function OutOfStockDrawer({ items, nothingInStock, resultId, disableClear, pantry }: OutOfStockDrawerProps) {
   const [open, setOpen] = useState(nothingInStock);
   const [wasNothingInStock, setWasNothingInStock] = useState(nothingInStock);
   if (nothingInStock !== wasNothingInStock) {
@@ -47,7 +51,7 @@ export function OutOfStockDrawer({ items, nothingInStock, resultId, clearing, pa
           <ClearAll
             key={resultId}
             count={items.length}
-            clearing={clearing}
+            disabled={disableClear}
             onClear={() => void pantry.clearOutOfStock()}
           />
         )}
@@ -77,7 +81,7 @@ export function OutOfStockDrawer({ items, nothingInStock, resultId, clearing, pa
 }
 
 /** Asks for a second click before it clears the items, unless the server asks the user to confirm. */
-function ClearAll({ count, clearing, onClear }: { count: number; clearing: boolean; onClear: () => void }) {
+function ClearAll({ count, disabled, onClear }: { count: number; disabled: boolean; onClear: () => void }) {
   const [confirming, setConfirming] = useState(false);
 
   if (!confirming) {
@@ -85,7 +89,7 @@ function ClearAll({ count, clearing, onClear }: { count: number; clearing: boole
       <Button
         size="sm"
         variant="destructive"
-        disabled={clearing}
+        disabled={disabled}
         onClick={() => (serverConfirms() ? onClear() : setConfirming(true))}
       >
         Clear all
@@ -101,6 +105,7 @@ function ClearAll({ count, clearing, onClear }: { count: number; clearing: boole
       <Button
         size="sm"
         variant="destructive"
+        disabled={disabled}
         onClick={() => {
           setConfirming(false);
           onClear();

@@ -114,6 +114,25 @@ describe("GroceryChecklistApp", () => {
     await expect.element(page.getByRole("button", { name: "Move 4 to pantry" })).toBeEnabled();
   });
 
+  it("disables the “Move” button until the server saves an item that the user checks off after the confirmation opens", async () => {
+    const { app } = await renderWidget(GroceryChecklistApp, {
+      payload: { ...LIST, items: [item("Eggs", "Dairy", true), item("Milk", "Dairy")] },
+    });
+    let finish = (_result: unknown): void => {};
+    app.callServerTool.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    await page.getByRole("button", { name: "Move 1 to pantry" }).click();
+    await page.getByText(/^Milk/).click();
+
+    await expect.element(page.getByText("Move 2 to pantry?")).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Move", exact: true })).toBeDisabled();
+    finish({});
+    await page.getByRole("button", { name: "Move", exact: true }).click();
+    expect(app.callServerTool).toHaveBeenCalledWith({
+      name: "move_grocery_items_to_pantry",
+      arguments: { uids: ["Eggs", "Milk"] },
+    });
+  });
+
   it("shows the server's message when the list can't load", async () => {
     const { fireToolResult } = await renderWidget(GroceryChecklistApp);
     fireToolResult({ isError: true, content: [{ type: "text", text: "No list named “Brunch”." }] });

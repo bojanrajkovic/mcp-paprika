@@ -4,6 +4,7 @@ import { ChevronLeft } from "lucide-react";
 import type { RecipeDetailData } from "./recipe-detail.js";
 
 import { usePhoto } from "./queries.js";
+import { servingsText } from "./servings.js";
 import { Button } from "@/components/ui/button";
 
 const HERO_WIDTH_PX = 1024;
@@ -32,7 +33,7 @@ export function RecipeDetail({ app, recipe, onBack, backLabel, titleTransitionNa
   const hero = usePhoto(app, recipe.photoResourceUri, HERO_WIDTH_PX);
   const ingredients = lines(recipe.ingredients);
   const directions = lines(recipe.directions);
-  const meta = [recipe.servings, recipe.totalTime].filter((value) => value !== null).join(" · ");
+  const meta = [servingsText(recipe.servings), recipe.totalTime].filter((value) => value !== null).join(" · ");
 
   return (
     <>
