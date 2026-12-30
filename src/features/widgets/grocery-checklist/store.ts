@@ -31,6 +31,8 @@ export interface GroceryList {
   readonly resultId: number;
   /** True once the "that's the list" toast has shown, so it shows only once. */
   readonly celebrated: boolean;
+  /** True while the server clears the purchased items or moves them to the pantry. */
+  readonly removing: boolean;
 }
 
 export type GroceryState =
@@ -75,7 +77,10 @@ export function createGroceryStore(app: App) {
 
   function show(list: Pick<GroceryList, "uid" | "name" | "items">, justCleared: boolean): void {
     results += 1;
-    store.setState({ phase: "ready", ...list, resultId: results, justCleared, celebrated: false }, true);
+    const current = store.getState();
+    // The assistant can send a list while the server removes items.
+    const removing = current.phase === "ready" && current.removing;
+    store.setState({ phase: "ready", ...list, resultId: results, justCleared, celebrated: false, removing }, true);
   }
 
   function flash(uid: string): void {
@@ -98,6 +103,8 @@ export function createGroceryStore(app: App) {
     const state = store.getState();
     const item = state.phase === "ready" ? state.items.find((row) => row.uid === uid) : undefined;
     if (state.phase !== "ready" || item === undefined || item.busy) return;
+    // The server is already removing this item, so it's too late to put it back.
+    if (item.purchased && state.removing) return;
 
     // A double tap would otherwise mark the item and then put it back.
     const now = performance.now();
@@ -155,14 +162,23 @@ export function createGroceryStore(app: App) {
     const added = add.structuredContent?.["items"];
     // If the host leaves the new row out of the result, the row shows up in the next list.
     const copies = Array.isArray(added) ? (added as readonly GroceryItemRow[]).slice(0, 1).map(toRow) : [];
-    setItems((items) => {
-      // A list that arrived during these calls can already contain the copy.
-      const missing = copies.filter((copy) => !items.some((row) => row.uid === copy.uid));
-      return items.flatMap((row) => {
+    const current = store.getState();
+    // The assistant can open another list during these calls.
+    if (current.phase !== "ready" || current.uid !== list.uid) return;
+
+    // A list that arrived during these calls can already contain the copy.
+    const missing = copies.filter((copy) => !current.items.some((row) => row.uid === copy.uid));
+    if (!current.items.some((row) => row.uid === item.uid)) {
+      // The user may have already cleared the purchased item.
+      setItems((items) => [...items, ...missing]);
+      return;
+    }
+    setItems((items) =>
+      items.flatMap((row) => {
         if (row.uid !== item.uid) return [row];
         return remove.isError ? [{ ...row, busy: false }, ...missing] : missing;
-      });
-    });
+      }),
+    );
     if (remove.isError) showInfo("Re-added, but couldn’t remove the bought copy.");
   }
 
@@ -172,9 +188,15 @@ export function createGroceryStore(app: App) {
    */
   async function removePurchased(tool: string, args: (list: GroceryList) => Record<string, unknown>, error: string) {
     const list = store.getState();
-    if (list.phase !== "ready") return;
+    if (list.phase !== "ready" || list.removing) return;
 
-    const { isError } = await callTool(app, tool, args(list));
+    setList((current) => ({ ...current, removing: true }));
+    await sendRemoval(list, tool, args(list), error);
+    setList((current) => ({ ...current, removing: false }));
+  }
+
+  async function sendRemoval(list: GroceryList, tool: string, args: Record<string, unknown>, error: string) {
+    const { isError } = await callTool(app, tool, args);
     if (isError) {
       showError(error);
       return;
@@ -197,7 +219,8 @@ export function createGroceryStore(app: App) {
   const movePurchasedToPantry = () =>
     removePurchased(
       "move_grocery_items_to_pantry",
-      (list) => ({ uids: list.items.filter((row) => row.purchased).map((row) => row.uid) }),
+      // The user can be putting a busy row back on the list.
+      (list) => ({ uids: list.items.filter((row) => row.purchased && !row.busy).map((row) => row.uid) }),
       "Couldn’t move to pantry — try again.",
     );
 

@@ -24,7 +24,8 @@ import { Spinner } from "@/components/ui/spinner";
 type View =
   | { readonly phase: "loading" }
   | { readonly phase: "error"; readonly message: string | null }
-  | { readonly phase: "ready"; readonly menu: Menu };
+  /** `resultId` is the menu's React `key`, so each new result starts at the top. */
+  | { readonly phase: "ready"; readonly menu: Menu; readonly resultId: number };
 
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
@@ -35,7 +36,11 @@ export function MenuApp({ app }: { app: App }) {
   function receive(result: ReceivedResult): void {
     const menu = parseMenu(result.structuredContent);
     if (menu !== null) {
-      setView({ phase: "ready", menu });
+      setView((current) => ({
+        phase: "ready",
+        menu,
+        resultId: current.phase === "ready" ? current.resultId + 1 : 0,
+      }));
       reader.reset();
     } else {
       // If a later result isn't a menu, the current menu stays on screen.
@@ -54,8 +59,9 @@ export function MenuApp({ app }: { app: App }) {
       {view.phase === "ready" && reader.recipe !== null && (
         <RecipeDetail app={app} recipe={reader.recipe} onBack={reader.close} backLabel="Back to menu" />
       )}
-      {view.phase === "ready" && reader.recipe === null && (
-        <>
+      {view.phase === "ready" && (
+        // The menu stays mounted but hidden while a recipe is open, so its scroll position doesn't change.
+        <div key={view.resultId} className={reader.recipe === null ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
           <MenuHeader menu={view.menu} dark={host.dark} />
           {view.menu.items.length === 0 ? (
             <StatusScreen
@@ -99,7 +105,7 @@ export function MenuApp({ app }: { app: App }) {
               </footer>
             </>
           )}
-        </>
+        </div>
       )}
     </WidgetShell>
   );

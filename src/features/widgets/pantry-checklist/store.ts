@@ -29,6 +29,8 @@ interface Pantry {
   readonly resultId: number;
   /** True once the "fully stocked" toast has shown, so it shows only once. */
   readonly celebrated: boolean;
+  /** True while the server clears the out-of-stock items. */
+  readonly clearing: boolean;
 }
 
 export type PantryState =
@@ -71,9 +73,15 @@ export function createPantryStore(app: App) {
   const patch = (uid: string, change: Partial<PantryRow>): void =>
     setItems((items) => items.map((item) => (item.uid === uid ? { ...item, ...change } : item)));
 
+  const setClearing = (clearing: boolean): void =>
+    store.setState((state) => (state.phase === "ready" ? { ...state, clearing } : state), true);
+
   function show(items: readonly PantryRow[]): void {
     results += 1;
-    store.setState({ phase: "ready", items, resultId: results, celebrated: false }, true);
+    const current = store.getState();
+    // The assistant can send a pantry while the server clears items.
+    const clearing = current.phase === "ready" && current.clearing;
+    store.setState({ phase: "ready", items, resultId: results, celebrated: false, clearing }, true);
   }
 
   function flash(uid: string, returned: NonNullable<PantryRow["returned"]>): void {
@@ -139,6 +147,15 @@ export function createPantryStore(app: App) {
    * whether the user confirms or declines, so only the new read shows which items are gone.
    */
   async function clearOutOfStock(): Promise<void> {
+    const pantry = store.getState();
+    if (pantry.phase !== "ready" || pantry.clearing) return;
+
+    setClearing(true);
+    await sendClear();
+    setClearing(false);
+  }
+
+  async function sendClear(): Promise<void> {
     dismissToast();
     const { isError } = await callTool(app, "clear_out_of_stock_pantry_items", {});
     if (isError) {

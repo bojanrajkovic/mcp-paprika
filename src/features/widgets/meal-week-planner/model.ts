@@ -18,6 +18,10 @@ const parseDate = (date: string): Date => new Date(`${date}T00:00:00Z`);
 
 export const toDate = (time: Date): string => time.toISOString().slice(0, 10);
 
+/** Returns the date in the user's time zone. The UTC date is a day ahead during the evening in the US. */
+export const toLocalDate = (time: Date): string =>
+  toDate(new Date(Date.UTC(time.getFullYear(), time.getMonth(), time.getDate())));
+
 export function addDays(date: string, days: number): string {
   const time = parseDate(date);
   time.setUTCDate(time.getUTCDate() + days);

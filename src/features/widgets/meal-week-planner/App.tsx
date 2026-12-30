@@ -1,7 +1,7 @@
 import type { App } from "@modelcontextprotocol/ext-apps";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarX, Check, ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import type { ReceivedResult } from "../shared/host-bridge.js";
 import type { Host } from "../shared/use-host-connection.js";
@@ -25,7 +25,7 @@ import {
   mealBands,
   mondayOf,
   parseWeek,
-  toDate,
+  toLocalDate,
   weekDays,
   weekLabel,
 } from "./model.js";
@@ -42,7 +42,7 @@ type View =
    * `resultId` is the planner's React `key`, so each new result mounts a new planner that opens on
    * that result's week.
    */
-  | { readonly phase: "ready"; readonly first: Week; readonly today: string; readonly resultId: number };
+  | { readonly phase: "ready"; readonly first: Week; readonly resultId: number };
 
 const WEEKS = ["week"];
 
@@ -78,7 +78,6 @@ export function MealWeekPlannerApp({ app }: { app: App }) {
     setView((current) => ({
       phase: "ready",
       first,
-      today: toDate(new Date()),
       resultId: current.phase === "ready" ? current.resultId + 1 : 0,
     }));
   }
@@ -91,7 +90,7 @@ export function MealWeekPlannerApp({ app }: { app: App }) {
       {view.phase === "error" && (
         <StatusScreen icon={CalendarX} title="Couldn’t load your meal plan" description={view.message} />
       )}
-      {view.phase === "ready" && <Planner key={view.resultId} host={host} first={view.first} today={view.today} />}
+      {view.phase === "ready" && <Planner key={view.resultId} host={host} first={view.first} />}
     </WidgetShell>
   );
 }
@@ -109,10 +108,20 @@ interface PlannerProps {
    * first day and the number of days. The planner shows this week until it has read the whole week.
    */
   readonly first: Week;
-  readonly today: string;
 }
 
-function Planner({ host: { app }, first, today }: PlannerProps) {
+/** Returns the user's current date, and updates it when the user comes back to the page. */
+const useToday = (): string =>
+  useSyncExternalStore(
+    (onChange) => {
+      document.addEventListener("visibilitychange", onChange);
+      return () => document.removeEventListener("visibilitychange", onChange);
+    },
+    () => toLocalDate(new Date()),
+  );
+
+function Planner({ host: { app }, first }: PlannerProps) {
+  const today = useToday();
   const client = useQueryClient();
   const reader = useRecipeReader(app);
   // `date` is the selected day, and it also determines which week is on screen. `direction` is the

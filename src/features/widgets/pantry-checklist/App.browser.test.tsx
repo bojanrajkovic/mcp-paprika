@@ -76,4 +76,20 @@ describe("PantryChecklistApp", () => {
     await page.getByRole("button", { name: "Clear", exact: true }).click();
     await expect.element(drawer).not.toBeInTheDocument();
   });
+
+  it("disables the “Clear all” button until the server finishes, even after the drawer closes and opens", async () => {
+    const { app } = await renderWidget(PantryChecklistApp, { payload: PANTRY });
+    let finish = (_result: unknown): void => {};
+    app.callServerTool.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    await drawer.click();
+    await page.getByRole("button", { name: "Clear all" }).click();
+    await page.getByRole("button", { name: "Clear", exact: true }).click();
+
+    await expect.element(page.getByRole("button", { name: "Clear all" })).toBeDisabled();
+    await drawer.click();
+    await drawer.click();
+    await expect.element(page.getByRole("button", { name: "Clear all" })).toBeDisabled();
+    finish({ isError: true });
+    await expect.element(page.getByRole("button", { name: "Clear all" })).toBeEnabled();
+  });
 });

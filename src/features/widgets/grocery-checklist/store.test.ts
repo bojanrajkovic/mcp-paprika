@@ -115,6 +115,60 @@ describe("createGroceryStore", () => {
     expect(rows().map((row) => row.uid)).toEqual(["new"]);
   });
 
+  it("adds the copy when the user clears the purchased item before the tool calls finish", async () => {
+    const { app, grocery, rows } = setUp(item("eggs", true));
+    const answers = holdCalls(app);
+    const call = grocery.toggle("eggs");
+    grocery.receive(list(item("milk")));
+    answers[0]?.({ structuredContent: { items: [item("new")] } });
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]?.({ isError: true });
+    await call;
+
+    expect(rows().map((row) => row.uid)).toEqual(["milk", "new"]);
+    // The purchased item is already gone, so the failed delete doesn't matter.
+    expect(showInfo).not.toHaveBeenCalled();
+  });
+
+  it("doesn't add the copy to another list that the assistant opens before the tool calls finish", async () => {
+    const { app, grocery, rows } = setUp(item("eggs", true));
+    const answers = holdCalls(app);
+    const call = grocery.toggle("eggs");
+    grocery.receive({ structuredContent: { uid: "other", name: "Other", items: [item("milk")] } });
+    answers[0]?.({ structuredContent: { items: [item("new")] } });
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]?.({});
+    await call;
+
+    expect(rows().map((row) => row.uid)).toEqual(["milk"]);
+  });
+
+  it("moves the items once when the assistant sends the list again during the move", async () => {
+    const { app, grocery } = setUp(item("eggs", true));
+    const answers = holdCalls(app);
+    const call = grocery.movePurchasedToPantry();
+    grocery.receive(list(item("eggs", true)));
+    expect(grocery.store.getState()).toMatchObject({ removing: true });
+    await grocery.movePurchasedToPantry();
+    await grocery.toggle("eggs");
+    expect(app.callServerTool).toHaveBeenCalledOnce();
+
+    answers[0]?.({ isError: true });
+    await call;
+    expect(grocery.store.getState()).toMatchObject({ removing: false });
+  });
+
+  it("doesn't move an item that the user is putting back", async () => {
+    const { app, grocery } = setUp(item("eggs", true), item("milk", true));
+    holdCalls(app);
+    void grocery.toggle("eggs");
+    void grocery.movePurchasedToPantry();
+    expect(app.callServerTool).toHaveBeenLastCalledWith({
+      name: "move_grocery_items_to_pantry",
+      arguments: { uids: ["milk"] },
+    });
+  });
+
   it("stays on the new list when the assistant opens it during a clear", async () => {
     const { app, grocery, rows } = setUp(item("eggs", true));
     const answers = holdCalls(app);

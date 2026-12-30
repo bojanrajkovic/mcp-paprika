@@ -34,7 +34,13 @@ export function PantryChecklistApp({ app }: { app: App }) {
         />
       )}
       {state.phase === "ready" && state.items.length > 0 && (
-        <PantryList host={host} items={state.items} resultId={state.resultId} pantry={pantry} />
+        <PantryList
+          host={host}
+          items={state.items}
+          resultId={state.resultId}
+          clearing={state.clearing}
+          pantry={pantry}
+        />
       )}
     </WidgetShell>
   );
@@ -44,10 +50,11 @@ interface PantryListProps {
   readonly host: Host;
   readonly items: readonly PantryRow[];
   readonly resultId: number;
+  readonly clearing: boolean;
   readonly pantry: PantryStore;
 }
 
-function PantryList({ host, items, resultId, pantry }: PantryListProps) {
+function PantryList({ host, items, resultId, clearing, pantry }: PantryListProps) {
   const inStock = items.filter((item) => item.inStock);
   const outOfStock = items.filter((item) => !item.inStock);
 
@@ -85,6 +92,7 @@ function PantryList({ host, items, resultId, pantry }: PantryListProps) {
           items={outOfStock}
           nothingInStock={inStock.length === 0}
           resultId={resultId}
+          clearing={clearing}
           pantry={pantry}
         />
       )}
