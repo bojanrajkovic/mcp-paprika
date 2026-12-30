@@ -12,6 +12,8 @@
     "src/**/*.tsx",
     "test/**/*.tsx",
     "src/features/widgets/*/model.ts",
+    "src/features/widgets/*/store.ts",
+    "src/features/widgets/*/store.test.ts",
     "src/features/widgets/mount-widget.ts",
     "src/features/widgets/*/main.ts",
     "src/features/widgets/shared/**/*.ts",

@@ -53,7 +53,7 @@ describe("buildWidgets", () => {
     expect(html).toContain("mcp-paprika widget demo");
   });
 
-  it.each(["menu", "recipe-browser"])(
+  it.each(["grocery-checklist", "menu", "pantry-checklist", "recipe-browser"])(
     "%s imports React from the shared UI module and imports only names that the module exports",
     async (name) => {
       const html = await readFile(join(tmp.dir(), `${name}.html`), "utf8");

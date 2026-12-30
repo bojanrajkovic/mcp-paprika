@@ -1,7 +1,5 @@
 /**
- * Unit tests for `createSwipeAction` — the pointer-DOM wiring and response physics (armed pop,
- * drag shadow, weighted settle, commit-transform, optional click suppression) shared by the
- * pantry's swipe-to-remove and the grocery checklist's swipe-to-check.
+ * Tests `attachSwipe`, which adds the swipe gesture to rows in the pantry and grocery checklists.
  *
  * Browser tier: excluded from node-side tsconfigs, typechecked by `tsconfig.widgets.json`. A fake
  * node stands in for the DOM element — it only needs `style`, `addEventListener`/
@@ -11,7 +9,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createSwipeAction, type SwipeActionParams } from "./swipe-action.js";
+import { attachSwipe, type SwipeHandlers } from "./swipe-action.js";
 
 function fakeNode() {
   const listeners = new Map<string, EventListener>();
@@ -34,8 +32,8 @@ function pointerEvent(over: Partial<PointerEvent>): PointerEvent {
   return { clientX: 0, clientY: 0, timeStamp: 0, isPrimary: true, button: 0, pointerId: 1, ...over } as PointerEvent;
 }
 
-function fakeParams(over: Partial<SwipeActionParams> = {}): SwipeActionParams {
-  return { enabled: true, commit: vi.fn(), arm: vi.fn(), drag: vi.fn(), ...over };
+function fakeHandlers(over: Partial<SwipeHandlers> = {}): SwipeHandlers {
+  return { enabled: () => true, commit: vi.fn(), arm: vi.fn(), drag: vi.fn(), ...over };
 }
 
 beforeEach(() => {
@@ -52,7 +50,6 @@ const leftConfig = {
   armPx: 80,
   flick: { px: 40, velocityPxMs: 0.8 },
   commitTransform: "translateX(-110%)",
-  suppressClick: true,
 };
 
 const rightConfig = {
@@ -63,31 +60,12 @@ const rightConfig = {
   commitTransform: "",
 };
 
-describe("createSwipeAction — DOM wiring", () => {
-  it("registers pointer listeners, and a click listener only when suppressClick is set", () => {
-    const swipe = createSwipeAction(leftConfig);
-    const node = fakeNode();
-    swipe(node as unknown as HTMLElement, fakeParams());
-    expect(node.listeners.has("pointerdown")).toBe(true);
-    expect(node.listeners.has("pointermove")).toBe(true);
-    expect(node.listeners.has("pointerup")).toBe(true);
-    expect(node.listeners.has("pointercancel")).toBe(true);
-    expect(node.listeners.has("click")).toBe(true);
-
-    const noClickSwipe = createSwipeAction(rightConfig);
-    const node2 = fakeNode();
-    noClickSwipe(node2 as unknown as HTMLElement, fakeParams());
-    expect(node2.listeners.has("click")).toBe(false);
-  });
-});
-
-describe("createSwipeAction — drag and arm callbacks", () => {
+describe("attachSwipe — drag and arm callbacks", () => {
   it("fires drag(true) once the gesture engages, and arm(true) past the threshold", () => {
     const drag = vi.fn();
     const arm = vi.fn();
-    const swipe = createSwipeAction(leftConfig);
     const node = fakeNode();
-    swipe(node as unknown as HTMLElement, fakeParams({ drag, arm }));
+    attachSwipe(node as unknown as HTMLElement, leftConfig, fakeHandlers({ drag, arm }));
     const down = node.listeners.get("pointerdown")!;
     const move = node.listeners.get("pointermove")!;
 
@@ -105,9 +83,8 @@ describe("createSwipeAction — drag and arm callbacks", () => {
     const drag = vi.fn();
     const arm = vi.fn();
     const commit = vi.fn();
-    const swipe = createSwipeAction(leftConfig);
     const node = fakeNode();
-    swipe(node as unknown as HTMLElement, fakeParams({ drag, arm, commit }));
+    attachSwipe(node as unknown as HTMLElement, leftConfig, fakeHandlers({ drag, arm, commit }));
     node.listeners.get("pointerdown")!(pointerEvent({ clientX: 0, timeStamp: 0 }) as unknown as Event);
     node.listeners.get("pointermove")!(pointerEvent({ clientX: -90, timeStamp: 10 }) as unknown as Event);
     node.listeners.get("pointerup")!(pointerEvent({ clientX: -90, timeStamp: 10 }) as unknown as Event);
@@ -116,12 +93,11 @@ describe("createSwipeAction — drag and arm callbacks", () => {
   });
 });
 
-describe("createSwipeAction — commit", () => {
+describe("attachSwipe — commit", () => {
   it("eases to commitTransform, then calls commit() after the motion delay", () => {
     const commit = vi.fn();
-    const swipe = createSwipeAction(leftConfig);
     const node = fakeNode();
-    swipe(node as unknown as HTMLElement, fakeParams({ commit }));
+    attachSwipe(node as unknown as HTMLElement, leftConfig, fakeHandlers({ commit }));
     node.listeners.get("pointerdown")!(pointerEvent({ clientX: 0, timeStamp: 0 }) as unknown as Event);
     node.listeners.get("pointermove")!(pointerEvent({ clientX: -90, timeStamp: 10 }) as unknown as Event);
     node.listeners.get("pointerup")!(pointerEvent({ clientX: -90, timeStamp: 10 }) as unknown as Event);
@@ -138,9 +114,8 @@ describe("createSwipeAction — commit", () => {
     // alone would let a re-tap in that window clearTimeout the pending commit and silently drop
     // it. The `committing` flag closes that window.
     const commit = vi.fn();
-    const swipe = createSwipeAction(leftConfig);
     const node = fakeNode();
-    swipe(node as unknown as HTMLElement, fakeParams({ commit }));
+    attachSwipe(node as unknown as HTMLElement, leftConfig, fakeHandlers({ commit }));
     node.listeners.get("pointerdown")!(pointerEvent({ clientX: 0, timeStamp: 0 }) as unknown as Event);
     node.listeners.get("pointermove")!(pointerEvent({ clientX: -90, timeStamp: 10 }) as unknown as Event);
     node.listeners.get("pointerup")!(pointerEvent({ clientX: -90, timeStamp: 10 }) as unknown as Event);
@@ -155,9 +130,8 @@ describe("createSwipeAction — commit", () => {
 
   it("a row that stays (commitTransform '') eases back to rest instead of exiting", () => {
     const commit = vi.fn();
-    const swipe = createSwipeAction(rightConfig);
     const node = fakeNode();
-    swipe(node as unknown as HTMLElement, fakeParams({ commit }));
+    attachSwipe(node as unknown as HTMLElement, rightConfig, fakeHandlers({ commit }));
     node.listeners.get("pointerdown")!(pointerEvent({ clientX: 0, timeStamp: 0 }) as unknown as Event);
     node.listeners.get("pointermove")!(pointerEvent({ clientX: 90, timeStamp: 10 }) as unknown as Event);
     node.listeners.get("pointerup")!(pointerEvent({ clientX: 90, timeStamp: 10 }) as unknown as Event);
@@ -168,12 +142,11 @@ describe("createSwipeAction — commit", () => {
   });
 });
 
-describe("createSwipeAction — settle back", () => {
+describe("attachSwipe — settle back", () => {
   it("settles to rest without committing when released short of the threshold", () => {
     const commit = vi.fn();
-    const swipe = createSwipeAction(leftConfig);
     const node = fakeNode();
-    swipe(node as unknown as HTMLElement, fakeParams({ commit }));
+    attachSwipe(node as unknown as HTMLElement, leftConfig, fakeHandlers({ commit }));
     node.listeners.get("pointerdown")!(pointerEvent({ clientX: 0, timeStamp: 0 }) as unknown as Event);
     node.listeners.get("pointermove")!(pointerEvent({ clientX: -30, timeStamp: 10 }) as unknown as Event);
     node.listeners.get("pointerup")!(pointerEvent({ clientX: -30, timeStamp: 10 }) as unknown as Event);
@@ -185,11 +158,10 @@ describe("createSwipeAction — settle back", () => {
   });
 });
 
-describe("createSwipeAction — click suppression", () => {
-  it("suppresses the post-drag synthetic click when configured", () => {
-    const swipe = createSwipeAction(leftConfig);
+describe("attachSwipe — click suppression", () => {
+  it("ignores the click that the browser sends right after a drag", () => {
     const node = fakeNode();
-    swipe(node as unknown as HTMLElement, fakeParams());
+    attachSwipe(node as unknown as HTMLElement, leftConfig, fakeHandlers());
     node.listeners.get("pointerdown")!(pointerEvent({ clientX: 0, timeStamp: 0 }) as unknown as Event);
     node.listeners.get("pointermove")!(pointerEvent({ clientX: -30, timeStamp: 10 }) as unknown as Event);
     node.listeners.get("pointerup")!(pointerEvent({ clientX: -30, timeStamp: 10 }) as unknown as Event);
@@ -208,15 +180,15 @@ describe("createSwipeAction — click suppression", () => {
   });
 });
 
-describe("createSwipeAction — release edge cases", () => {
+describe("attachSwipe — release edge cases", () => {
   it("does not commit when the row was disabled before the release", () => {
     const commit = vi.fn();
-    const swipe = createSwipeAction(leftConfig);
+    let enabled = true;
     const node = fakeNode();
-    const action = swipe(node as unknown as HTMLElement, fakeParams({ commit }));
+    attachSwipe(node as unknown as HTMLElement, leftConfig, fakeHandlers({ commit, enabled: () => enabled }));
     node.listeners.get("pointerdown")!(pointerEvent({ clientX: 0, timeStamp: 0 }) as unknown as Event);
     node.listeners.get("pointermove")!(pointerEvent({ clientX: -90, timeStamp: 10 }) as unknown as Event);
-    action.update(fakeParams({ commit, enabled: false }));
+    enabled = false;
     node.listeners.get("pointerup")!(pointerEvent({ clientX: -90, timeStamp: 10 }) as unknown as Event);
     vi.advanceTimersByTime(200);
     expect(commit).not.toHaveBeenCalled();
@@ -224,9 +196,8 @@ describe("createSwipeAction — release edge cases", () => {
   });
 
   it("clears the inline transition once the commit lands", () => {
-    const swipe = createSwipeAction(rightConfig);
     const node = fakeNode();
-    swipe(node as unknown as HTMLElement, fakeParams());
+    attachSwipe(node as unknown as HTMLElement, rightConfig, fakeHandlers());
     node.listeners.get("pointerdown")!(pointerEvent({ clientX: 0, timeStamp: 0 }) as unknown as Event);
     node.listeners.get("pointermove")!(pointerEvent({ clientX: 90, timeStamp: 10 }) as unknown as Event);
     node.listeners.get("pointerup")!(pointerEvent({ clientX: 90, timeStamp: 10 }) as unknown as Event);
@@ -235,9 +206,8 @@ describe("createSwipeAction — release edge cases", () => {
   });
 
   it("does not swallow a click that arrives long after the drag", () => {
-    const swipe = createSwipeAction(leftConfig);
     const node = fakeNode();
-    swipe(node as unknown as HTMLElement, fakeParams());
+    attachSwipe(node as unknown as HTMLElement, leftConfig, fakeHandlers());
     node.listeners.get("pointerdown")!(pointerEvent({ clientX: 0, timeStamp: 0 }) as unknown as Event);
     node.listeners.get("pointermove")!(pointerEvent({ clientX: -30, timeStamp: 10 }) as unknown as Event);
     node.listeners.get("pointerup")!(pointerEvent({ clientX: -30, timeStamp: 10 }) as unknown as Event);
@@ -247,12 +217,11 @@ describe("createSwipeAction — release edge cases", () => {
   });
 });
 
-describe("createSwipeAction — cancel never commits", () => {
+describe("attachSwipe — cancel never commits", () => {
   it("settles back on a pointercancel without calling commit", () => {
     const commit = vi.fn();
-    const swipe = createSwipeAction(leftConfig);
     const node = fakeNode();
-    swipe(node as unknown as HTMLElement, fakeParams({ commit }));
+    attachSwipe(node as unknown as HTMLElement, leftConfig, fakeHandlers({ commit }));
     node.listeners.get("pointerdown")!(pointerEvent({ clientX: 0, timeStamp: 0 }) as unknown as Event);
     node.listeners.get("pointermove")!(pointerEvent({ clientX: -90, timeStamp: 10 }) as unknown as Event); // past armPx
     node.listeners.get("pointercancel")!(pointerEvent({ clientX: -90, timeStamp: 10 }) as unknown as Event);
@@ -262,12 +231,11 @@ describe("createSwipeAction — cancel never commits", () => {
   });
 });
 
-describe("createSwipeAction — enabled guard", () => {
+describe("attachSwipe — ignored pointers", () => {
   it("ignores a pointerdown when enabled is false", () => {
     const drag = vi.fn();
-    const swipe = createSwipeAction(leftConfig);
     const node = fakeNode();
-    swipe(node as unknown as HTMLElement, fakeParams({ enabled: false, drag }));
+    attachSwipe(node as unknown as HTMLElement, leftConfig, fakeHandlers({ enabled: () => false, drag }));
     node.listeners.get("pointerdown")!(pointerEvent({ clientX: 0, timeStamp: 0 }) as unknown as Event);
     node.listeners.get("pointermove")!(pointerEvent({ clientX: -90, timeStamp: 10 }) as unknown as Event);
     expect(drag).not.toHaveBeenCalled();
@@ -275,9 +243,8 @@ describe("createSwipeAction — enabled guard", () => {
   });
 
   it("ignores a non-primary pointer or a non-left button", () => {
-    const swipe = createSwipeAction(leftConfig);
     const node = fakeNode();
-    swipe(node as unknown as HTMLElement, fakeParams());
+    attachSwipe(node as unknown as HTMLElement, leftConfig, fakeHandlers());
     node.listeners.get("pointerdown")!(pointerEvent({ isPrimary: false }) as unknown as Event);
     node.listeners.get("pointermove")!(pointerEvent({ clientX: -90, timeStamp: 10 }) as unknown as Event);
     expect(node.style.transform).toBeUndefined();

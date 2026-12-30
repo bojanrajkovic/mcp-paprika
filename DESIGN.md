@@ -86,7 +86,7 @@ components:
   list-row:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.ink}"
-    padding: "11px 16px"
+    padding: "8px 16px"
   card:
     backgroundColor: "{colors.card}"
     rounded: "{rounded.lg}"
@@ -140,7 +140,7 @@ A rationed, food-warm palette: one brand identity color, three semantic signals,
 
 - **Fresh Green** (`oklch(0.58 0.13 150)` light / `oklch(0.74 0.14 150)` dark): The _done / fresh_ state — a checked grocery item's box and tick, an in-stock pantry item. A completed action reads positive, never as a red "done." Its ink (`fresh-green-ink`, `oklch(0.99 0.02 150)` light / `oklch(0.16 0.03 150)` dark) is the tick on the green fill: near-white on the light-green box, near-black on the brighter dark-green box, so the check stays legible either way.
 - **Warn Amber** (`oklch(0.66 0.12 75)`, surface `oklch(0.95 0.05 82)`): _Expiring soon_ — the pantry's expiry badge before it lapses.
-- **Alert Red** (`oklch(0.56 0.215 29)` light / `oklch(0.7 0.2 29)` dark, surface `oklch(0.955 0.042 27)`): _Danger / expired_ — the destructive-action confirm, the inline error toast, an expired pantry badge, the swipe-to-remove reveal. A vivid fire-engine red, deliberately more saturated than the earthy brick brand, so an alert never reads as the brand. Its ink (`alert-red-ink`, `oklch(0.99 0.02 29)` light / `oklch(0.2 0.04 29)` dark) is the text on a danger fill, such as the pantry swipe-to-remove reveal.
+- **Alert Red** (`oklch(0.56 0.215 29)` light / `oklch(0.7 0.2 29)` dark, surface `oklch(0.955 0.042 27)`): _Danger / expired_ — the destructive-action confirm, the inline error toast, an expired pantry badge, the "Out of stock" label behind a swiped pantry row. A vivid fire-engine red, deliberately more saturated than the earthy brick brand, so an alert never reads as the brand. Its ink (`alert-red-ink`, `oklch(0.99 0.02 29)` light / `oklch(0.2 0.04 29)` dark) is the text on a danger fill, such as that "Out of stock" label.
 
 ### Neutral — Warm paper
 
@@ -148,7 +148,7 @@ A rationed, food-warm palette: one brand identity color, three semantic signals,
 - **Card** (`oklch(0.995 0.004 75)`): The one raised surface — the consent screen's card, lifted a hair above the page.
 - **Ink** (`oklch(0.27 0.012 72)` light / `oklch(0.95 0.005 75)` dark): Primary text.
 - **Muted** (`oklch(0.52 0.012 72)` light / `oklch(0.72 0.01 72)` dark): Secondary text — quantities, sub-labels, resting pill text.
-- **Faint** (`oklch(0.64 0.01 72)` light / `oklch(0.58 0.01 72)` dark): Tertiary text, and the struck-through name on a pantry out-of-stock row. Muted and faint **swap relative lightness** across the theme flip: on light, faint sits above muted; on dark, muted lifts above faint. Secondary text keeps its legibility and tertiary text keeps receding in both themes.
+- **Faint** (`oklch(0.64 0.01 72)` light / `oklch(0.58 0.01 72)` dark): Tertiary text, such as the count next to an aisle's name. Muted and faint **swap relative lightness** across the theme flip: on light, faint sits above muted; on dark, muted lifts above faint. Secondary text keeps its legibility and tertiary text keeps receding in both themes.
 - **Line** (`oklch(0.91 0.007 72)` light / `oklch(0.31 0.01 72)` dark): Hairline dividers and borders — 1px, never a heavy stroke.
 - **Hover** (`oklch(0.96 0.006 72)` light / `oklch(0.26 0.012 72)` dark): The hover wash and the neutral toast surface.
 
@@ -204,16 +204,18 @@ This system is flat by default. Surfaces sit directly on the warm paper, separat
 
 Every component leads with its character, then its exact shape, color, and state treatment. Buttons and rows are the load-bearing primitives; the brand mark and the destination anchor are the signature pieces.
 
-On the widget surface these are not per-widget re-implementations. The toolkit lives once in `src/features/widgets/shared/*` — `WidgetShell` (the sole home of the theme tokens, the focus ring, and the CSS reduced-motion block), `GroupedList` / `ItemRow`, `PillButton`, `RatingDots`, `Toast`, `StatusScreen`, `BrandMark`, `Spinner`, `RecipeThumb` — and every widget composes it. A widget consumes the shared component and lets `WidgetShell`'s tokens cascade. It adds a local control only for a genuinely divergent affordance (grocery's checkbox, pantry's swipe drawer), and never re-declares a palette token. The token tables and component snippets in this file and `.impeccable/design.json` mirror that shared source; keep the three in step when a shared value changes.
+On the widget surface these are not per-widget re-implementations. The toolkit lives once in `src/features/widgets/shared/*` — `WidgetShell` (the sole home of the theme tokens, the focus ring, and the CSS reduced-motion block), `PillButton`, `RatingDots`, `Toast`, `StatusScreen`, `BrandMark`, `Spinner`, `RecipeThumb` — and every widget composes it. A widget consumes the shared component and lets `WidgetShell`'s tokens cascade. It never re-declares a palette token. The token tables and component snippets in this file and `.impeccable/design.json` mirror that shared source; keep the three in step when a shared value changes.
 
 React widgets use the shadcn controls in `src/features/widgets/components/ui/` and the tokens in `src/features/widgets/theme.css`. That file uses shadcn's names for the palette in this document:
 
 - `primary` is `accent`.
 - `destructive` is `alert-red`.
+- `success` is `fresh-green`.
+- `warning` is `warn-amber`.
 - `muted-foreground` is `muted`.
 - `border` is `line`.
 
-React widgets use shadcn buttons with a 10px radius. A screen's main action uses the `default` variant (filled paprika), and every other button uses `outline`. Icons come from Lucide; don't use emoji. Sonner shows toasts one at a time. The pill, status screen, and toast descriptions below apply only to the Svelte widgets.
+React widgets use shadcn buttons with a 10px radius. A screen's main action uses the `default` variant (filled paprika), and a button that removes items uses `destructive`. Every other button uses `outline`. When every row has a button, such as the pantry's Restock, use `outline` with `primary` text, because a column of filled buttons distracts from the item names. Icons come from Lucide; don't use emoji. Sonner shows toasts one at a time. The pill, status screen, and toast descriptions below apply only to the Svelte widgets.
 
 ### Buttons
 
@@ -222,13 +224,13 @@ The surface has two button families: the consent screen's full-width action butt
 - **Shape:** Action buttons are gently rounded (10px). Pills are fully round (999px).
 - **Primary (consent Allow):** Paprika fill (`brand`) with light ink (`brand-ink`), weight 600, padding 11px 14px, radius 10px. The single emphatic control on the trust surface.
 - **Ghost (consent Deny):** Transparent with ink text and a 1px `line-2` border, same size as Primary. Deny is given equal visual weight to Allow — the screen does not steer.
-- **Pills (widget actions):** 12px/600 text, padding ~5px 11px, fully round, 1px `line` border, transparent fill. The shared `PillButton` carries five variants: **neutral** (muted → ink on hover, hover wash — grocery's Clear/Keep), **accent** (`accent` outline + text — pantry's Restock), **accent-fill** (muted at rest, fills `accent` with `accent-ink` on hover — the meal planner's empty-slot Plan call-to-action), **danger** (muted → alert-red on hover — pantry's Out), **danger-strong** (alert-red outline + text at rest — grocery's clear-confirm). On coarse (touch) pointers every pill grows to a **44px min-height** tap target with its label centered; fine pointers keep the compact pill.
+- **Pills (widget actions):** 12px/600 text, padding ~5px 11px, fully round, 1px `line` border, transparent fill. The shared `PillButton` carries five variants: **neutral** (muted → ink on hover, hover wash), **accent** (`accent` outline + text), **accent-fill** (muted at rest, fills `accent` with `accent-ink` on hover — the meal planner's empty-slot Plan call-to-action), **danger** (muted → alert-red on hover), **danger-strong** (alert-red outline + text at rest). On coarse (touch) pointers every pill grows to a **44px min-height** tap target with its label centered; fine pointers keep the compact pill.
 - **Focus:** A 2px `accent` focus ring, offset 2px — defined once in `WidgetShell` (`:focus-visible`) and inherited by every focusable control; always visible on keyboard focus, never suppressed. Full-bleed rows use an inset offset (`-2px`) so the ring isn't clipped at the row's edge.
 - **Adaptive outline border:** A button or control outline that sits on a non-base surface (an expanded detail strip, which uses the `hover` background) borders with `1px solid color-mix(in oklch, var(--ink) 22%, transparent)` — a percentage of the theme's own ink — not the fixed `line` token. `line` is tuned for separators on the base surface and washes out against the darker `hover` fill, especially in dark mode; mixing from ink keeps the outline legible on either surface, light or dark. Prefer it over `line` for control outlines off the base surface.
 
 ### Chips / Badges
 
-- **Style:** The pantry expiry badge — a fully round (999px) pill, 12px text, padding 1px 7px.
+- **Style:** The pantry expiry badge — a fully round (999px) pill, 12px text, padding 2px 8px.
 - **State:** **soon** uses `warn-amber` on its amber surface; **expired** uses `alert-red` on its red surface. The badge is the row's only color, so the state reads at a glance.
 
 ### Cards / Containers
@@ -241,8 +243,8 @@ The surface has two button families: the consent screen's full-width action butt
 
 ### List Rows
 
-- **Style:** Full-width rows on `paper`, padding 11px 16px — never boxed cards, and **no per-row divider**. The ingredient name leads; a ` · quantity` follows in muted tabular figures (the separator is a real space on both sides of the `·`, so a strike-through, where a row uses one, runs straight through it).
-- **Done state:** The whole row body dims to ~38% opacity. The filled checkbox already signals done, so the shared `ItemRow` recedes the row with a single fade: no per-element color math and no strike-through. A grocery checkbox (6px-radius, 2px border) fills with `fresh-green` and shows a green tick; an in-flight write shows a small `fresh-green` spinner.
+- **Style:** Full-width rows on `paper`, padding 8px 16px, at least 44px tall — never boxed cards, and **no per-row divider**. The ingredient name leads; a ` · quantity` follows in muted tabular figures (the separator is a real space on both sides of the `·`, so a strike-through, where a row uses one, runs straight through it).
+- **Done state:** The whole row body dims to ~38% opacity. The filled checkbox already shows that the item is done, so its name isn't struck through. A grocery checkbox fills with `fresh-green` and shows a green tick; an in-flight write shows a small `fresh-green` spinner.
 - **Grouped by aisle:** Each category is bracketed by a **full-width hairline separator** above its sticky, uppercase 12px `muted` heading (with a count as flavor text beside it); rows within a group flow without internal lines. One separator per category, not a line per row. The heading and its count baseline-align.
 
 ### Status Screen

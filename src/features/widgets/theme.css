@@ -37,6 +37,11 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-background: var(--warning-background);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -49,6 +54,18 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.4);
   --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Tints a row with `--flash`, then fades back. Every color here is opaque, because a transparent row would show the swipe label behind it. */
+  --animate-flash: flash 1.1s ease-out;
+  @keyframes flash {
+    0%,
+    100% {
+      background-color: var(--background);
+    }
+    18% {
+      background-color: color-mix(in oklch, var(--flash) 14%, var(--background));
+    }
+  }
 }
 
 :root {
@@ -68,6 +85,11 @@
   --accent: oklch(0.96 0.006 72);
   --accent-foreground: var(--foreground);
   --destructive: oklch(0.56 0.215 29);
+  --destructive-foreground: oklch(0.99 0.02 29);
+  --success: oklch(0.58 0.13 150);
+  --success-foreground: oklch(0.99 0.02 150);
+  --warning: oklch(0.66 0.12 75);
+  --warning-background: oklch(0.95 0.05 82);
   --border: oklch(0.91 0.007 72);
   --input: oklch(0.91 0.007 72);
   --ring: var(--primary);
@@ -90,6 +112,11 @@
   --accent: oklch(0.26 0.012 72);
   --accent-foreground: var(--foreground);
   --destructive: oklch(0.7 0.2 29);
+  --destructive-foreground: oklch(0.2 0.04 29);
+  --success: oklch(0.74 0.14 150);
+  --success-foreground: oklch(0.16 0.03 150);
+  --warning: oklch(0.82 0.13 80);
+  --warning-background: oklch(0.3 0.06 80);
   --border: oklch(0.31 0.01 72);
   --input: oklch(0.31 0.01 72);
   --ring: var(--primary);
@@ -125,7 +152,8 @@
 @media (pointer: coarse) {
   [data-slot="button"],
   [data-slot="input-group"],
-  [data-slot^="toggle"]:is(button) {
+  [data-slot^="toggle"]:is(button),
+  [data-sonner-toast] [data-button] {
     min-width: 44px;
     min-height: 44px;
   }
