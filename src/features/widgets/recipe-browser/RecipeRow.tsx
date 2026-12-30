@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { memo } from "react";
 
@@ -45,33 +46,44 @@ export const RecipeRow = memo(function RecipeRow({
   const time = relevantTime(recipe);
 
   return (
-    // The browser skips drawing rows that are scrolled out of view, and assumes that they're 65px tall.
+    // The browser skips drawing cards that are scrolled out of view, and assumes that they're 74px tall.
     <Collapsible
       open={open}
       onOpenChange={(next) => onOpenChange(next ? recipe.uid : null)}
-      render={<li className="border-b [contain-intrinsic-size:auto_65px] [content-visibility:auto] last:border-b-0" />}
+      render={
+        <li className="overflow-hidden rounded-lg border transition-colors [contain-intrinsic-size:auto_74px] [content-visibility:auto] has-data-panel-open:border-primary/40" />
+      }
     >
-      <CollapsibleTrigger className="group flex w-full items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-muted focus-visible:-outline-offset-2 active:bg-muted data-panel-open:bg-muted">
-        <span className="min-w-0 flex-1">
+      <CollapsibleTrigger className="group isolate flex min-h-18 w-full items-center gap-3 pr-3 text-left transition-colors hover:bg-muted focus-visible:-outline-offset-2 active:bg-muted">
+        {photos && (
+          <RecipeThumb
+            host={host}
+            photoResourceUri={recipe.photoResourceUri}
+            name={recipe.name}
+            // Below the button's focus ring, which would otherwise be hidden behind the photo.
+            className="-z-10 size-18 rounded-none"
+          />
+        )}
+        <span className={cn("min-w-0 flex-1", !photos && "pl-3")}>
           <span
-            className="block truncate font-medium"
+            className="line-clamp-2 leading-tight font-medium"
             style={{ viewTransitionName: open ? TITLE_TRANSITION : undefined }}
           >
             {recipe.name}
           </span>
-          <span className="flex items-center gap-1.5">
-            {category && <span className="truncate text-xs font-medium text-muted-foreground">{category}</span>}
-            {time && <span className="flex-none text-xs text-muted-foreground">{time}</span>}
+          <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+            {category && <span className="truncate">{category}</span>}
+            {category && time && <span aria-hidden>·</span>}
+            {time && <span className="max-w-3/4 flex-none truncate">{time}</span>}
             <RatingDots rating={recipe.rating} />
           </span>
         </span>
-        {photos && <RecipeThumb host={host} photoResourceUri={recipe.photoResourceUri} name={recipe.name} />}
         <ChevronDown
           aria-hidden
           className="size-4 flex-none text-faint transition-transform group-data-panel-open:rotate-180"
         />
       </CollapsibleTrigger>
-      <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden bg-muted transition-[height] duration-150 data-ending-style:h-0 data-starting-style:h-0">
+      <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-150 data-ending-style:h-0 data-starting-style:h-0">
         <RecipeActions host={host} recipe={recipe} loading={loading} onRead={onRead} />
       </CollapsibleContent>
     </Collapsible>
@@ -91,18 +103,16 @@ function RecipeActions({
   ].filter(Boolean);
 
   return (
-    <div className="flex flex-col gap-2.5 px-4 pt-1 pb-3.5">
+    <div className="flex flex-col gap-2.5 border-t p-3">
       {details.length > 0 && <p className="text-sm text-muted-foreground">{details.join(" · ")}</p>}
-      <div className="flex flex-wrap gap-1.5 *:flex-1">
-        <Button size="sm" disabled={loading} onClick={() => onRead(recipe.uid, recipe.uid)}>
+      <div className="grid grid-cols-2 gap-2">
+        <Button className="col-span-2" disabled={loading} onClick={() => onRead(recipe.uid, recipe.uid)}>
           {loading && <Spinner data-icon="inline-start" />}
           Read recipe
         </Button>
         {/* These two buttons ask the assistant, because the widget can't split ingredients into items or choose a date and meal type. */}
         <Button
           variant="outline"
-          size="sm"
-          className="border-foreground/22 dark:border-foreground/22"
           onClick={() =>
             void askAssistant(
               host.app,
@@ -116,8 +126,6 @@ function RecipeActions({
         </Button>
         <Button
           variant="outline"
-          size="sm"
-          className="border-foreground/22 dark:border-foreground/22"
           onClick={() =>
             void askAssistant(
               host.app,
