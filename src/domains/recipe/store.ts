@@ -26,7 +26,10 @@ export class RecipeStore extends EntityStore<Recipe, RecipeUid> {
     super(opts ?? {});
   }
 
-  /** Non-trashed recipes only — see the `../../cache/CLAUDE.md` sharp edge on the get/getActive/getAllIncludingTrashed split. */
+  /**
+   * Returns the recipes that aren't in the trash. The inherited `get()`, `getAll()`, and `size` include trashed
+   * recipes, so use this method and `activeSize` for anything that the user sees.
+   */
   getActive(): Array<Recipe> {
     const results: Array<Recipe> = [];
     for (const recipe of this._items.values()) {

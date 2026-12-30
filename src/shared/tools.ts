@@ -44,6 +44,9 @@ export type ErrorResult = { content: [{ type: "text"; text: string }]; isError: 
  * bounds are cleared with `.meta()`, which overrides any bound chained after it.
  * `test/conformance/published-int-bounds.test.ts` fails on any implicit bound.
  *
+ * In an output schema, don't set a bound that's narrower than the stored data. The SDK checks every
+ * result, so one stored value outside the bound fails the whole call.
+ *
  * @example
  * integer({ min: 0 }) // a count: publishes `{ type: "integer", minimum: 0 }`
  * integer({ min: 1, max: 50 }) // a page size

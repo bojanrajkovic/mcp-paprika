@@ -266,6 +266,7 @@ function Planner({ host: { app }, first }: PlannerProps) {
             </Button>
           </ButtonGroup>
         </div>
+        {/* The planner always renders both layouts, and CSS hides one. */}
         <div className="flex min-h-0 flex-1 flex-col sm:hidden">
           <DayStrip days={days} selected={date} onSelect={selectDay} />
           <DayPane

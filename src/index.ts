@@ -32,7 +32,6 @@ async function main(): Promise<void> {
     shuttingDown = true;
     // process.stderr.write is used here intentionally — the structured logger may not
     // be built yet (early startup failure) or may already be torn down at signal time.
-    // See src/server/CLAUDE.md for the documented exception.
     process.stderr.write(`${signal} received, shutting down...\n`);
     // Telemetry flushes after the transport closes (so session-close metrics
     // make the final export) — and ALSO when the transport shutdown itself

@@ -649,9 +649,8 @@ export class PaprikaClient {
 
   /**
    * Resolves the presigned download URL for a photo's full-resolution bytes. A GET to
-   * the singular `/sync/photo/{uid}/` endpoint (the same path the upload POSTs to —
-   * recipes and photos use path-UID URLs, see the CLAUDE.md "two URL conventions"
-   * edge) returns the photo's metadata including a short-lived presigned `photo_url`
+   * the singular `/sync/photo/{uid}/` endpoint (the same path that the upload
+   * POSTs to) returns the photo's metadata, including a short-lived presigned `photo_url`
    * pointing at cloud storage; the bytes themselves are NOT in this response. The
    * caller fetches that URL through the SSRF-guarded `fetchImageBytes`. The catalog
    * read (`listPhotos`) does not carry `photo_url`; only this per-photo read does.
@@ -875,6 +874,11 @@ export class PaprikaClient {
     return formData;
   }
 
+  /**
+   * Saves entities by posting them to their collection's URL. The UIDs are only in
+   * the body, and Paprika creates an entity for each UID that it doesn't recognize. Requests for
+   * recipes and photos have the UID in the URL instead.
+   */
   private postEntities<T>(
     url: string,
     items: ReadonlyArray<Readonly<T>>,

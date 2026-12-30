@@ -5,7 +5,8 @@ import type { GroceryIngredient } from "./types.js";
  * case-insensitive lookup. Unlike GroceryListStore and GroceryItemStore,
  * this is a plain class — not an EntityStore subclass — because ingredients
  * have no pending-writes and no sweepPending. Internal
- * storage is a Map<string, GroceryIngredient> keyed by lowercase name.
+ * storage is a Map<string, GroceryIngredient> keyed by lowercase name. Names
+ * that differ only by case share one entry, which stores the last ingredient loaded or set.
  */
 export class GroceryIngredientStore {
   private readonly _items = new Map<string, GroceryIngredient>();

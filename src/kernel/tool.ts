@@ -142,6 +142,8 @@ type ErasedToolCallback = (args: unknown, extra: unknown) => CallToolResult | Pr
  * bare `CallToolResult`, would wrongly compile. Pinning `O` first makes each `return` a
  * strict direct-assignment check against the concrete `TypedCallToolResult<O>`, closing
  * that hole. The compile-time negatives are pinned in `tool.type.test.ts`.
+ *
+ * Annotating an inner `.match` branch as `Promise<CallToolResult>` turns this check off.
  */
 type TypedToolBody<I extends ZodRawShape | ZodType, O extends Record<string, unknown> | void> =
   ToolCallback<I> extends (args: infer A, extra: infer E) => unknown

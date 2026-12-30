@@ -191,7 +191,8 @@ export function buildAuthRoutes(deps: AuthRoutesDeps): Hono {
   // the request and rendered the consent screen). The single-use ticket is the
   // CSRF token. On allow we forward upstream via the shared redirect helper; on
   // deny (or anything else) we render a terminal page on our own origin and
-  // NEVER redirect to the untrusted redirect_uri.
+  // NEVER redirect to the untrusted redirect_uri. RFC 6749 section 4.1.2.1 says to redirect with an
+  // error. `src/auth/CLAUDE.md` explains why we don't.
   app.post("/oauth/consent", async (c) => {
     const form = await c.req.parseBody();
     const ticket = typeof form["ticket"] === "string" ? form["ticket"] : "";

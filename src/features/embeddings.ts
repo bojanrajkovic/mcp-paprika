@@ -228,7 +228,8 @@ export const EMBEDDING_SCHEMA_VERSION = 1;
  * Convert a recipe to text suitable for embedding.
  *
  * Includes recipe name, description, category names, ingredients, and notes.
- * Excludes directions and nutritional info.
+ * Excludes directions and nutritional info, so that editing them doesn't trigger a new
+ * embedding.
  * Omits any null or empty fields to avoid unnecessary text.
  *
  * @param recipe - Recipe to convert

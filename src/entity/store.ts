@@ -42,6 +42,7 @@ export abstract class EntityStore<T extends { uid: UID }, UID extends string> {
     return [...this._items.values()];
   }
 
+  // An override of `set` or `delete` must call `super`, or the store loses the change.
   set(item: T): void {
     this._items.set(this.getUid(item), item);
   }
