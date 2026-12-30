@@ -50,6 +50,14 @@ describe("RecipeBrowserApp", () => {
     expect(rowNames()).toEqual(["Tacos", "Chili", "Bread"]);
   });
 
+  it("shows a rating only for rated recipes", async () => {
+    const items = [TACOS, recipe("Bread", "Baking", 0)];
+    await renderWidget(RecipeBrowserApp, { payload: { ...LIBRARY, items } });
+
+    await expect.element(row("Bread")).toBeVisible();
+    expect(page.getByRole("img", { name: /^Rated/ }).elements()).toHaveLength(1);
+  });
+
   it("shows search results in the server's order and hides the sort button", async () => {
     await renderWidget(RecipeBrowserApp, {
       payload: { ...LIBRARY, context: { source: "search", query: "taco" } },

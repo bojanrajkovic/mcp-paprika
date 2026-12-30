@@ -235,16 +235,15 @@ The surface has two button families: the consent screen's full-width action butt
 - **Ghost (consent Deny):** Transparent with ink text and a 1px `line-2` border, same size as Primary. Deny is given equal visual weight to Allow — the screen does not steer.
 - **Widget buttons:** 13px/500 text, 32px tall, with a 1px `line` border on the outline variant. On touch devices, every button is at least 44px tall and wide.
 - **Focus:** Every control shows an `accent` ring on keyboard focus. A shadcn control has a 3px ring at half opacity and an `accent` border. For everything else, `theme.css` sets a 2px outline with a 2px offset. Full-bleed rows set the offset to `-2px`, because the row's edge would clip an outer outline.
-- **Adaptive outline border:** A button or control outline that sits on a non-base surface (an expanded detail strip, which uses the `hover` background) borders with `1px solid color-mix(in oklch, var(--ink) 22%, transparent)` — a percentage of the theme's own ink — not the fixed `line` token. `line` is tuned for separators on the base surface and washes out against the darker `hover` fill, especially in dark mode; mixing from ink keeps the outline legible on either surface, light or dark. Prefer it over `line` for control outlines off the base surface.
 
 ### Chips / Badges
 
 - **Style:** The pantry expiry badge — a fully round (999px) pill, 12px text, padding 2px 8px.
 - **State:** **soon** uses `warn-amber` on its amber surface; **expired** uses `alert-red` on its red surface. The badge is the row's only color, so the state reads at a glance.
 
-### Cards / Containers
+### Consent Card
 
-- **Corner Style:** Cards use the large radius (14px); the consent card is the only true card.
+- **Corner Style:** The card uses the large radius (14px).
 - **Background:** `card` over `paper`.
 - **Shadow Strategy:** The lifted-card shadow from Elevation — the one place a container is allowed to lift.
 - **Border:** 1px `line`.
@@ -255,6 +254,15 @@ The surface has two button families: the consent screen's full-width action butt
 - **Style:** Full-width rows on `paper`, padding 8px 16px, at least 44px tall — never boxed cards, and **no per-row divider**. The ingredient name leads; a ` · quantity` follows in muted tabular figures (the separator is a real space on both sides of the `·`, so a strike-through, where a row uses one, runs straight through it).
 - **Done state:** The whole row body dims to ~38% opacity. The filled checkbox already shows that the item is done, so its name isn't struck through. A grocery checkbox fills with `fresh-green` and shows a green tick; an in-flight write shows a small `fresh-green` spinner.
 - **Grouped by aisle:** Each category is bracketed by a **full-width hairline separator** above its sticky, uppercase 12px `muted` heading (with a count as flavor text beside it); rows within a group flow without internal lines. One separator per category, not a line per row. The heading and its count baseline-align.
+
+### Recipe Browser
+
+Recipes are bordered cards instead of list rows, because each one has a photo and opens in place.
+
+- **Search:** The search box shares the top line with the sort and photo buttons.
+- **Categories:** The category buttons are in one `muted` bar, like the day buttons in the planner. The bar scrolls sideways. The selected category has a `background` fill, `primary` text, and a small shadow.
+- **Cards:** A card has a 1px `line` border and a 10px radius, and a 72px photo is flush with its left edge. The name wraps to at most two lines, and the category, the time, and the rating dots are on one line below it. Cards are 8px apart. They're in one column on a phone and in two columns at 640px and wider.
+- **Open card:** The border turns `primary` at 40% opacity. The filled Read recipe button spans the full width. Below it, two outlined buttons ask the assistant to add the ingredients to the grocery list or to help plan a meal.
 
 ### Meal Planner
 
@@ -279,11 +287,11 @@ Every widget shows its empty and error states with `StatusScreen`. It centers a 
 
 ### Rating Dots (signature)
 
-A quieter, on-brand alternative to star glyphs: five small (~5px) dots, right-aligned on a browse row, filled to the recipe's 0–5 rating in `accent`; unfilled dots are the same color at 0.2 opacity. Rating reads as a compact density mark rather than a literal row of stars. The group carries an accessible name ("Rated N of 5"); the dots themselves are decorative.
+A quieter, on-brand alternative to star glyphs: five small (~5px) dots, right-aligned on a recipe card or a menu row, filled to the recipe's 0–5 rating in `accent`; unfilled dots are the same color at 0.2 opacity. Rating reads as a compact density mark rather than a literal row of stars. The group carries an accessible name ("Rated N of 5"); the dots themselves are decorative. Only rated recipes show the dots.
 
 ### Placeholder Tile (signature)
 
-A 48px rounded (10px) color tile standing in for a recipe photo until real thumbnails exist. Its hue is derived deterministically from the recipe name's character codes, mapped into the **food range** — hue 38–130 (ambers through greens) — with lightness and chroma fixed per theme (L ~0.7 light / ~0.32 dark, C 0.06). The reserved ranges keep it from colliding with meaning: **hue 22–35** is the paprika/brand red (never a tile), and **hue 130+** trends to the success green. The result is a palette of food-adjacent hues that read as intentional, not as a default gray. Any widget generating color-coded placeholder tiles follows this range.
+The placeholder tile is a color tile with a translucent white Lucide cooking pot. Widgets show it until a recipe's photo loads, and for every recipe that doesn't have a photo. The tile is the same size and shape as the photo: 72px with square corners on a recipe card, and 48px with a 10px radius on a menu row. Its hue is derived deterministically from the recipe name's character codes, mapped into the **food range** — hue 38–130 (ambers through greens) — with lightness and chroma fixed per theme (L ~0.7 light / ~0.32 dark, C 0.06). The reserved ranges keep it from colliding with meaning: **hue 22–35** is the paprika/brand red (never a tile), and **hue 130+** trends to the success green. The result is a palette of food-adjacent hues that read as intentional, not as a default gray. Any widget generating color-coded placeholder tiles follows this range.
 
 ### Toast
 

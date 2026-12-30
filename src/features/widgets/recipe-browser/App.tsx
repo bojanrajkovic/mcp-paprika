@@ -16,6 +16,7 @@ import { type RecipeReader, useRecipeReader } from "../shared/use-recipe-reader.
 import { WidgetShell } from "../shared/WidgetShell.js";
 import { parseBrowse, primaryCategories, refine } from "./model.js";
 import { RecipeRow, TITLE_TRANSITION } from "./RecipeRow.js";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Toggle } from "@/components/ui/toggle";
@@ -187,60 +188,35 @@ function RecipeList({ host, browse, reader, sort, onSortChange, photos, onPhotos
     <div className={reader.recipe === null ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
       <header className="flex flex-none items-center justify-between gap-2.5 border-b px-4 pt-[calc(14px+env(safe-area-inset-top))] pb-3">
         <BrandMark title={listTitle(browse)} />
-        <span className="flex-none text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+        <Badge variant="secondary" className="tabular-nums">
           {shown.length} {shown.length === 1 ? "recipe" : "recipes"}
-        </span>
+        </Badge>
       </header>
 
-      <div className="flex flex-none flex-col gap-2 border-b px-4 py-2.5">
-        <InputGroup>
-          <InputGroupAddon>
-            <Search aria-hidden />
-          </InputGroupAddon>
-          <InputGroupInput
-            aria-label="Search recipes"
-            placeholder="Search recipes…"
-            autoComplete="off"
-            value={search}
-            onChange={(event) => filter({ search: event.currentTarget.value })}
-          />
-          {search !== "" && (
-            <InputGroupAddon align="inline-end">
-              <InputGroupButton size="icon-xs" aria-label="Clear search" onClick={() => filter({ search: "" })}>
-                <X />
-              </InputGroupButton>
+      <div className="flex flex-none flex-col gap-2 px-4 py-2.5">
+        <div className="flex items-center gap-2">
+          <InputGroup>
+            <InputGroupAddon>
+              <Search aria-hidden />
             </InputGroupAddon>
-          )}
-        </InputGroup>
-
-        <div className="flex items-center justify-end gap-2">
-          {categories.length > 0 && (
-            <ToggleGroup
-              aria-label="Category"
-              size="sm"
-              spacing={1}
-              className="min-w-0 flex-1 scrollbar-none overflow-x-auto"
-              value={[category ?? ALL]}
-              onValueChange={([value]) => {
-                // Clicking the selected category gives no value, and it stays selected.
-                if (value !== undefined) filter({ category: value === ALL ? null : value });
-              }}
-            >
-              {[ALL, ...categories].map((value) => (
-                <ToggleGroupItem
-                  key={value}
-                  value={value}
-                  className="focus-visible:ring-inset aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-                >
-                  {value === ALL ? "All" : value}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          )}
+            <InputGroupInput
+              aria-label="Search recipes"
+              placeholder="Search recipes…"
+              autoComplete="off"
+              value={search}
+              onChange={(event) => filter({ search: event.currentTarget.value })}
+            />
+            {search !== "" && (
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton size="icon-xs" aria-label="Clear search" onClick={() => filter({ search: "" })}>
+                  <X />
+                </InputGroupButton>
+              </InputGroupAddon>
+            )}
+          </InputGroup>
           {browse.source === "list" && browse.recipes.length > 1 && (
             <Button
               variant="outline"
-              size="sm"
               aria-label={sort === "name" ? "Sorted by name. Sort by rating" : "Sorted by rating. Sort by name"}
               onClick={() => {
                 animateRows(true);
@@ -252,16 +228,34 @@ function RecipeList({ host, browse, reader, sort, onSortChange, photos, onPhotos
               {sort === "name" ? "Name" : "Rating"}
             </Button>
           )}
-          <Toggle
-            variant="outline"
-            size="sm"
-            aria-label="Show photos"
-            pressed={photos}
-            onPressedChange={onPhotosChange}
-          >
+          <Toggle variant="outline" aria-label="Show photos" pressed={photos} onPressedChange={onPhotosChange}>
             <Image className={photos ? "" : "opacity-50"} />
           </Toggle>
         </div>
+
+        {categories.length > 0 && (
+          <ToggleGroup
+            aria-label="Category"
+            spacing={0.5}
+            className="w-full scrollbar-none overflow-x-auto bg-muted p-1"
+            value={[category ?? ALL]}
+            onValueChange={([value]) => {
+              // When the user clicks the selected category, `ToggleGroup` passes an empty array. Ignore
+              // it, so that the category stays selected.
+              if (value !== undefined) filter({ category: value === ALL ? null : value });
+            }}
+          >
+            {[ALL, ...categories].map((value) => (
+              <ToggleGroupItem
+                key={value}
+                value={value}
+                className="grow rounded-md text-muted-foreground focus-visible:ring-inset aria-pressed:bg-background aria-pressed:text-primary aria-pressed:shadow-sm dark:aria-pressed:bg-input"
+              >
+                {value === ALL ? "All" : value}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        )}
       </div>
 
       <div className="min-h-0 flex-1 scrollbar-none overflow-y-auto">
@@ -272,7 +266,10 @@ function RecipeList({ host, browse, reader, sort, onSortChange, photos, onPhotos
             </Button>
           </StatusScreen>
         )}
-        <ul ref={rows}>
+        <ul
+          ref={rows}
+          className="grid grid-cols-1 items-start gap-2 px-4 pt-0.5 pb-[calc(16px+env(safe-area-inset-bottom))] sm:grid-cols-2"
+        >
           {shown.map((recipe) => (
             <RecipeRow
               key={recipe.uid}
