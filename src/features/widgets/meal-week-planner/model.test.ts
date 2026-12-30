@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { addDays, canTurnWeek, mealBands, mondayOf, parseWeek, weekDays, weekLabel } from "./model.js";
+import { addDays, canTurnWeek, mealBands, mondayOf, parseWeek, toLocalDate, weekDays, weekLabel } from "./model.js";
 
 const meal = (uid: string, date: string, typeUid: string | null) => ({
   uid,
@@ -20,6 +20,18 @@ const parse = (overrides: Record<string, unknown> = {}) => {
   if (week === null) return expect.unreachable("parseWeek returned null for a valid payload");
   return week;
 };
+
+describe("toLocalDate", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([
+    ["America/New_York", "2026-06-11T00:30:00Z", "2026-06-10"],
+    ["Asia/Tokyo", "2026-06-10T20:00:00Z", "2026-06-11"],
+  ])("returns the date in %s, not the UTC date", (zone, time, date) => {
+    vi.stubEnv("TZ", zone);
+    expect(toLocalDate(new Date(time))).toBe(date);
+  });
+});
 
 describe("mondayOf", () => {
   it.each([

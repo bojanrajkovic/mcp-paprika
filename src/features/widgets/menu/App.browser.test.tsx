@@ -32,6 +32,15 @@ const MENU = {
   items: [item("i1", "Eggs Benedict", BENEDICT), item("i2", "Mimosas", null)],
 };
 
+/** A menu that's too long to fit on the screen, with its only recipe at the end. */
+const LONG_MENU = {
+  ...MENU,
+  items: [
+    ...Array.from({ length: 40 }, (_, i) => item(`d${i}`, `Drink ${i}`, null)),
+    item("i1", "Eggs Benedict", BENEDICT),
+  ],
+};
+
 const RECIPE = {
   uid: "r1",
   name: "Eggs Benedict",
@@ -66,6 +75,32 @@ describe("MenuApp", () => {
 
     await page.getByRole("button", { name: "Back to menu" }).click();
     await expect.element(openBenedict()).toBeVisible();
+  });
+
+  it("restores the menu's scroll position when the user goes back from a recipe", async () => {
+    const { app } = await renderWidget(MenuApp, {
+      payload: LONG_MENU,
+      context: { theme: "light", containerDimensions: { height: 500 } },
+    });
+    app.callServerTool.mockResolvedValue({ structuredContent: RECIPE });
+    await openBenedict().click();
+    await expect.element(page.getByText("Poach the eggs.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Back to menu" }).click();
+    await expect.element(openBenedict()).toBeInViewport();
+  });
+
+  it("starts at the top of a menu that arrives while a recipe is open", async () => {
+    const { app, fireToolResult } = await renderWidget(MenuApp, {
+      payload: LONG_MENU,
+      context: { theme: "light", containerDimensions: { height: 500 } },
+    });
+    app.callServerTool.mockResolvedValue({ structuredContent: RECIPE });
+    await openBenedict().click();
+    await expect.element(page.getByText("Poach the eggs.")).toBeVisible();
+
+    fireToolResult({ structuredContent: { ...LONG_MENU, name: "Next Weekend" } });
+    await expect.element(page.getByText("Drink 0", { exact: true })).toBeInViewport();
   });
 
   it("keeps the menu and shows a toast when a recipe can't be read", async () => {

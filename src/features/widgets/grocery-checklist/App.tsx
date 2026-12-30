@@ -45,11 +45,11 @@ export function GroceryChecklistApp({ app }: { app: App }) {
 
 interface ChecklistProps {
   readonly host: Host;
-  readonly list: Pick<GroceryList, "name" | "items" | "resultId">;
+  readonly list: Pick<GroceryList, "name" | "items" | "resultId" | "removing">;
   readonly grocery: GroceryStore;
 }
 
-function Checklist({ host, list: { name, items, resultId }, grocery }: ChecklistProps) {
+function Checklist({ host, list: { name, items, resultId, removing }, grocery }: ChecklistProps) {
   const purchased = items.filter((item) => item.purchased).length;
   // The server sorts the items by aisle, in the order that the user walks the supermarket. This
   // code moves purchased items to the bottom of their aisle.
@@ -65,7 +65,7 @@ function Checklist({ host, list: { name, items, resultId }, grocery }: Checklist
           <BrandMark title={name} />
           <DoneRing done={purchased} total={items.length} />
         </div>
-        {purchased > 0 && <PurchasedActions key={resultId} count={purchased} grocery={grocery} />}
+        {purchased > 0 && <PurchasedActions key={resultId} count={purchased} removing={removing} grocery={grocery} />}
       </header>
       <GroupedList
         groups={aisles}
@@ -112,11 +112,17 @@ function DoneRing({ done, total }: { done: number; total: number }) {
   );
 }
 
+interface PurchasedActionsProps {
+  readonly count: number;
+  readonly removing: boolean;
+  readonly grocery: GroceryStore;
+}
+
 /**
  * Shows the "Move to pantry" and "Clear" buttons. Each button asks for a second click, unless the
  * server asks the user to confirm.
  */
-function PurchasedActions({ count, grocery }: { count: number; grocery: GroceryStore }) {
+function PurchasedActions({ count, removing, grocery }: PurchasedActionsProps) {
   const [confirming, setConfirming] = useState<"move" | "clear" | null>(null);
 
   function run(action: "move" | "clear"): void {
@@ -142,10 +148,10 @@ function PurchasedActions({ count, grocery }: { count: number; grocery: GroceryS
   }
   return (
     <div className="flex animate-in items-center gap-2 fade-in *:flex-1">
-      <Button size="sm" onClick={() => start("move")}>
+      <Button size="sm" disabled={removing} onClick={() => start("move")}>
         Move {count} to pantry
       </Button>
-      <Button size="sm" variant="outline" onClick={() => start("clear")}>
+      <Button size="sm" variant="outline" disabled={removing} onClick={() => start("clear")}>
         Clear {count}
       </Button>
     </div>

@@ -10,7 +10,15 @@ import type { App } from "@modelcontextprotocol/ext-apps";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeExtApp, flushMicrotasks } from "../../../../test/support/widget-ext-app.js";
-import { blobDataUri, callTool, connectHost, errorText, readResource, reportWidgetTiming } from "./host-bridge.js";
+import {
+  blobDataUri,
+  callTool,
+  CONNECT_FAILED,
+  connectHost,
+  errorText,
+  readResource,
+  reportWidgetTiming,
+} from "./host-bridge.js";
 import { TRACEPARENT_KEY } from "./server-caps-key.js";
 
 // host-style.ts calls document.documentElement.style.setProperty; stub the minimum needed.
@@ -45,6 +53,20 @@ describe("connectHost", () => {
     const { app } = fakeExtApp();
     connectHost(app as unknown as App, { onResult: vi.fn() });
     expect(app.connect).toHaveBeenCalledOnce();
+  });
+
+  it("passes an error result to onResult when the connection fails", async () => {
+    vi.stubGlobal("reportError", vi.fn());
+    const { app } = fakeExtApp();
+    const error = new Error("handshake timed out");
+    app.connect.mockRejectedValueOnce(error);
+    const onResult = vi.fn();
+    connectHost(app as unknown as App, { onResult });
+    await flushMicrotasks();
+
+    expect(reportError).toHaveBeenCalledWith(error);
+    expect(onResult).toHaveBeenCalledOnce();
+    expect(errorText(onResult.mock.calls[0]?.[0])).toBe(CONNECT_FAILED);
   });
 
   it("calls onContext with getHostContext() result after connect resolves", async () => {

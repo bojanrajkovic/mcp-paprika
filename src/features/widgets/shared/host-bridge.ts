@@ -128,6 +128,9 @@ export function blobDataUri(content: ResourceContent | null, fallbackMimeType: s
   return `data:${mimeType};base64,${content.blob}`;
 }
 
+/** The error screen shows this message when the widget can't connect to its host. */
+export const CONNECT_FAILED = "The connection to the app failed. Ask your assistant to try again.";
+
 /**
  * Wire a widget to its host in one call: register the tool-result handler, adopt the host's style
  * tokens + typeface ({@link applyHostStyles}) on connect AND on every host-context change, and hand the
@@ -165,9 +168,16 @@ export function connectHost(
     handlers.onResult({ ...result, structuredContent: asRecord(result.structuredContent) });
   };
   app.onhostcontextchanged = apply;
-  Promise.resolve(app.connect()).then(() => {
-    perfMark("connected");
-    perfMeasure("boot-to-connected", "boot", "connected");
-    apply();
-  });
+  Promise.resolve(app.connect()).then(
+    () => {
+      perfMark("connected");
+      perfMeasure("boot-to-connected", "boot", "connected");
+      apply();
+    },
+    // Without a result, the widget would stay on its loading screen.
+    (error: unknown) => {
+      reportError(error);
+      handlers.onResult({ content: [{ type: "text", text: CONNECT_FAILED }] });
+    },
+  );
 }

@@ -111,6 +111,15 @@ describe("MealWeekPlannerApp", () => {
     await expect.element(page.getByText("1 meal planned")).toBeVisible();
   });
 
+  it("updates today's date when the user comes back after midnight", async () => {
+    await renderPlanner(ALL_WEEKS);
+    await expect.element(day("Wednesday, June 10")).toHaveAttribute("aria-current", "date");
+
+    vi.setSystemTime(NOW.getTime() + 86_400_000);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect.element(day("Thursday, June 11")).toHaveAttribute("aria-current", "date");
+  });
+
   it("reads the whole week when the first result has only some of the week's days", async () => {
     const { reads } = await renderPlanner(ALL_WEEKS, week(THIS_MONDAY, meal("Tacos", "2026-06-10", "tacos")));
 

@@ -11,6 +11,7 @@ interface OutOfStockDrawerProps {
   readonly items: readonly PantryRow[];
   readonly nothingInStock: boolean;
   readonly resultId: number;
+  readonly clearing: boolean;
   readonly pantry: PantryStore;
 }
 
@@ -18,7 +19,7 @@ interface OutOfStockDrawerProps {
  * Lists the out-of-stock items below the in-stock items. The drawer starts closed, and opens by
  * itself when every item is out of stock.
  */
-export function OutOfStockDrawer({ items, nothingInStock, resultId, pantry }: OutOfStockDrawerProps) {
+export function OutOfStockDrawer({ items, nothingInStock, resultId, clearing, pantry }: OutOfStockDrawerProps) {
   const [open, setOpen] = useState(nothingInStock);
   const [wasNothingInStock, setWasNothingInStock] = useState(nothingInStock);
   if (nothingInStock !== wasNothingInStock) {
@@ -42,7 +43,14 @@ export function OutOfStockDrawer({ items, nothingInStock, resultId, pantry }: Ou
           </span>
         </CollapsibleTrigger>
         {/* Only offer to clear the items while the user can see them. */}
-        {open && <ClearAll key={resultId} count={items.length} onClear={() => void pantry.clearOutOfStock()} />}
+        {open && (
+          <ClearAll
+            key={resultId}
+            count={items.length}
+            clearing={clearing}
+            onClear={() => void pantry.clearOutOfStock()}
+          />
+        )}
       </div>
       <CollapsibleContent className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 data-ending-style:h-0 data-starting-style:h-0">
         <ul className="max-h-[calc(var(--widget-max-h,640px)*0.38)] overflow-y-auto border-t bg-muted">
@@ -69,12 +77,17 @@ export function OutOfStockDrawer({ items, nothingInStock, resultId, pantry }: Ou
 }
 
 /** Asks for a second click before it clears the items, unless the server asks the user to confirm. */
-function ClearAll({ count, onClear }: { count: number; onClear: () => void }) {
+function ClearAll({ count, clearing, onClear }: { count: number; clearing: boolean; onClear: () => void }) {
   const [confirming, setConfirming] = useState(false);
 
   if (!confirming) {
     return (
-      <Button size="sm" variant="destructive" onClick={() => (serverConfirms() ? onClear() : setConfirming(true))}>
+      <Button
+        size="sm"
+        variant="destructive"
+        disabled={clearing}
+        onClick={() => (serverConfirms() ? onClear() : setConfirming(true))}
+      >
         Clear all
       </Button>
     );
