@@ -85,7 +85,7 @@ export function DoneScreen(props: DoneScreenProps) {
           </NativeSelect>
         </ButtonGroup>
         <Button variant="outline" size="lg" onClick={props.onLogOtherDay}>
-          Log a different day…
+          Log for a different day…
         </Button>
         <Button variant="ghost" size="lg" onClick={props.onBackToSteps}>
           Back to steps

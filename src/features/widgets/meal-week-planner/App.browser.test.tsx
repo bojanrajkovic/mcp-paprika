@@ -165,7 +165,7 @@ describe("MealWeekPlannerApp", () => {
     await expect.element(page.getByText("2 of 7 planned")).toBeVisible();
 
     await nextWeek.click();
-    await expect.element(page.getByText("Couldn’t load that week — try again.")).toBeVisible();
+    await expect.element(page.getByText("Couldn’t load that week. Try again.")).toBeVisible();
     await expect.element(page.getByText("Jun 8 – Jun 14")).toBeVisible();
   });
 

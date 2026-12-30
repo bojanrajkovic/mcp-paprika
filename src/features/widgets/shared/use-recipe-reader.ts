@@ -59,7 +59,7 @@ export function useRecipeReader(app: App): RecipeReader {
         { rowKey, recipeUid },
         {
           onSuccess: (loaded) => {
-            if (loaded === null) showError("Couldn’t open that recipe — try again.");
+            if (loaded === null) showError("Couldn’t open that recipe. Try again.");
             else show(loaded);
           },
         },

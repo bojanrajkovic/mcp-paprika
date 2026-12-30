@@ -158,8 +158,8 @@ function Planner({ host: { app }, first }: PlannerProps) {
     if (!readFailed) return;
     showError(
       loaded
-        ? "Couldn’t refresh this week — it may be out of date."
-        : "Couldn’t load the whole week — some days that look empty may have meals.",
+        ? "Couldn’t refresh this week. The meals shown may be out of date."
+        : "Couldn’t load the whole week. Some days that look empty may have meals.",
     );
   }, [readFailed, loaded]);
 
@@ -191,7 +191,7 @@ function Planner({ host: { app }, first }: PlannerProps) {
     }
     loadWeek.mutate(nextWeek, {
       onSuccess: show,
-      onError: () => showError("Couldn’t load that week — try again."),
+      onError: () => showError("Couldn’t load that week. Try again."),
     });
   }
 

@@ -33,8 +33,8 @@ export function GroceryChecklistApp({ app }: { app: App }) {
           title={state.justCleared ? "List’s clear" : "Nothing on this list yet"}
           description={
             state.justCleared
-              ? "Nice work — ask when you’re ready to start a fresh list."
-              : "Ask to add items and they’ll appear here, grouped by aisle in the order you walk the store."
+              ? "Nice work! When you’re ready, ask your assistant to start a new list."
+              : "Ask your assistant to add items. They’ll appear here, grouped by aisle in the order you walk the store."
           }
         />
       )}

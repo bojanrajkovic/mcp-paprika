@@ -70,7 +70,7 @@ export function Review({ recipe, marks, note, onNoteChange, onSend }: ReviewProp
 
       {note === null ? (
         <Button variant="outline" className="self-start" onClick={openNote}>
-          Re-anchor differently…
+          Correct the steps…
         </Button>
       ) : (
         <form
