@@ -232,7 +232,7 @@ describe("CookingApp", () => {
 
     await vi.waitFor(() =>
       expect(JSON.stringify(app.sendMessage.mock.calls)).toContain(
-        "Correct the cooking steps for Eggs Benedict: the yolks go with the eggs",
+        "Show the cooking view for Eggs Benedict again with this correction, but don’t change the saved recipe: the yolks go with the eggs",
       ),
     );
     await expect.element(page.getByRole("textbox")).not.toBeInTheDocument();

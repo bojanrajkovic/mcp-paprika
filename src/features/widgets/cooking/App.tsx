@@ -139,7 +139,7 @@ function Cooking({ app, recipe }: { app: App; recipe: Recipe }) {
     setNote(null);
     const sent = await askAssistant(
       app,
-      `Correct the cooking steps for ${recipe.name}: ${note.trim()}`,
+      `Show the cooking view for ${recipe.name} again with this correction, but don’t change the saved recipe: ${note.trim()}`,
       "Asked the assistant to correct the steps.",
     );
     // Open the form again with the user's text, unless the user has already opened it.
