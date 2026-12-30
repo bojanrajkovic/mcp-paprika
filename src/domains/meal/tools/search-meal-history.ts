@@ -8,7 +8,7 @@ import type { MealState } from "../module.js";
 
 import { defineTool } from "../../../kernel/tool.js";
 import { errorResult, integer, structuredResult } from "../../../shared/tools.js";
-import { parseInstant } from "../../../utils/dates.js";
+import { localNow, parseInstant } from "../../../utils/dates.js";
 import { formatMealTypeResolveError, mealTypeSpecSchema } from "../../meal-type/meal-type-helpers.js";
 import { RecipeUidSchema } from "../../recipe/ids.js";
 import { mealStartGuard } from "./guards.js";
@@ -130,7 +130,7 @@ export const searchMealHistoryTool = defineTool(
         }
         until = parsed.endOf("day");
       } else {
-        until = DateTime.utc().endOf("day");
+        until = localNow().endOf("day");
       }
 
       let since: DateTime | undefined;

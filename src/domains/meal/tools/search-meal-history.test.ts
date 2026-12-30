@@ -1,4 +1,3 @@
-import { DateTime } from "luxon";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { MealTypeUid } from "../../meal-type/ids.js";
@@ -10,6 +9,7 @@ import { makeMeal } from "../../../../test/domains/meal/__fixtures__/meals.js";
 import { makeCategory, makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
 import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
 import { getJson, getText } from "../../../../test/support/tool-test-utils.js";
+import { localNow } from "../../../utils/dates.js";
 import { searchMealHistoryInputSchema } from "./search-meal-history.js";
 
 const DINNER_UID = "dinner-uid" as MealTypeUid;
@@ -18,10 +18,10 @@ const PASTA_UID = "recipe-pasta" as RecipeUid;
 const BURGER_UID = "recipe-burger" as RecipeUid;
 
 function wireDay(offset: number): string {
-  return DateTime.utc().startOf("day").plus({ days: offset }).toFormat("yyyy-MM-dd HH:mm:ss");
+  return localNow().startOf("day").plus({ days: offset }).toFormat("yyyy-MM-dd HH:mm:ss");
 }
 function ymd(offset: number): string {
-  return DateTime.utc().startOf("day").plus({ days: offset }).toFormat("yyyy-MM-dd");
+  return localNow().startOf("day").plus({ days: offset }).toFormat("yyyy-MM-dd");
 }
 
 describe("search_meal_history tool", () => {

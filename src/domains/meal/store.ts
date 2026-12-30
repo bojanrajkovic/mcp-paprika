@@ -6,6 +6,7 @@ import type { MealUid } from "./ids.js";
 import type { Meal } from "./types.js";
 
 import { EntityStore } from "../../entity/index.js";
+import { localNow } from "../../utils/dates.js";
 
 export interface MealDateRangeOpts {
   readonly since?: DateTime | undefined;
@@ -83,10 +84,10 @@ export class MealStore extends EntityStore<Meal, MealUid> {
    * dated next Tuesday is not something we've cooked) and unparseable dates, and
    * sorts date-descending.
    */
-  cookedHistory(recipeUid: RecipeUid, nowUtc: DateTime = DateTime.utc()): Array<Meal> {
+  cookedHistory(recipeUid: RecipeUid, now: DateTime = localNow()): Array<Meal> {
     return this.getByRecipeUid(recipeUid)
       .map((meal) => ({ meal, dt: parseMealDate(meal.date) }))
-      .filter(({ dt }) => dt.isValid && dt <= nowUtc)
+      .filter(({ dt }) => dt.isValid && dt <= now)
       .sort((a, b) => b.dt.toMillis() - a.dt.toMillis())
       .map(({ meal }) => meal);
   }
@@ -95,8 +96,8 @@ export class MealStore extends EntityStore<Meal, MealUid> {
    * The most recent PAST cooking date for a recipe (wire-format string), or null
    * if it has never been cooked — the head of `cookedHistory`.
    */
-  lastCookedAt(recipeUid: RecipeUid, nowUtc: DateTime = DateTime.utc()): string | null {
-    return this.cookedHistory(recipeUid, nowUtc)[0]?.date ?? null;
+  lastCookedAt(recipeUid: RecipeUid, now: DateTime = localNow()): string | null {
+    return this.cookedHistory(recipeUid, now)[0]?.date ?? null;
   }
 
   getInDateRange(opts?: MealDateRangeOpts): MealDateRangeResult {
