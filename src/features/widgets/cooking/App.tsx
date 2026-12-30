@@ -194,19 +194,13 @@ function Cooking({ app, recipe }: { app: App; recipe: Recipe }) {
           className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto [view-transition-name:cook-body]"
         >
           {tab === "review" && (
-            <Review recipe={recipe} marks={marks} note={note} onNoteChange={setNote} onSend={() => void sendNote()} />
+            <Review recipe={recipe} note={note} onNoteChange={setNote} onSend={() => void sendNote()} />
           )}
           {tab === "cook" && screen === 0 && <PrepScreen recipe={recipe} marks={marks} />}
           {tab === "cook" && step !== undefined && (
             <div className="flex flex-col gap-4 px-4 pt-2 pb-6">
               <p className="text-xl leading-normal wrap-anywhere">{step.text}</p>
-              <StepChips
-                step={step}
-                ingredients={recipe.ingredients}
-                isCrossedOut={(ref) => marks.has(`used ${step.index} ${ref}`)}
-                onToggle={(ref) => marks.toggle(`used ${step.index} ${ref}`)}
-                onJump={jumpToProducer}
-              />
+              <StepChips step={step} ingredients={recipe.ingredients} marks={marks} onJump={jumpToProducer} />
             </div>
           )}
           {tab === "cook" && screen === done && (

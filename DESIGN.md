@@ -277,7 +277,7 @@ The "never boxed cards" guideline doesn't apply to the planner, because the plan
 
 - **Tabs:** Review and Cook are a segmented control on the right side of the header. When the user returns to Cook from Review, the same Cook screen opens.
 - **Steps (Review):** Each part of the recipe, such as the sauce, has a 12px label above a bordered list of numbered steps.
-- **Ingredients:** An ingredient is an outlined toggle, and tapping it strikes the text through. On the Cook screens, this marks the ingredient as done. In Review, it marks the ingredient as wrong for that step, so each toggle there also has an X. An item that an earlier step made, such as a sauce, is a dashed button with an up arrow and `primary` text. Tapping the button goes to that earlier step.
+- **Ingredients:** On the Cook screens, an ingredient is an outlined toggle. Tapping it crosses out the text and marks the ingredient as done. In Review, an ingredient is a filled label that the user can't tap. An item that an earlier step made, such as a sauce, is a dashed button with an up arrow and `primary` text. Tapping the button goes to that earlier step.
 - **Cook screens:** Prep, each step, and the done screen appear one at a time. A 4px progress bar and the step count stay at the top, and the buttons stay at the bottom, while the content slides sideways. Step text is 19px, so that the user can read it while the device is on the counter.
 - **Done:** An animation draws a green check mark, over the recipe's photo if there is one. Below it, a filled split button logs the meal: the left side saves it, and the right side is the meal type menu.
 

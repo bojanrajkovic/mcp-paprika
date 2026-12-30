@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { flushSync } from "react-dom";
 
-import type { Marks, Recipe } from "./model.js";
+import type { Recipe } from "./model.js";
 
 import { groupConsecutive } from "../shared/group.js";
 import { reduced } from "../shared/motion.js";
@@ -12,7 +12,6 @@ import { Textarea } from "@/components/ui/textarea";
 
 interface ReviewProps {
   readonly recipe: Recipe;
-  readonly marks: Marks;
   /** The text of the user's correction, or null when the form is closed. */
   readonly note: string | null;
   readonly onNoteChange: (note: string | null) => void;
@@ -22,7 +21,7 @@ interface ReviewProps {
 const stepId = (index: number): string => `step-${index}`;
 
 /** Lists every step with its ingredients, so that the user can check them before cooking. */
-export function Review({ recipe, marks, note, onNoteChange, onSend }: ReviewProps) {
+export function Review({ recipe, note, onNoteChange, onSend }: ReviewProps) {
   const noteRef = useRef<HTMLTextAreaElement>(null);
 
   // Focus the text box here instead of with `autoFocus`, which would run again each time the user
@@ -53,14 +52,7 @@ export function Review({ recipe, marks, note, onNoteChange, onSend }: ReviewProp
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <p className="wrap-anywhere">{step.text}</p>
-                  <StepChips
-                    step={step}
-                    ingredients={recipe.ingredients}
-                    removable
-                    isCrossedOut={(ref) => marks.has(`wrong ${step.index} ${ref}`)}
-                    onToggle={(ref) => marks.toggle(`wrong ${step.index} ${ref}`)}
-                    onJump={scrollToProducer}
-                  />
+                  <StepChips step={step} ingredients={recipe.ingredients} onJump={scrollToProducer} />
                 </div>
               </li>
             ))}
