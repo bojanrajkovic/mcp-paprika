@@ -4,48 +4,46 @@ import type { Logger } from "pino";
 import { loadVendorBytes, widgetsDir } from "../features/widgets/artifacts.js";
 
 /**
- * Serves the ONE shared, content-hashed widget vendor module (`@modelcontextprotocol/ext-apps` +
- * the MCP SDK + zod) the HTTP transport externalizes (ADR-0025). A served widget's import map points
- * `@modelcontextprotocol/ext-apps` at `GET /widgets/vendor-<hash>.js` here; the host's iframe fetches
- * it ONCE and `immutable`-caches it across every widget and session.
+ * Serves the content-hashed modules that every widget shares, which are the ext-apps runtime
+ * (ADR-0025) and React with the UI libraries (ADR-0028). Under the HTTP transport, a widget's
+ * import map points to `GET /widgets/<file>`, and the client caches each file across widgets and
+ * sessions.
  *
- * Unauthenticated, mounted BEFORE the `/mcp` bearer guard (favicon-style): the iframe fetches it with
- * no bearer token, and it carries no secret (just ext-apps' public runtime). The route exact-matches
- * the content-hashed filename and 404s anything else — no path traversal, no arbitrary `dist/` read.
+ * The route is mounted before the `/mcp` bearer check, because the iframe doesn't send a token.
+ * That's safe because the files contain only public library code, and the route returns 404 for any
+ * filename that isn't an exact match, so it can't expose other files from `dist/`.
  *
- * Compression is pre-built (brotli-11 + gzip at `pnpm build:widgets`), so the route negotiates on
- * `Accept-Encoding` and serves ~60 KB (br) with zero per-request CPU. The bytes load ONCE at
- * construction (the file is immutable); a missing vendor file degrades to an all-404 router, matching
- * the empty-artifacts degrade in {@link loadWidgetArtifacts}.
+ * The build compresses the files, and this function reads them once at startup. If a file is
+ * missing, the route returns 404 for every request.
  */
 export async function buildWidgetVendorRouter(log: Logger, opts: { readonly dir?: string } = {}): Promise<Hono> {
   const dir = opts.dir ?? widgetsDir();
-  const vendor = await loadVendorBytes(dir);
+  const files = await loadVendorBytes(dir);
   const app = new Hono();
 
-  if (vendor === null) {
-    log.warn({ dir }, "no widget vendor file; /widgets vendor route will 404 (run pnpm build:widgets)");
+  if (files.size === 0) {
+    log.warn({ dir }, "shared widget modules not found; /widgets will return 404 (run pnpm build:widgets)");
     return app;
   }
 
-  // Content-hashed → safe to cache for a year and never revalidate; the hash changes when ext-apps does.
+  // The hash in the name changes with the content, so a cached copy never goes stale.
   const headers = (encoding?: string): Record<string, string> => ({
     "content-type": "text/javascript; charset=utf-8",
     "cache-control": "public, max-age=31536000, immutable",
     vary: "accept-encoding",
-    // A classic cross-origin `<script src>` needs no CORS, but the header is free insurance if a host
-    // ever loads the import-map target as a module (which would) — and matches the S0 CSP note.
+    // The iframe loads these as cross-origin modules, which need CORS.
     "access-control-allow-origin": "*",
     ...(encoding !== undefined && { "content-encoding": encoding }),
   });
 
   app.get("/widgets/:file", (c) => {
-    if (c.req.param("file") !== vendor.filename) return c.notFound();
+    const file = files.get(c.req.param("file"));
+    if (file === undefined) return c.notFound();
     const accept = c.req.header("accept-encoding") ?? "";
-    // ponytail: token presence, not q-values — browsers send `gzip, deflate, br` without `q=0` refusals.
-    if (vendor.brotli !== null && /\bbr\b/.test(accept)) return c.body(vendor.brotli, 200, headers("br"));
-    if (vendor.gzip !== null && /\bgzip\b/.test(accept)) return c.body(vendor.gzip, 200, headers("gzip"));
-    return c.body(vendor.raw, 200, headers());
+    // shortcut: ignores q-values, revisit if a client sends `q=0` to refuse an encoding.
+    if (file.brotli !== null && /\bbr\b/.test(accept)) return c.body(file.brotli, 200, headers("br"));
+    if (file.gzip !== null && /\bgzip\b/.test(accept)) return c.body(file.gzip, 200, headers("gzip"));
+    return c.body(file.raw, 200, headers());
   });
 
   return app;

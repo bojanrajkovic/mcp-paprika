@@ -12,6 +12,7 @@ docs
 scripts
 !scripts/healthcheck.mjs
 !scripts/build-widgets.ts
+!scripts/widget-vite.ts
 **/*.test.ts
 **/*.test.integration.ts
 **/*.property.test.ts

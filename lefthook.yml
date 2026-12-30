@@ -6,7 +6,7 @@ pre-commit:
   commands:
     oxlint:
       priority: 1
-      glob: "**/*.ts"
+      glob: "**/*.{ts,tsx}"
       stage_fixed: true
       run: pnpm exec oxlint --fix --deny-warnings {staged_files}
     oxfmt:
@@ -14,7 +14,7 @@ pre-commit:
       # "{,**/}" matches both root-level files and any nested path; a bare
       # "**/*" skips the repo root (CLAUDE.md, CONTRIBUTING.md, README.md),
       # which then drift out of format until CI's whole-tree oxfmt --check.
-      glob: "{,**/}*.{ts,json,md}"
+      glob: "{,**/}*.{ts,tsx,css,json,md}"
       stage_fixed: true
       run: pnpm exec oxfmt --write {staged_files}
     prettier-svelte:

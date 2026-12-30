@@ -23,10 +23,11 @@ export interface FakeApp {
   connect: ReturnType<typeof vi.fn>;
   getHostContext: ReturnType<typeof vi.fn>;
   callServerTool: ReturnType<typeof vi.fn>;
+  sendMessage: ReturnType<typeof vi.fn>;
   readServerResource: ReturnType<typeof vi.fn>;
 }
 
-export interface UseExtAppResult {
+export interface FakeExtApp {
   readonly app: FakeApp;
   /** Drive the widget's `onResult` handler — simulates a host `ontoolresult` notification. */
   fireToolResult(result: unknown): void;
@@ -45,14 +46,14 @@ export interface UseExtAppResult {
  *
  * Usage in a widget browser test:
  * ```typescript
- * const { app, fireToolResult, fireHostContextChanged } = useExtApp({ theme: "dark", userAgent: "claude" });
+ * const { app, fireToolResult, fireHostContextChanged } = fakeExtApp({ theme: "dark", userAgent: "claude" });
  * connectHost(app as unknown as App, { onResult, onContext });
  * await flushMicrotasks();   // let connect().then(apply) resolve
  * fireToolResult({ structuredContent: { ... } });
  * expect(onResult).toHaveBeenCalledWith(...);
  * ```
  */
-export function useExtApp(initialCtx: unknown = { theme: "light" }): UseExtAppResult {
+export function fakeExtApp(initialCtx: unknown = { theme: "light" }): FakeExtApp {
   let currentCtx = initialCtx;
 
   const app: FakeApp = {
@@ -61,6 +62,7 @@ export function useExtApp(initialCtx: unknown = { theme: "light" }): UseExtAppRe
     connect: vi.fn(() => Promise.resolve()),
     getHostContext: vi.fn(() => currentCtx),
     callServerTool: vi.fn(() => Promise.resolve({ content: [] })),
+    sendMessage: vi.fn(() => Promise.resolve({})),
     readServerResource: vi.fn(() => Promise.resolve({ contents: [] })),
   };
 

@@ -8,6 +8,7 @@ import { SILENT_LOG } from "../utils/log.js";
 import { buildWidgetVendorRouter } from "./widget-vendor.js";
 
 const VENDOR = "vendor-deadbeefdeadbeef.js";
+const UI = "ui-0123456789abcdef.js";
 
 describe("widget-vendor route", () => {
   const tmp = useTempDir("mcp-paprika-widget-vendor-");
@@ -15,6 +16,7 @@ describe("widget-vendor route", () => {
   beforeEach(async () => {
     await tmp.setup();
     await writeFile(join(tmp.dir(), VENDOR), "export const App = class {};", "utf8");
+    await writeFile(join(tmp.dir(), UI), "export const useState = () => {};", "utf8");
     await writeFile(join(tmp.dir(), `${VENDOR}.gz`), Buffer.from("gz-bytes"));
     await writeFile(join(tmp.dir(), `${VENDOR}.br`), Buffer.from("br-bytes"));
   });
@@ -33,6 +35,16 @@ describe("widget-vendor route", () => {
     expect(res.headers.get("access-control-allow-origin")).toBe("*");
     expect(res.headers.get("content-encoding")).toBe("br");
     expect(await res.text()).toBe("br-bytes");
+  });
+
+  it("serves the UI module", async () => {
+    const router = await buildWidgetVendorRouter(SILENT_LOG, { dir: tmp.dir() });
+    const res = await router.request(`/widgets/${UI}`, { headers: { "accept-encoding": "br" } });
+
+    expect(res.status).toBe(200);
+    // This file doesn't have a brotli copy, so the route sends it uncompressed.
+    expect(res.headers.get("content-encoding")).toBeNull();
+    expect(await res.text()).toBe("export const useState = () => {};");
   });
 
   it("falls back to gzip, then raw, by Accept-Encoding", async () => {

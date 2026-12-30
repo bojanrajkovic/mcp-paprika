@@ -1,9 +1,31 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": ["src/features/widgets/components/ui/**"],
   "rules": {
     "eqeqeq": "error",
     "no-console": "error",
     "sort-imports": ["error", { "ignoreDeclarationSort": true, "ignoreCase": true }],
     "unicorn/no-empty-file": "off"
-  }
+  },
+  "overrides": [
+    {
+      "files": ["**/*.tsx", "src/features/widgets/**/*.ts"],
+      "plugins": ["react", "jsx-a11y", "typescript", "unicorn", "oxc"],
+      "rules": {
+        "react/button-has-type": "error",
+        "react/exhaustive-deps": "error",
+        "react/globals": "error",
+        "react/hooks": "error",
+        "react/immutability": "error",
+        "react/incompatible-library": "error",
+        "react/preserve-manual-memoization": "error",
+        "react/purity": "error",
+        "react/refs": "error",
+        "react/rules-of-hooks": "error",
+        "react/set-state-in-effect": "error",
+        "react/set-state-in-render": "error",
+        "react/static-components": "error"
+      }
+    }
+  ]
 }

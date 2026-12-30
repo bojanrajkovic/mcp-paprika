@@ -179,6 +179,8 @@ The widget surface themes to the host (light/dark, lightness shifts while hue ho
 - **Quantity / meta** (13px, muted, `font-variant-numeric: tabular-nums`): The ` · quantity` after an ingredient and other secondary metadata; tabular figures so columns of numbers align.
 - **Mono anchor** (weight 700, 1.3rem, monospace): The OAuth redirect host on the consent screen — the largest, most deliberate element on that surface.
 
+Widgets use only the first five sizes. React widgets set them with Tailwind classes: `text-xs` for labels, `text-sm` for meta, `text-base` for body, `text-lg` for titles, and `text-xl` for the document title.
+
 ### Named Rules
 
 **The Match-the-Shell Rule.** A widget adopts the host's typeface, not its own — through the app SDK's style channel (`--font-sans` and the host's font CSS), choosing a serif register for serif-first hosts and the host's sans otherwise, falling back to the system font. It ships no web font of its own. The security-critical consent page is not embedded, so it cannot match a shell — it uses a fixed editorial serif as a deliberate brand choice, keeping its monospace redirect-host anchor. Nativeness and a zero-payload iframe beat a bespoke webfont here.
@@ -203,6 +205,15 @@ This system is flat by default. Surfaces sit directly on the warm paper, separat
 Every component leads with its character, then its exact shape, color, and state treatment. Buttons and rows are the load-bearing primitives; the brand mark and the destination anchor are the signature pieces.
 
 On the widget surface these are not per-widget re-implementations. The toolkit lives once in `src/features/widgets/shared/*` — `WidgetShell` (the sole home of the theme tokens, the focus ring, and the CSS reduced-motion block), `GroupedList` / `ItemRow`, `PillButton`, `RatingDots`, `Toast`, `StatusScreen`, `BrandMark`, `Spinner`, `RecipeThumb` — and every widget composes it. A widget consumes the shared component and lets `WidgetShell`'s tokens cascade. It adds a local control only for a genuinely divergent affordance (grocery's checkbox, pantry's swipe drawer), and never re-declares a palette token. The token tables and component snippets in this file and `.impeccable/design.json` mirror that shared source; keep the three in step when a shared value changes.
+
+React widgets use the shadcn controls in `src/features/widgets/components/ui/` and the tokens in `src/features/widgets/theme.css`. That file uses shadcn's names for the palette in this document:
+
+- `primary` is `accent`.
+- `destructive` is `alert-red`.
+- `muted-foreground` is `muted`.
+- `border` is `line`.
+
+React widgets use shadcn buttons with a 10px radius. A screen's main action uses the `default` variant (filled paprika), and every other button uses `outline`. Icons come from Lucide; don't use emoji. Sonner shows toasts one at a time. The pill, status screen, and toast descriptions below apply only to the Svelte widgets.
 
 ### Buttons
 

@@ -10,11 +10,12 @@ Fixtures, generated wire-captures, and test helpers — the test-only code that 
 
 ## Test tiers
 
-The suite is four vitest projects keyed on the file suffix — `pnpm test` runs all of them and is the gate; `pnpm test:<tier>` runs one. The decision and its rejected alternatives live in [`../docs/adr/0013-test-pyramid-and-tiers.md`](../docs/adr/0013-test-pyramid-and-tiers.md); the map:
+The suite is split into vitest projects by file suffix. `pnpm test` runs all of them, as CI does, and `pnpm test:<tier>` runs one. The decision and its rejected alternatives live in [`../docs/adr/0013-test-pyramid-and-tiers.md`](../docs/adr/0013-test-pyramid-and-tiers.md); the map:
 
 - **unit** (`*.test.ts`) — a unit in isolation, the harness-driven **module-integration** tool/resource tests (`useKernelHarness`; no sync, no transport), and `*.property.test.ts`.
 - **integration** (`*.test.integration.ts`) — the real `buildKernel` + boot sync, cold-start disk persistence.
 - **e2e** (`*.e2e.test.ts`) — the real MCP transport/process boundary (stdio, HTTP + OAuth).
+- **browser** (`*.browser.test.tsx`) — widgets rendered in headless Chromium against a fake host (`support/render-widget.tsx`). `CONTRIBUTING.md` says how to install Chromium.
 - **external** (`*.external.test.ts`) — needs a live external service (Ollama); self-skips when absent.
 
 ## Rules

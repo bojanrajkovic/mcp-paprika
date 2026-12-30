@@ -1,0 +1,136 @@
+/*
+ * The widgets' shadcn theme (the nova preset) with the paprika palette. DESIGN.md explains the colors
+ * and the type scale.
+ */
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@source "./";
+
+/* WidgetShell puts `dark` on `<main>` when the host's theme is dark. */
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  /* host-style.ts sets `--widget-font`, which can refer to the host's own `--font-sans`. Setting
+     `--font-sans` to `initial` here removes Tailwind's variable of the same name. */
+  --font-sans: initial;
+  --default-font-family: var(--widget-font, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  --font-ui: ui-sans-serif, system-ui, sans-serif;
+
+  /* The DESIGN.md type scale: label, meta, body, title, document title. */
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 15px;
+  --text-lg: 17px;
+  --text-xl: 19px;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-faint: var(--faint);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --radius: 10px;
+  --background: oklch(0.99 0.004 75);
+  --foreground: oklch(0.27 0.012 72);
+  --popover: oklch(0.96 0.006 72);
+  --popover-foreground: var(--foreground);
+  /* Darker than the brand, so that it stays readable as text on tinted fills (WCAG AA, 4.5:1). */
+  --primary: oklch(0.5 0.174 30);
+  --primary-foreground: oklch(0.99 0.012 40);
+  --secondary: oklch(0.96 0.006 72);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.96 0.006 72);
+  --muted-foreground: oklch(0.52 0.012 72);
+  --faint: oklch(0.64 0.01 72);
+  --accent: oklch(0.96 0.006 72);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.56 0.215 29);
+  --border: oklch(0.91 0.007 72);
+  --input: oklch(0.91 0.007 72);
+  --ring: var(--primary);
+  --brand: oklch(0.543 0.174 30);
+  --brand-foreground: oklch(0.99 0.012 40);
+}
+
+.dark {
+  --background: oklch(0.22 0.008 72);
+  --foreground: oklch(0.95 0.005 75);
+  --popover: oklch(0.26 0.012 72);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.7 0.155 33);
+  --primary-foreground: oklch(0.22 0.03 33);
+  --secondary: oklch(0.26 0.012 72);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.26 0.012 72);
+  --muted-foreground: oklch(0.72 0.01 72);
+  --faint: oklch(0.58 0.01 72);
+  --accent: oklch(0.26 0.012 72);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.7 0.2 29);
+  --border: oklch(0.31 0.01 72);
+  --input: oklch(0.31 0.01 72);
+  --ring: var(--primary);
+  --brand: oklch(0.7 0.155 33);
+  --brand-foreground: oklch(0.22 0.03 33);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.001ms !important;
+      transition-duration: 0.001ms !important;
+    }
+  }
+}
+
+/* This rule is outside every layer so that it overrides the fixed heights in components/ui. */
+@media (pointer: coarse) {
+  [data-slot="button"] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+[data-sonner-toast][data-type="error"] {
+  --normal-bg: color-mix(in oklch, var(--destructive) 10%, var(--background));
+  --normal-text: var(--destructive);
+  --normal-border: color-mix(in oklch, var(--destructive) 40%, transparent);
+}

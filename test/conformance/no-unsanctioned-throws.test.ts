@@ -113,15 +113,22 @@ interface ThrowSite {
   readonly thrownType: string | null;
 }
 
-const TEST_SUFFIXES = [".test.ts", ".test.integration.ts", ".e2e.test.ts", ".external.test.ts", ".property.test.ts"];
+const TEST_SUFFIXES = [
+  ".test.ts",
+  ".test.integration.ts",
+  ".e2e.test.ts",
+  ".external.test.ts",
+  ".property.test.ts",
+  ".browser.test.tsx",
+];
 
-// Every non-test `.ts` under src/, as forward-slash paths. Mirrors the
-// `readdirSync(recursive)` walk scripts/tool-specs.ts uses, normalized so the
-// path comparisons below hold regardless of the platform separator.
+// Lists every non-test `.ts` and `.tsx` file under src/ as a forward-slash path. Mirrors the
+// `readdirSync(recursive)` walk scripts/tool-specs.ts uses, normalized so the path comparisons
+// below hold regardless of the platform separator.
 function sourceFiles(): Array<string> {
   return readdirSync("src", { recursive: true })
     .map((p) => `src/${String(p).split(sep).join("/")}`)
-    .filter((p) => p.endsWith(".ts") && !TEST_SUFFIXES.some((s) => p.endsWith(s)));
+    .filter((p) => /\.tsx?$/.test(p) && !TEST_SUFFIXES.some((s) => p.endsWith(s)));
 }
 
 function enclosingFnChain(node: ts.Node, sf: ts.SourceFile): Array<string> {
