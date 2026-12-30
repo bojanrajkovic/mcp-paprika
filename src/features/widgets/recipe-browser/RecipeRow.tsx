@@ -1,4 +1,5 @@
 import { ArrowUpRight, ChevronDown } from "lucide-react";
+import { memo } from "react";
 
 import type { Host } from "../shared/use-host-connection.js";
 import type { RecipeReader } from "../shared/use-recipe-reader.js";
@@ -31,7 +32,15 @@ interface RecipeRowProps {
  * Shows one recipe in the list. Every row shares the same callbacks, so only the changed rows
  * render again.
  */
-export function RecipeRow({ host, recipe, photos, open, onOpenChange, loading, onRead }: RecipeRowProps) {
+export const RecipeRow = memo(function RecipeRow({
+  host,
+  recipe,
+  photos,
+  open,
+  onOpenChange,
+  loading,
+  onRead,
+}: RecipeRowProps) {
   const category = primaryCategory(recipe);
   const time = relevantTime(recipe);
 
@@ -67,7 +76,7 @@ export function RecipeRow({ host, recipe, photos, open, onOpenChange, loading, o
       </CollapsibleContent>
     </Collapsible>
   );
-}
+});
 
 function RecipeActions({
   host,
