@@ -21,8 +21,8 @@ import type { Recipe } from "../domains/recipe/types.js";
  * - `hash` → the recipe's previous hash, or `null` if the recipe is new. Every write
  *   therefore sends a new hash.
  * - `in_trash` → the real value. The Paprika apps fetch a recipe again only when its hash
- *   changes. If we send the old hash when we trash or restore a recipe, the apps keep
- *   showing it in its old place.
+ *   changes. If we sent the old hash when we trashed or restored a recipe, the apps would
+ *   keep showing the recipe where it was before.
  * - `deleted` → always `false`. To delete a recipe permanently, the client sends the stored
  *   hash instead of calling this function.
  * - `image_url`, `photo`, `photo_hash`, `photo_large`, `scale` → emitted **as-is**

@@ -107,9 +107,9 @@ let cases: [Case] = [
         "description": "façade — naïve", "rating": 5, "created": baseCreated, "imageUrl": "",
         "source": "Café", "sourceUrl": "https://a.test/path/to/x", "onFavorites": false, "inTrash": false, "isPinned": false,
     ], cats: ["8adefad1-3aad-4e20-a481-39b34f3fda8a"]),
-    // Every case is a new recipe, so the generator sets syncHash, the previous hash, to nil.
-    // recipe-hash.test.ts checks edits and a move to the trash against writes that we
-    // captured from the app.
+    // Every case is a new recipe, which has no previous hash, so the generator sets syncHash
+    // to nil. recipe-hash.test.ts checks edits and a move to the trash against writes that
+    // we captured from the app.
 ]
 
 func recipeJson(_ c: Case, createdStr: String) -> [String: Any] {

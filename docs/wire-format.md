@@ -286,8 +286,8 @@ per-field rules that make it match exactly:
 - **The hash field holds the recipe's previous hash,** or `null` if the recipe is
   new. Every write therefore sends a new hash.
 - **`in_trash` has its real value.** The Paprika apps fetch a recipe again only when
-  its hash changes. If we send the old hash after we move a recipe to the trash, the
-  apps keep showing the recipe in All Recipes.
+  its hash changes. If we sent the old hash when we moved a recipe to the trash,
+  the apps would keep showing the recipe in All Recipes.
 - **`deleted` is always false.** To delete a recipe permanently, we send its stored
   hash instead of computing a new one.
 - **`status` is excluded** from the hashed fields entirely.

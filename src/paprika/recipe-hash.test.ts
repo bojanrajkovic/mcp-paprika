@@ -87,8 +87,9 @@ describe("computeRecipeHash", () => {
     expect(forward).toBe(reversed);
   });
 
-  it("returns a new hash when a recipe that an older version of this server trashed is restored", () => {
-    // Older versions left the trash state out of the hash, so these hashes were equal.
+  it("returns a new hash for a restored recipe that an older version of this server trashed", () => {
+    // Older versions left the trash state out of the hash, so a recipe had the same hash
+    // before and after a restore.
     const trashed = { ...base(), hash: computeRecipeHash(base()), inTrash: true };
     expect(computeRecipeHash({ ...trashed, inTrash: false })).not.toBe(trashed.hash);
   });
