@@ -121,7 +121,7 @@ export function formatCalendarDayWire(dt: DateTime): string {
  * calendar day as a Paprika wire string at midnight ("yyyy-MM-dd 00:00:00").
  * Thin composition of {@link parseCalendarDay} + {@link formatCalendarDayWire} —
  * the single source of truth for "user date input → stored meal `date`", used by
- * the meal-write tools (`plan_meals`, `update_meal`, `reschedule_meal`, `log_cooked_meal`).
+ * the meal-write tools (`plan_meals`, `reschedule_meal`, `log_cooked_meal`).
  * The `*Instant*` axis ({@link parseInstant}) is the UTC-anchored counterpart for
  * ordering/window comparisons.
  *

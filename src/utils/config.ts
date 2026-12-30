@@ -269,7 +269,7 @@ export const paprikaConfigSchema = z
         // widget UI can be iterated without a real MCP host (ADR-0019). Default
         // OFF: the route is absent in production and unauthenticated, and ?payload=
         // is untrusted (read client-side by the shim, never reflected by the
-        // server). HTTP transport only. See docs/configuration.md.
+        // server). HTTP transport only. See src/transport/widget-preview.ts.
         widgetPreview: booleanField.default(false),
       })
       .prefault({}),
@@ -463,11 +463,9 @@ export function resolveImageGenConfig(config: PaprikaConfig): ResolvedImageGenCo
 }
 
 /**
- * The pending-write TTL each entity store is constructed with. When background sync
- * is disabled there is no cycle to sweep pending marks, so the feature is turned off
- * entirely (TTL 0 makes `markPending*` a no-op — see `src/cache/CLAUDE.md` and codex
- * P2 on PR #92); otherwise the configured TTL applies. Centralized here so the policy
- * has one definition rather than one per store-owning module.
+ * Returns the pending-write TTL for the entity stores. When background sync is
+ * disabled, no cycle sweeps pending marks, so this returns 0, which makes
+ * `markPending*` a no-op.
  */
 export function resolvePendingWriteTtl(config: PaprikaConfig): number {
   return config.sync.enabled ? config.sync.pendingWriteTtl : 0;

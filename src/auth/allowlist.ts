@@ -5,8 +5,8 @@
  *
  * Algorithm (email-precedence):
  * 1. If email would be admitted (email in list AND policy allows), return with source=email
- * 2. If email is in list but policy denies, return emailNotVerified error (blocks sub fallback)
- * 3. Else if sub is in allowlist, return with source=sub
+ * 2. Else if sub is in allowlist, return with source=sub, whatever the email policy says
+ * 3. Else if email is in list but policy denies, return emailNotVerified error
  * 4. Else return notAllowlisted error
  *
  * Policy semantics:

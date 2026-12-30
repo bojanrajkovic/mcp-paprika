@@ -49,9 +49,9 @@ export function startBackgroundSync(
  * in-flight wait so the loop exits promptly instead of after the full interval.
  *
  * The loop runs `onCycle()` IMMEDIATELY as its first iteration (then waits). The
- * caller has already run the initial cycle at build time (the kernel's `buildKernel`
- * does), so the first loop iteration is a second sync. The loop is fire-and-forget
- * (not awaited), so it never blocks the transport's `connect()`.
+ * kernel has already run or started the initial cycle, so with background sync enabled
+ * the first iteration is a second sync. The loop is fire-and-forget (not awaited), so
+ * it never blocks the transport's `connect()`.
  */
 export function runSyncLoop(
   onCycle: () => Promise<SyncOutcome>,

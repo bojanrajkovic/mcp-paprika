@@ -1,5 +1,5 @@
 // Shared MSW handlers for the Paprika Cloud Sync API, used by any test that
-// boots a server through `startHttp` / `buildAppContext` — which runs a full
+// boots a server through `startHttp`, which runs a full
 // `sync.syncOnce()` at startup, fetching EVERY entity type. An endpoint left
 // unmocked falls through `onUnhandledRequest` to the real paprikaapp.com; under
 // the `"bypass"` policy that silently stalls the fetch and hangs startup, which

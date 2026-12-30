@@ -107,10 +107,11 @@ let cases: [Case] = [
         "description": "façade — naïve", "rating": 5, "created": baseCreated, "imageUrl": "",
         "source": "Café", "sourceUrl": "https://a.test/path/to/x", "onFavorites": false, "inTrash": false, "isPinned": false,
     ], cats: ["8adefad1-3aad-4e20-a481-39b34f3fda8a"]),
-    // NOTE: no trashed/deleted ground-truth case. The framework's hashValues emits the
-    // real in_trash/deleted, but the app never STORES such a hash — it keeps the live
-    // (in_trash=false) hash across trash flips (#125). computeRecipeHash pins both false
-    // to reproduce the stored hash; trash-independence is covered by a unit test.
+    // Every case is a new recipe that isn't in the trash, because computeRecipeHash
+    // matches the app only for those recipes. The app hashes the real in_trash value, but
+    // computeRecipeHash always uses false for in_trash and deleted. After an edit, the app
+    // also hashes the recipe's previous hash. computeRecipeHash always uses null there, so
+    // the generator sets syncHash to nil.
 ]
 
 func recipeJson(_ c: Case, createdStr: String) -> [String: Any] {

@@ -188,7 +188,7 @@ Before the full capture, verify the pipeline works:
    ```bash
    mitmdump -nr /tmp/claude-<session-id>/<entity>-capture.mitm \
      -s scripts/decode-capture.py 2>/dev/null | \
-     grep -oP '"url": "[^"]*"' | sort | uniq -c | sort -rn
+     grep -oE '"url": "[^"]*"' | sort | uniq -c | sort -rn
    ```
 
 ### Phase 5: Decode and Sanitize

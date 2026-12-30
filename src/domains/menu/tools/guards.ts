@@ -13,8 +13,8 @@ import { toolResult } from "../../../shared/tools.js";
  * The kernel ctx carries no cross-store access, so each store is checked as a
  * plain boolean: the two owned stores via `ctx.state`, and the meal-type catalog
  * via `ctx.deps["meal-type"].hasSynced()`. Meal-type sync is checked separately
- * because it is additive and can lag independently — a cold catalog would render
- * every item with an opaque `typeUid` sorted as unknown. Returns
+ * because the meal-type fetch can fail when the menu fetches succeed. With an empty
+ * catalog, items would lose their meal type names and sort as unknown. Returns
  * `Result<void, CallToolResult>`, run as a kernel precondition.
  */
 export function menuStartGuard(ctx: DomainCtx<MenuState, "recipe" | "meal-type">): Result<void, CallToolResult> {

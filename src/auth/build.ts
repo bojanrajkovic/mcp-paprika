@@ -6,8 +6,7 @@
  * fail-fast startup operation; there is no value running HTTP mode if
  * the OAuth stack can't authenticate anyone.
  *
- * Called once per process from buildAppContext (src/server/build.ts)
- * after cache.init() completes.
+ * The HTTP transport calls `buildAuthContext` once at startup, after the auth caches are ready.
  */
 
 import type { Logger } from "pino";

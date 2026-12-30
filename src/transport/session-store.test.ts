@@ -72,10 +72,10 @@ describe("decideAdopt", () => {
     expect(decideAdopt(record(), undefined, NOW)).toEqual({ kind: "reject", reason: "subject_mismatch" });
   });
 
-  it("adopts a subjectless (dev-auth bypass) record only for a subjectless request", () => {
-    const { subject: _, ...bypass } = record();
-    expect(decideAdopt(bypass, undefined, NOW).kind).toBe("adopt");
-    expect(decideAdopt(bypass, "alice", NOW)).toEqual({ kind: "reject", reason: "subject_mismatch" });
+  it("adopts a record that has no subject only when the request has no subject", () => {
+    const { subject: _, ...subjectless } = record();
+    expect(decideAdopt(subjectless, undefined, NOW).kind).toBe("adopt");
+    expect(decideAdopt(subjectless, "alice", NOW)).toEqual({ kind: "reject", reason: "subject_mismatch" });
   });
 });
 

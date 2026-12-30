@@ -218,7 +218,7 @@ class HarEmitter:
 
     def done(self):
         if not self.has_out:
-            sys.stderr.write("\n=== Flow → URL mapping (use this to write the .comments.yaml) ===\n")
+            sys.stderr.write("\n=== Flow → URL mapping (use this to write the .comments.json) ===\n")
             for idx, method, url in self.url_log:
                 sys.stderr.write(f"  {idx}: # {method} {url}\n")
             sys.stderr.write(
