@@ -123,9 +123,16 @@
 
 /* This rule is outside every layer so that it overrides the fixed heights in components/ui. */
 @media (pointer: coarse) {
-  [data-slot="button"] {
+  [data-slot="button"],
+  [data-slot="input-group"],
+  [data-slot^="toggle"]:is(button) {
     min-width: 44px;
     min-height: 44px;
+  }
+
+  /* iOS zooms the page when the user focuses an input whose text is smaller than 16px. */
+  input {
+    font-size: 16px;
   }
 }
 

@@ -39,6 +39,10 @@ Rejected: the dev preview replaces the ext-apps module with a fake host. With se
 
 Rejected: Preact would cut most of React's download, but Base UI and the React Compiler target React. Running them through Preact's compatibility layer could block upgrades, as `svelte-check` did.
 
+### Animate lists with Motion
+
+Rejected: Motion adds about 70 KB gzipped to the shared module, and auto-animate adds about 5 KB. Our widgets only need rows to move when their order changes, and auto-animate does that at least as fast.
+
 ## Consequences
 
 **Positive**

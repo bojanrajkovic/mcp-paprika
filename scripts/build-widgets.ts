@@ -61,8 +61,13 @@ const UI_MODULES = [
   "react-dom",
   "react-dom/client",
   "@base-ui/react/button",
+  "@base-ui/react/collapsible",
+  "@base-ui/react/input",
   "@base-ui/react/merge-props",
+  "@base-ui/react/toggle",
+  "@base-ui/react/toggle-group",
   "@base-ui/react/use-render",
+  "@formkit/auto-animate/react",
   "@tanstack/react-query",
   "class-variance-authority",
   "cn",
@@ -144,7 +149,8 @@ function reactWidgetConfig({ srcDir, outDir, minify, name, watch }: ReactWidget)
         external: [EXT_APPS_SPECIFIER, ...UI_MODULES],
         // All the UI modules share one specifier, because the stdio import map would repeat the
         // file's `data:` URL for each extra specifier.
-        output: { format: "es", paths: (id) => (UI_MODULES.includes(id) ? UI_SPECIFIER : id) },
+        // One HTML file has room for only one script, so a dynamic import can't get its own chunk.
+        output: { format: "es", codeSplitting: false, paths: (id) => (UI_MODULES.includes(id) ? UI_SPECIFIER : id) },
       },
     },
   };
@@ -155,15 +161,19 @@ function wrapViteBundle(name: string): VitePlugin {
   return {
     name: "wrap-widget-html",
     enforce: "post",
-    generateBundle(_options, bundle) {
-      let js = "";
-      let css = "";
-      for (const [file, output] of Object.entries(bundle)) {
-        if (output.type === "chunk") js += output.code;
-        else if (file.endsWith(".css")) css += output.source.toString();
-        delete bundle[file];
-      }
-      this.emitFile({ type: "asset", fileName: `${name}.html`, source: renderShell(name, js, css) });
+    generateBundle: {
+      // Vite finishes the script in its own `generateBundle`, so this has to run after it.
+      order: "post",
+      handler(_options, bundle) {
+        let js = "";
+        let css = "";
+        for (const [file, output] of Object.entries(bundle)) {
+          if (output.type === "chunk") js += output.code;
+          else if (file.endsWith(".css")) css += output.source.toString();
+          delete bundle[file];
+        }
+        this.emitFile({ type: "asset", fileName: `${name}.html`, source: renderShell(name, js, css) });
+      },
     },
   };
 }

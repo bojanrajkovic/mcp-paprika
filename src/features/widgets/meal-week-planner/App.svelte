@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { App } from "@modelcontextprotocol/ext-apps";
 
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
 
   import BrandMark from "../shared/BrandMark.svelte";
@@ -466,16 +466,18 @@
     // the `::view-transition` rules below; a shared-element TITLE morph was tried and
     // dropped — bitmap text scaling from a 12.5px cell to a 19px heading reads as a
     // blurry rubber stretch.
-    viewTransition(() => {
+    viewTransition(async () => {
       detail = recipe;
+      await tick();
     }, ["mwpVt", "in"]);
   }
 
   function backToWeek() {
     cancelPendingRecipe();
     // Reverse push: the detail slides off right, revealing the week beneath.
-    viewTransition(() => {
+    viewTransition(async () => {
       detail = null;
+      await tick();
     }, ["mwpVt", "out"]);
   }
 

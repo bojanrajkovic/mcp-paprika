@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { App } from "@modelcontextprotocol/ext-apps";
 
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
 
   import PillButton from "../shared/PillButton.svelte";
   import StatusScreen from "../shared/StatusScreen.svelte";
@@ -263,10 +263,13 @@
   // view-transition-names) while the screen body slides directionally. `dir` sets the slide via a
   // root data-attr the global `::view-transition` rules key on. Gated: it degrades to an instant
   // mutation where the API is missing OR the user prefers reduced motion. `dir` drives the slide via the `data-cook-vt` root attr the shared helper
-  // sets for the transition's duration; the gate, `tick()` flush, and attr cleanup live in
-  // `shared/view-transition.ts` (shared with the recipe-browser's browse ↔ detail morph).
+  // sets for the transition's duration; the gate and attr cleanup live in
+  // `shared/view-transition.ts`.
   function nav(update: () => void, dir: "fwd" | "back" = "fwd"): void {
-    viewTransition(update, ["cookVt", dir]);
+    viewTransition(async () => {
+      update();
+      await tick();
+    }, ["cookVt", dir]);
   }
 
   function startCooking() {
