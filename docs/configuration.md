@@ -32,7 +32,13 @@ common to both transports.
 | `PAPRIKA_SYNC_RECIPE_CONCURRENCY` | No       | `5`       | Concurrent recipe fetches during sync (see note below)                |
 | `PAPRIKA_SYNC_BOOT_TIMEOUT`       | No       | `"10s"`   | HTTP only: how long startup waits for the first sync (see below)      |
 | `PAPRIKA_PHOTO_FILE_ROOTS`        | No       | —         | stdio only: directories `upload_recipe_photo` may read files from     |
+| `TZ`                              | No       | system    | Your time zone, such as `America/New_York` (see below)                |
 | `MCP_TRANSPORT`                   | No       | `"stdio"` | Transport mode: `"stdio"` (CLI clients) or `"http"` (Streamable HTTP) |
+
+Some tools default to today's date, such as the ones that log a meal and open the meal
+planner. The server uses `TZ` to determine that date. Containers run in UTC by default,
+so set `TZ` when you run the server in one. Otherwise, the server uses tomorrow's date
+during the evening in the US.
 
 When `MCP_TRANSPORT=http`, see [http-transport.md](http-transport.md) and
 [oauth-configuration.md](oauth-configuration.md) for the `MCP_HTTP_*`, `MCP_OIDC_*`,

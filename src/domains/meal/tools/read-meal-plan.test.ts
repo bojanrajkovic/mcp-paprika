@@ -6,15 +6,17 @@ import type { MealUid } from "../ids.js";
 
 import { makeMealType } from "../../../../test/domains/meal-type/__fixtures__/meal-types.js";
 import { makeMeal } from "../../../../test/domains/meal/__fixtures__/meals.js";
+import { useSundayEveningInNewYork } from "../../../../test/support/clock.js";
 import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
 import { getJson, getText } from "../../../../test/support/tool-test-utils.js";
+import { localNow } from "../../../utils/dates.js";
 
 const BREAKFAST_UID = "breakfast-uid" as MealTypeUid;
 const DINNER_UID = "dinner-uid" as MealTypeUid;
 
-/** Wire-format ("yyyy-MM-dd HH:mm:ss") date `offsetDays` from the start of today (UTC). */
+/** Returns midnight `offsetDays` days from today, in wire format ("yyyy-MM-dd HH:mm:ss"). */
 function wireDay(offsetDays: number): string {
-  return DateTime.utc().startOf("day").plus({ days: offsetDays }).toFormat("yyyy-MM-dd HH:mm:ss");
+  return localNow().startOf("day").plus({ days: offsetDays }).toFormat("yyyy-MM-dd HH:mm:ss");
 }
 
 describe("read_meal_plan tool", () => {
@@ -61,6 +63,18 @@ describe("read_meal_plan tool", () => {
     expect(text).toContain("SoonMeal");
     expect(text).not.toContain("PastMeal");
     expect(text).not.toContain("FarMeal");
+  });
+
+  it("starts from the server's local day, not the UTC day", async () => {
+    useSundayEveningInNewYork();
+    kh.seed({
+      mealTypes: [makeMealType({ uid: DINNER_UID, name: "Dinner", originalType: 2, orderFlag: 2 })],
+      meals: [makeMeal({ uid: "m" as MealUid, name: "Tonight", date: "2026-06-14 00:00:00", typeUid: DINNER_UID })],
+    });
+
+    const result = await kh.callTool("read_meal_plan", {});
+
+    expect(getJson(result)).toMatchObject({ weekStart: "2026-06-08", meals: [{ name: "Tonight" }] });
   });
 
   it("widens the window with `days`", async () => {
@@ -123,7 +137,7 @@ describe("read_meal_plan tool", () => {
 
   it("reads the whole Monday–Sunday week containing an explicit (non-Monday) startDate, past or future", async () => {
     // A meal on the Wednesday of a past week; anchor by passing that same Wednesday (not the Monday).
-    const pastMonday = DateTime.utc().startOf("day").minus({ days: 14 }).startOf("week");
+    const pastMonday = localNow().startOf("day").minus({ days: 14 }).startOf("week");
     const wedOfWeek = pastMonday.plus({ days: 2 });
     kh.seed({
       mealTypes: [makeMealType({ uid: DINNER_UID, name: "Dinner", originalType: 2, orderFlag: 2 })],

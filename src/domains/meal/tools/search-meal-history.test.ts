@@ -1,4 +1,3 @@
-import { DateTime } from "luxon";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { MealTypeUid } from "../../meal-type/ids.js";
@@ -8,8 +7,10 @@ import type { MealUid } from "../ids.js";
 import { makeMealType } from "../../../../test/domains/meal-type/__fixtures__/meal-types.js";
 import { makeMeal } from "../../../../test/domains/meal/__fixtures__/meals.js";
 import { makeCategory, makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
+import { useSundayEveningInNewYork } from "../../../../test/support/clock.js";
 import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
 import { getJson, getText } from "../../../../test/support/tool-test-utils.js";
+import { localNow } from "../../../utils/dates.js";
 import { searchMealHistoryInputSchema } from "./search-meal-history.js";
 
 const DINNER_UID = "dinner-uid" as MealTypeUid;
@@ -18,10 +19,10 @@ const PASTA_UID = "recipe-pasta" as RecipeUid;
 const BURGER_UID = "recipe-burger" as RecipeUid;
 
 function wireDay(offset: number): string {
-  return DateTime.utc().startOf("day").plus({ days: offset }).toFormat("yyyy-MM-dd HH:mm:ss");
+  return localNow().startOf("day").plus({ days: offset }).toFormat("yyyy-MM-dd HH:mm:ss");
 }
 function ymd(offset: number): string {
-  return DateTime.utc().startOf("day").plus({ days: offset }).toFormat("yyyy-MM-dd");
+  return localNow().startOf("day").plus({ days: offset }).toFormat("yyyy-MM-dd");
 }
 
 describe("search_meal_history tool", () => {
@@ -158,6 +159,22 @@ describe("search_meal_history tool", () => {
     seedAll();
     const json = await kh.callToolJson<{ total: number }>("search_meal_history", {});
     expect(json.total).toBe(4); // p-old(-10), p-recent(-3), lunch-1(-2), b-1(-1); old(-60) & future out
+  });
+
+  it("leaves out tomorrow's meals when the UTC date is already tomorrow", async () => {
+    useSundayEveningInNewYork();
+    kh.seed({
+      mealTypes: [makeMealType({ uid: DINNER_UID, name: "Dinner", originalType: 2, orderFlag: 2 })],
+      meals: [
+        makeMeal({ uid: "tonight" as MealUid, name: "Tonight", date: "2026-06-14 00:00:00" }),
+        makeMeal({ uid: "tomorrow" as MealUid, name: "Tomorrow", date: "2026-06-15 00:00:00" }),
+      ],
+    });
+
+    const text = await kh.callToolText("search_meal_history", {});
+
+    expect(text).toContain("Tonight");
+    expect(text).not.toContain("Tomorrow");
   });
 
   it("paginates with limit and offset", async () => {

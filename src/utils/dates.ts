@@ -153,6 +153,16 @@ export function todayWire(): string {
 }
 
 /**
+ * Returns the current local date and time as a `DateTime` in the UTC zone. Meal
+ * dates are calendar days parsed as UTC, so compare them with `localNow()` instead
+ * of `DateTime.utc()`. During the evening in the US, `DateTime.utc()` already
+ * returns tomorrow's date.
+ */
+export function localNow(): DateTime {
+  return DateTime.now().setZone("utc", { keepLocalTime: true });
+}
+
+/**
  * Normalize a user-supplied date string into Paprika wire format, leniently.
  *
  * Accepts:

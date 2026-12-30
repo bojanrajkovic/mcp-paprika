@@ -6,6 +6,7 @@ import type { MealState } from "../module.js";
 
 import { defineTool } from "../../../kernel/tool.js";
 import { errorResult, structuredResult } from "../../../shared/tools.js";
+import { localNow } from "../../../utils/dates.js";
 import { mealStartGuard } from "./guards.js";
 import { mealToRow, mealTypeRegistry, mealWeekOutputSchema, resolveMealTypeName } from "./helpers.js";
 
@@ -78,7 +79,7 @@ export const readMealPlanTool = defineTool(
         }
         since = parsed.startOf("week");
       } else {
-        since = DateTime.utc().startOf("day");
+        since = localNow().startOf("day");
       }
       // `days` calendar days from the window start, inclusive — days=7 is start
       // through start+6. Meals are day-granular and store at midnight, so
