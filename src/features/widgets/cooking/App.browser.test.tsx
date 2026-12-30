@@ -153,8 +153,9 @@ describe("CookingApp", () => {
 
     await tab("Review").click();
     await expect.element(page.getByText("Poach the eggs.")).toBeVisible();
-    // Crossing out an ingredient in the Cook tab doesn't cross it out in the Review tab.
-    await expect.element(button("2 egg yolks")).toHaveAttribute("aria-pressed", "false");
+    // The Review tab shows ingredients as labels that the user can't cross out.
+    await expect.element(page.getByText("2 egg yolks")).toBeVisible();
+    await expect.element(button("2 egg yolks")).not.toBeInTheDocument();
 
     await tab("Cook").click();
     await expect.element(page.getByText("Step 1 of 2")).toBeVisible();
