@@ -1,11 +1,12 @@
-import { DateTime, Settings } from "luxon";
-import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { DateTime } from "luxon";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { MealTypeUid } from "../../meal-type/ids.js";
 import type { MealUid } from "../ids.js";
 
 import { makeMealType } from "../../../../test/domains/meal-type/__fixtures__/meal-types.js";
 import { makeMeal } from "../../../../test/domains/meal/__fixtures__/meals.js";
+import { useSundayEveningInNewYork } from "../../../../test/support/clock.js";
 import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
 import { getJson, getText } from "../../../../test/support/tool-test-utils.js";
 import { localNow } from "../../../utils/dates.js";
@@ -65,13 +66,7 @@ describe("read_meal_plan tool", () => {
   });
 
   it("starts from the server's local day, not the UTC day", async () => {
-    // Sunday 9 PM in New York, when it's already Monday in UTC.
-    Settings.defaultZone = "America/New_York";
-    Settings.now = () => Date.UTC(2026, 5, 15, 1);
-    onTestFinished(() => {
-      Settings.defaultZone = "system";
-      Settings.now = () => Date.now();
-    });
+    useSundayEveningInNewYork();
     kh.seed({
       mealTypes: [makeMealType({ uid: DINNER_UID, name: "Dinner", originalType: 2, orderFlag: 2 })],
       meals: [makeMeal({ uid: "m" as MealUid, name: "Tonight", date: "2026-06-14 00:00:00", typeUid: DINNER_UID })],

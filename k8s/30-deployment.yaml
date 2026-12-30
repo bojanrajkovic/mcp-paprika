@@ -44,7 +44,7 @@ spec:
               value: 0.0.0.0
             # Your time zone. The server uses it to determine today's date.
             - name: TZ
-              value: America/New_York
+              value: <time-zone>
             # OAuth deployment fields. Set MCP_PUBLIC_URL to the publicly
             # reachable URL for this deployment. Upstream IdP is Google via
             # the `google` preset; client credentials + allowlist live in

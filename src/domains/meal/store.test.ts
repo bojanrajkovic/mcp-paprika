@@ -6,6 +6,7 @@ import type { RecipeUid } from "../recipe/ids.js";
 import type { MealUid } from "./ids.js";
 
 import { makeMeal } from "../../../test/domains/meal/__fixtures__/meals.js";
+import { useSundayEveningInNewYork } from "../../../test/support/clock.js";
 import { MealStore } from "./store.js";
 
 describe("MealStore", () => {
@@ -97,6 +98,15 @@ describe("MealStore", () => {
   });
 
   describe("cookedHistory", () => {
+    it("leaves out tomorrow's meals when the UTC date is already tomorrow", () => {
+      useSundayEveningInNewYork();
+      store.load([
+        makeMeal({ recipeUid: "recipe-1", name: "Tonight", date: "2026-06-14 00:00:00" }),
+        makeMeal({ recipeUid: "recipe-1", name: "Tomorrow", date: "2026-06-15 00:00:00" }),
+      ]);
+      expect(store.cookedHistory("recipe-1" as RecipeUid).map((m) => m.name)).toEqual(["Tonight"]);
+    });
+
     it("returns past cooks newest-first", () => {
       const now = DateTime.fromISO("2026-06-01T00:00:00", { zone: "utc" });
       store.load([

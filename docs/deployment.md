@@ -17,6 +17,7 @@ docker pull ghcr.io/bojanrajkovic/mcp-paprika:latest
 docker run --rm \
   -e PAPRIKA_EMAIL=you@example.com \
   -e PAPRIKA_PASSWORD=your-password \
+  -e TZ=America/New_York \
   -e MCP_PUBLIC_URL=https://mcp.example.com \
   -e MCP_OIDC_PRESET=google \
   -e MCP_OIDC_CLIENT_ID=123456789-abc.apps.googleusercontent.com \
@@ -26,6 +27,8 @@ docker run --rm \
   -p 3000:3000 \
   ghcr.io/bojanrajkovic/mcp-paprika:latest
 ```
+
+Set `TZ` to your time zone, because the server uses it to determine today's date.
 
 Contributors building from source can run `docker build -t mcp-paprika:dev .` and
 substitute `mcp-paprika:dev` for the image reference.
@@ -121,6 +124,7 @@ services:
       MCP_ALLOWED_EMAILS: "you@example.com"
       PAPRIKA_EMAIL: "you@example.com"
       PAPRIKA_PASSWORD: "<your-paprika-password>"
+      TZ: America/New_York
     volumes:
       - mcp-paprika-data:/data
     ports:

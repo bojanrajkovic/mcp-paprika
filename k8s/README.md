@@ -16,6 +16,7 @@ Replace all `<placeholder>` values before applying:
 | ----------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `<tag>`           | `30-deployment.yaml`                           | Image tag — pick a release from [ghcr.io/bojanrajkovic/mcp-paprika](https://github.com/bojanrajkovic/mcp-paprika/pkgs/container/mcp-paprika) |
 | `<public-host>`   | `30-deployment.yaml`, `20-secret.example.yaml` | Hostname of your deployment (e.g. `paprika.example.com`); `https://` is prepended in the manifest                                            |
+| `<time-zone>`     | `30-deployment.yaml`                           | Your time zone (e.g. `America/New_York`), which the server uses to determine today's date                                                    |
 | `<storage-class>` | `10-pvc.yaml`                                  | Storage class name for the data PVC (e.g. `standard`, `local-path` on k3s)                                                                   |
 
 `MCP_OIDC_PRESET` defaults to `google`. Tenant-bound presets (`entra`, `okta`,
