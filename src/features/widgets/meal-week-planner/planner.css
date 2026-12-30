@@ -1,0 +1,61 @@
+/*
+ * When the user opens a recipe, it slides in from the right, over the week. When the user goes
+ * back, the recipe slides out again. `useRecipeReader` sets `data-recipe-view` on the root element
+ * during the transition.
+ */
+html[data-recipe-view]::view-transition-old(root),
+html[data-recipe-view]::view-transition-new(root) {
+  animation-duration: 0.34s;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+html[data-recipe-view="in"]::view-transition-old(root) {
+  animation-name: week-out;
+}
+
+html[data-recipe-view="in"]::view-transition-new(root) {
+  animation-name: recipe-in;
+}
+
+/* By default, the browser draws the new view on top, so the week would cover the recipe while the recipe slides out. */
+html[data-recipe-view="out"]::view-transition-old(root) {
+  z-index: 1;
+  animation-name: recipe-out;
+}
+
+html[data-recipe-view="out"]::view-transition-new(root) {
+  animation-name: week-in;
+}
+
+@keyframes recipe-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes recipe-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes week-out {
+  to {
+    transform: translateX(-28%);
+  }
+}
+
+@keyframes week-in {
+  from {
+    transform: translateX(-28%);
+  }
+}
+
+@keyframes sheen {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
