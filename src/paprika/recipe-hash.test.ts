@@ -71,12 +71,8 @@ describe("computeRecipeHash", () => {
     expect(forward).toBe(reversed);
   });
 
-  it("is trash-independent (inTrash / deleted do not affect the hash)", () => {
-    const live = computeRecipeHash(base());
-    const trashed = computeRecipeHash({ ...base(), inTrash: true });
-    const deleted = computeRecipeHash({ ...base(), inTrash: true, deleted: true });
-    expect(trashed).toBe(live);
-    expect(deleted).toBe(live);
+  it("changes when the recipe moves to the trash", () => {
+    expect(computeRecipeHash({ ...base(), inTrash: true })).not.toBe(computeRecipeHash(base()));
   });
 
   it("distinguishes null from empty-string for nullable fields (no coercion)", () => {

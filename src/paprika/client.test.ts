@@ -766,9 +766,8 @@ describe("PaprikaClient", () => {
 
       const client = new PaprikaClient("test@example.com", "password");
       // A trashed recipe whose content was also edited (e.g. update_recipe renaming +
-      // trashing in one call). in_trash is a soft-delete (not hash-validated), and the
-      // hash is trash-independent, so the edit must still produce a fresh, detectable
-      // hash — not the stale echo.
+      // trashing in one call). Other Paprika apps notice the change only if the hash
+      // is new, so the write must not repeat the old one.
       const trashedEdit: Recipe = { ...makeCamelCaseRecipe(uid), name: "Renamed while trashing", inTrash: true };
       const result = (await client.saveRecipe(trashedEdit))._unsafeUnwrap();
 

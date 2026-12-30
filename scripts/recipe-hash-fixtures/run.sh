@@ -32,8 +32,7 @@ swiftc generate.swift "$tmp/shim.o" -import-objc-header shim.h \
 // `computeRecipeHash`'s NSJSONSerialization / slash-escape / category-sort /
 // empty-vs-null replication to real framework output. Do not hand-edit hashes —
 // regenerate with `bash scripts/recipe-hash-fixtures/run.sh`. Every case is a
-// new recipe that isn't in the trash, because `computeRecipeHash` matches the app only
-// for those recipes.
+// new recipe, because `computeRecipeHash` matches the app only for new recipes.
 
 export interface RecipeHashFixture {
   readonly name: string;

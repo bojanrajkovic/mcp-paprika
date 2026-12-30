@@ -6,7 +6,7 @@ import type { Recipe } from "../domains/recipe/types.js";
  * Computes a content hash for a recipe, so that writes send a stable `hash` instead of
  * `""` (which forces the next sync to re-fetch the recipe to reconcile). The algorithm
  * comes from the shipped `Paprika.framework`'s `Recipe.hashValues` getter. The result
- * matches the app's hash for new recipes that aren't in the trash (#167).
+ * matches the app's hash for new recipes (#167).
  *
  * Algorithm:
  *
@@ -22,9 +22,10 @@ import type { Recipe } from "../domains/recipe/types.js";
  *   the recipe is new. Sync still works: Paprika stores whatever hash a client sends,
  *   except on a permanent delete, which must repeat the stored hash. Sync only checks
  *   whether the stored hash differs from the cached one.
- * - `in_trash` / `deleted` → always `false` here, so that the hash covers only the
- *   content. The app hashes the real `in_trash`, so it sends a new hash when it
- *   trashes a recipe.
+ * - `in_trash` → the real value. Other Paprika apps fetch a recipe again only when its
+ *   hash changes, so without this field they'd never see a recipe move to or from the
+ *   trash.
+ * - `deleted` → always `false`, because a permanent delete repeats the stored hash.
  * - `image_url`, `photo`, `photo_hash`, `photo_large`, `scale` → emitted **as-is**
  *   (the stored value: `null` stays `null`, `""` stays `""`). No coercion.
  * - Every other string field → `value ?? ""` (the framework stores these as `""`
@@ -48,7 +49,7 @@ export function computeRecipeHash(recipe: Readonly<Recipe>): string {
     recipe.directions, // directions (schema coerces null → "")
     null, // hash (always null)
     recipe.imageUrl, // image_url (as-is)
-    false, // in_trash (always false)
+    recipe.inTrash, // in_trash
     recipe.ingredients, // ingredients (schema coerces null → "")
     recipe.isPinned, // is_pinned
     recipe.name, // name

@@ -283,15 +283,14 @@ Apple's Foundation serializer would: compact, UTF-8, and with forward slashes
 escaped (the one place Node's stringifier diverges from Foundation).[^slash] The
 per-field rules that make it match exactly:
 
-- **The hash field is blanked** to `null` before hashing; it is self-referential.
-  Feeding a stored hash back into the computation is precisely why an earlier
-  blank-hash approach never matched.
-- **`in_trash` and `deleted` are pinned false.** The hash is deliberately
-  _trash-independent_: Paprika echoes the stored hash unchanged across trash and
-  hard-delete flips, so the content hash must depend only on content, never on
-  trash state. (This is what lets a pure trash toggle recompute to the _same_
-  hash while a content edit that also trashes in one call still produces a fresh,
-  detectable hash.)
+- **The hash field is always `null` in our version.** The app uses the recipe's
+  previous hash, and `null` only for a new recipe, so our hashes match the app's
+  only for new recipes. That's safe, because Paprika stores whatever hash we send,
+  and other clients only check whether it changed.
+- **`in_trash` keeps its real value.** The Paprika apps fetch a recipe again only
+  when its hash changes. If a move to the trash repeated the old hash, they would
+  keep showing the recipe.
+- **`deleted` is always false,** because a permanent delete repeats the stored hash.
 - **`status` is excluded** from the hashed fields entirely.
 - **Categories are emitted as a nested array of their UIDs, sorted ascending by
   raw code-unit byte order**: the framework canonicalizes its category set to
