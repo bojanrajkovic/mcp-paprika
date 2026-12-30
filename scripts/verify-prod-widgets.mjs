@@ -1,7 +1,7 @@
 // Verify that widgets still build-and-serve with PRODUCTION-only dependencies —
 // run in CI after `pnpm build` then `pnpm prune --prod` (ADR-0019 C1, risk g).
 //
-// The build tools (Vite, esbuild, Svelte), the UI libraries (React and others), and the apps SDK
+// The build tools (such as Vite), the UI libraries (React and others), and the apps SDK
 // (@modelcontextprotocol/ext-apps) are devDependencies, used only at build time. The server reads
 // the finished widget HTML as a string. If a file on the runtime path imported one of these
 // packages, the container would crash, because it ships only production dependencies. This is the
@@ -50,7 +50,7 @@ for (const file of htmlFiles) {
 }
 
 // 2. Importing the runtime widget path must NOT pull a pruned devDependency. A
-//    leaked value import of vite/react/svelte/ext-apps throws ERR_MODULE_NOT_FOUND
+//    leaked value import of vite/react/ext-apps throws ERR_MODULE_NOT_FOUND
 //    here, now that devDependencies are gone. (ext-apps is referenced only
 //    type-only in the preview module, so its import must have been erased.)
 let loadWidgetArtifacts;

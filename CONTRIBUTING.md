@@ -25,7 +25,7 @@ The human-developer workflow for mcp-paprika. Agent-facing guidance and the proj
 | `pnpm format` / `pnpm format:check`  | oxfmt over the tree                                                                                                              |
 | `pnpm generate:fixtures`             | Regenerate typed fixtures from the HAR captures in `docs/wire-captures/`                                                         |
 
-`tsconfig.json` excludes tests and fixtures; `tsconfig.test.json` extends it to type-check everything with `noEmit`, so build output is unaffected. Both exclude the widget browser source. `pnpm typecheck:widgets` checks it against `tsconfig.widgets.json` (browser `lib`, no Node types), with `tsc` for the React widgets and `svelte-check` for the Svelte widgets.
+`tsconfig.json` excludes tests and fixtures; `tsconfig.test.json` extends it to type-check everything with `noEmit`, so build output is unaffected. Both exclude the widget browser source. `pnpm typecheck:widgets` checks it against `tsconfig.widgets.json` (browser `lib`, no Node types).
 
 ## Code conventions
 

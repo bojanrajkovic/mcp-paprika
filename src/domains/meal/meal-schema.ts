@@ -7,8 +7,8 @@ import { MealUidSchema } from "./ids.js";
 /**
  * The meal domain's structured-output schemas — the leaf the widget type surface re-exports
  * (`src/features/widgets/shared/server-types.ts`). It imports nothing but zod and the branded-id
- * leaves, so the meal-week-planner's typecheck graph can pull these inferred types without dragging
- * the kernel/entity layer into the browser `svelte-check` (which fails under the DOM lib). The
+ * leaves, so the meal-week-planner can import these inferred types without adding the
+ * kernel/entity layer to the browser typecheck. That layer fails to typecheck under the DOM lib. The
  * stateful formatters that build these rows live in `tools/helpers.ts`, which re-exports this leaf
  * for its co-located tool consumers.
  */

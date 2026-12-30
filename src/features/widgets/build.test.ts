@@ -26,11 +26,7 @@ describe("buildWidgets", () => {
   });
 
   it("compiles each widget to <name>.html plus the shared modules", async () => {
-    // The demo widget is discovered and built.
-    expect(built).toContain("demo");
-
     const files = (await readdir(tmp.dir())).sort();
-    // Exactly one HTML per widget (Svelte CSS is injected; esbuild's raw JS is wrapped into HTML).
     expect(files.filter((f) => f.endsWith(".html"))).toEqual(built.map((name) => `${name}.html`).sort());
     for (const prefix of ["vendor", "ui"]) {
       const shared = files.filter((f) => new RegExp(`^${prefix}-[0-9a-f]+\\.js$`).test(f));
@@ -39,7 +35,7 @@ describe("buildWidgets", () => {
       expect(files).toContain(`${shared[0]}.gz`);
     }
 
-    const html = await readFile(join(tmp.dir(), "demo.html"), "utf8");
+    const html = await readFile(join(tmp.dir(), "menu.html"), "utf8");
 
     // The ext-apps runtime is EXTERNALIZED: the widget keeps a bare import for the import map to
     // resolve, and the runtime is NOT inlined (no `globalThis.ExtApps` seam, no copied bundle).
@@ -49,8 +45,6 @@ describe("buildWidgets", () => {
     expect(html).toContain("<!-- __widget-vendor__ -->");
     // Without the inlined ~329 KB runtime, a widget's own HTML is small.
     expect(html.length).toBeLessThan(150_000);
-    // The Svelte component compiled into the bundle — its static heading survives minification.
-    expect(html).toContain("mcp-paprika widget demo");
   });
 
   it.each(["cooking", "grocery-checklist", "meal-week-planner", "menu", "pantry-checklist", "recipe-browser"])(
@@ -73,7 +67,7 @@ describe("buildWidgets", () => {
   // externalized ext-apps import (never the inlined runtime). The grocery-checklist's larger compiled
   // output is the more likely place a regression sneaks in, so the guard runs per widget — add a name
   // here when a widget ships.
-  it.each(["cooking", "demo", "grocery-checklist", "pantry-checklist", "meal-week-planner", "menu", "recipe-browser"])(
+  it.each(["cooking", "grocery-checklist", "pantry-checklist", "meal-week-planner", "menu", "recipe-browser"])(
     "%s compiles to an inline ESM module that externalizes the ext-apps runtime",
     async (name) => {
       const html = await readFile(join(tmp.dir(), `${name}.html`), "utf8");
