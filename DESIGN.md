@@ -134,7 +134,7 @@ A rationed, food-warm palette: one brand identity color, three semantic signals,
   - **`brand` / `brand-ink`** (`oklch(0.543 0.174 30)` light / `oklch(0.7 0.155 33)` dark) — the identity, used only as a fill behind its own ink: the header "P" tile on the widgets; the brand dot and the **Allow** button on the consent screen.
   - **`accent` / `accent-ink`** (`oklch(0.5 0.174 30)`, `#B1291C`, light / `oklch(0.7 0.155 33)` dark) — the widgets' interactive accent: focus rings, the **Restock** pill, rating dots, filled action buttons, and the toast's **Undo**.
 
-  The two pairs are separate tokens because they have different jobs. The brand appears only as a fill. The accent also appears as text on accent-tinted fills (the cook flow's active tab and raw-ingredient chips, up to 18% accent on chip hover), where the brand value falls under WCAG AA (4.02:1 on a hovered chip, 4.28:1 on the active tab). The light accent is therefore pinned at L0.50, the same hue and chroma one step darker, which clears 4.5:1 for every accent-as-text use (4.71:1 worst case, on a hovered chip). Don't lighten it back to the brand value. The dark theme's accent already passes as text (4.62:1 worst case) and stays equal to the brand. The consent page is a separate, light-only surface that paints its dot and Allow button with one `--paprika-red` token, the brand value.
+  The two pairs are separate tokens because they have different jobs. The brand appears only as a fill. The accent is also the color of small text, such as today's date in the meal planner, and that text sometimes has a `hover` fill behind it. The light accent is therefore one step darker than the brand (L0.50), with the same hue and chroma. Its contrast is 6.4:1 on `paper` and 5.8:1 on `hover`, above the 4.5:1 that WCAG AA requires. Don't lighten it to the brand value. The dark theme's accent equals the brand, and its lowest contrast is 5.5:1. The consent page is a separate, light-only surface that paints its dot and Allow button with one `--paprika-red` token, the brand value.
 
 ### Secondary — Semantic signals
 
@@ -255,6 +255,14 @@ The "never boxed cards" guideline doesn't apply to the planner, because the plan
 - **Days (phone):** Seven buttons share one `muted` bar. The selected day has a `background` fill and a small shadow. Today's weekday and date are `primary`, and a small `primary` dot marks each day that has a meal.
 - **Meals (phone):** Each meal type has a 12px label above its meals. A meal is a bordered item, with a chevron if it opens a recipe.
 - **Table (640px and wider):** The week is a bordered table with a `muted` header row, a column for each day, and a row for each meal type. Today's column has a 4% `primary` tint. Only meals that open a recipe have a border.
+
+### Cooking
+
+- **Tabs:** Review and Cook are a segmented control on the right side of the header. When the user returns to Cook from Review, the same Cook screen opens.
+- **Steps (Review):** Each part of the recipe, such as the sauce, has a 12px label above a bordered list of numbered steps.
+- **Ingredients:** An ingredient is an outlined toggle, and tapping it strikes the text through. On the Cook screens, this marks the ingredient as done. In Review, it marks the ingredient as wrong for that step, so each toggle there also has an X. An item that an earlier step made, such as a sauce, is a dashed button with an up arrow and `primary` text. Tapping the button goes to that earlier step.
+- **Cook screens:** Prep, each step, and the done screen appear one at a time. A 4px progress bar and the step count stay at the top, and the buttons stay at the bottom, while the content slides sideways. Step text is 19px, so that the user can read it while the device is on the counter.
+- **Done:** An animation draws a green check mark, over the recipe's photo if there is one. Below it, a filled split button logs the meal: the left side saves it, and the right side is the meal type menu.
 
 ### Status Screen
 

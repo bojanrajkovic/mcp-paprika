@@ -143,8 +143,19 @@
     ::before,
     ::after {
       animation-duration: 0.001ms !important;
+      animation-delay: 0s !important;
       transition-duration: 0.001ms !important;
     }
+  }
+}
+
+/* Sweeps a highlight across an element, for example across a progress bar when it's full. */
+@keyframes sheen {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
   }
 }
 
@@ -153,13 +164,22 @@
   [data-slot="button"],
   [data-slot="input-group"],
   [data-slot^="toggle"]:is(button),
+  [data-slot="tabs-trigger"],
+  [data-slot="native-select"],
   [data-sonner-toast] [data-button] {
     min-width: 44px;
     min-height: 44px;
   }
 
-  /* iOS zooms the page when the user focuses an input whose text is smaller than 16px. */
-  input {
+  /* The 44px minimum makes the tabs taller than the list's fixed height. */
+  [data-slot="tabs-list"] {
+    height: auto;
+  }
+
+  /* iOS zooms the page when the user focuses a field whose text is smaller than 16px. */
+  input,
+  select,
+  textarea {
     font-size: 16px;
   }
 }

@@ -53,7 +53,7 @@ describe("buildWidgets", () => {
     expect(html).toContain("mcp-paprika widget demo");
   });
 
-  it.each(["grocery-checklist", "meal-week-planner", "menu", "pantry-checklist", "recipe-browser"])(
+  it.each(["cooking", "grocery-checklist", "meal-week-planner", "menu", "pantry-checklist", "recipe-browser"])(
     "%s imports React from the shared UI module and imports only names that the module exports",
     async (name) => {
       const html = await readFile(join(tmp.dir(), `${name}.html`), "utf8");
@@ -73,7 +73,7 @@ describe("buildWidgets", () => {
   // externalized ext-apps import (never the inlined runtime). The grocery-checklist's larger compiled
   // output is the more likely place a regression sneaks in, so the guard runs per widget — add a name
   // here when a widget ships.
-  it.each(["demo", "grocery-checklist", "pantry-checklist", "meal-week-planner", "menu", "recipe-browser"])(
+  it.each(["cooking", "demo", "grocery-checklist", "pantry-checklist", "meal-week-planner", "menu", "recipe-browser"])(
     "%s compiles to an inline ESM module that externalizes the ext-apps runtime",
     async (name) => {
       const html = await readFile(join(tmp.dir(), `${name}.html`), "utf8");

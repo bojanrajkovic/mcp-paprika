@@ -2,6 +2,7 @@ import { reduced } from "./motion.js";
 
 type ViewTransitionDoc = Document & {
   startViewTransition?: (callback: () => void | Promise<void>) => {
+    ready: Promise<void>;
     finished: Promise<void>;
   };
 };
@@ -16,9 +17,9 @@ const latest = new Map<string, object>();
  * The API captures the "after" frame when `mutate` finishes, so `mutate` must update the DOM before
  * it finishes. In React, set state with `flushSync`. In Svelte, await `tick()`.
  *
- * `dirAttr` (e.g. `["cookVt", "fwd"]`) sets `documentElement.dataset[key] = value` for the duration of
- * the transition, so directional `::view-transition` CSS can key on it (the cook flow's slide
- * direction); it is cleared when the transition finishes. Omit it for a plain cross-fade + shared
+ * `dirAttr` (e.g. `["cookDirection", "forward"]`) sets `documentElement.dataset[key] = value` until the
+ * transition finishes. `::view-transition` CSS can select on the attribute, for example to set the
+ * cook flow's slide direction. Omit it for a plain cross-fade + shared
  * element morph (the recipe-browser's browse ↔ detail swap).
  */
 export function viewTransition(
@@ -36,6 +37,10 @@ export function viewTransition(
     document.documentElement.dataset[dirAttr[0]] = dirAttr[1];
   }
   const transition = doc.startViewTransition(mutate);
+  // `ready` rejects when the browser skips the animation, for example because a newer transition
+  // started. The DOM update still runs, so this rejection is safe to
+  // ignore.
+  transition.ready.catch(() => {});
   if (dirAttr) {
     // A new transition skips the running one, whose `finished` then settles while the new one is
     // still animating. Only the latest transition for a key may clear its attribute.

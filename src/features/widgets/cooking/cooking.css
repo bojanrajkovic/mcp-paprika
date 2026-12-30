@@ -1,0 +1,57 @@
+/*
+ * When the user moves between screens, the body slides sideways, and the header, progress bar, and
+ * footer stay in place. `data-cook-direction` is on the root element during the transition.
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(cook-body),
+::view-transition-old(cook-body),
+::view-transition-new(cook-body) {
+  animation-duration: 0.34s;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+html[data-cook-direction="forward"] {
+  --leave-to: -100%;
+  --enter-from: 100%;
+}
+
+html[data-cook-direction="back"] {
+  --leave-to: 100%;
+  --enter-from: -100%;
+}
+
+html[data-cook-direction]::view-transition-old(cook-body) {
+  animation-name: cook-leave;
+}
+
+html[data-cook-direction]::view-transition-new(cook-body) {
+  animation-name: cook-enter;
+}
+
+@keyframes cook-leave {
+  to {
+    transform: translateX(var(--leave-to));
+  }
+}
+
+@keyframes cook-enter {
+  from {
+    transform: translateX(var(--enter-from));
+  }
+}
+
+.draw-check path {
+  stroke-dasharray: 24;
+  animation: draw-check 0.34s ease-out 0.13s both;
+}
+
+/* The icon's path starts at the top right, so a negative offset draws it from its other end. */
+@keyframes draw-check {
+  from {
+    stroke-dashoffset: -24;
+  }
+}
