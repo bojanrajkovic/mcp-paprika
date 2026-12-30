@@ -669,8 +669,8 @@ export class PaprikaClient {
    *
    * Only the hard-delete tombstone (`deleted: true`) echoes the existing hash
    * verbatim: Paprika validates `deleted` against the stored hash server-side (#125),
-   * and there is no content to re-hash. Every other write gets a new hash, including a
-   * move to or from the trash. Paprika doesn't check the hash on those writes.
+   * and there is no content to re-hash. For every other write, including a move to or
+   * from the trash, this method computes a new hash.
    */
   private stampContentHash(recipe: Readonly<Recipe>): Recipe {
     return recipe.deleted ? (recipe as Recipe) : { ...recipe, hash: computeRecipeHash(recipe) };

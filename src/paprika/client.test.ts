@@ -765,9 +765,8 @@ describe("PaprikaClient", () => {
       );
 
       const client = new PaprikaClient("test@example.com", "password");
-      // A trashed recipe whose content was also edited (e.g. update_recipe renaming +
-      // trashing in one call). Other Paprika apps notice the change only if the hash
-      // is new, so the write must not repeat the old one.
+      // This write renames a recipe and moves it to the trash. The Paprika apps fetch the
+      // recipe again only if its hash changes, so saveRecipe must send a new hash.
       const trashedEdit: Recipe = { ...makeCamelCaseRecipe(uid), name: "Renamed while trashing", inTrash: true };
       const result = (await client.saveRecipe(trashedEdit))._unsafeUnwrap();
 

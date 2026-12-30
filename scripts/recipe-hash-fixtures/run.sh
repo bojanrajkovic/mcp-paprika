@@ -31,8 +31,7 @@ swiftc generate.swift "$tmp/shim.o" -import-objc-header shim.h \
 // (in-memory Core Data) and capturing the authoritative SHA-256 (#167). These pin
 // `computeRecipeHash`'s NSJSONSerialization / slash-escape / category-sort /
 // empty-vs-null replication to real framework output. Do not hand-edit hashes —
-// regenerate with `bash scripts/recipe-hash-fixtures/run.sh`. Every case is a
-// new recipe, because `computeRecipeHash` matches the app only for new recipes.
+// regenerate with `bash scripts/recipe-hash-fixtures/run.sh`.
 
 export interface RecipeHashFixture {
   readonly name: string;
