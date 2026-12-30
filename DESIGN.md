@@ -215,7 +215,7 @@ React widgets use the shadcn controls in `src/features/widgets/components/ui/` a
 - `muted-foreground` is `muted`.
 - `border` is `line`.
 
-React widgets use shadcn buttons with a 10px radius. A screen's main action uses the `default` variant (filled paprika), and a button that removes items uses `destructive`. Every other button uses `outline`. When every row has a button, such as the pantry's Restock, use `outline` with `primary` text, because a column of filled buttons distracts from the item names. Icons come from Lucide; don't use emoji. Sonner shows toasts one at a time. The pill, status screen, and toast descriptions below apply only to the Svelte widgets.
+React widgets use shadcn buttons with a 10px radius. A screen's main action uses the `default` variant (filled paprika), and a button that removes items uses `destructive`. Every other button uses `outline`. When every row has a button, such as the pantry's Restock, use `outline` with `primary` text, because a column of filled buttons distracts from the item names. An empty slot that the user can fill, such as an unplanned meal, is an `outline` button with a dashed border. Icons come from Lucide; don't use emoji. Sonner shows toasts one at a time. The pill, status screen, and toast descriptions below apply only to the Svelte widgets.
 
 ### Buttons
 
@@ -224,7 +224,7 @@ The surface has two button families: the consent screen's full-width action butt
 - **Shape:** Action buttons are gently rounded (10px). Pills are fully round (999px).
 - **Primary (consent Allow):** Paprika fill (`brand`) with light ink (`brand-ink`), weight 600, padding 11px 14px, radius 10px. The single emphatic control on the trust surface.
 - **Ghost (consent Deny):** Transparent with ink text and a 1px `line-2` border, same size as Primary. Deny is given equal visual weight to Allow — the screen does not steer.
-- **Pills (widget actions):** 12px/600 text, padding ~5px 11px, fully round, 1px `line` border, transparent fill. The shared `PillButton` carries five variants: **neutral** (muted → ink on hover, hover wash), **accent** (`accent` outline + text), **accent-fill** (muted at rest, fills `accent` with `accent-ink` on hover — the meal planner's empty-slot Plan call-to-action), **danger** (muted → alert-red on hover), **danger-strong** (alert-red outline + text at rest). On coarse (touch) pointers every pill grows to a **44px min-height** tap target with its label centered; fine pointers keep the compact pill.
+- **Pills (widget actions):** 12px/600 text, padding ~5px 11px, fully round, 1px `line` border, transparent fill. The shared `PillButton` carries four variants: **neutral** (muted → ink on hover, hover wash), **accent** (`accent` outline + text), **danger** (muted → alert-red on hover), **danger-strong** (alert-red outline + text at rest). On coarse (touch) pointers every pill grows to a **44px min-height** tap target with its label centered; fine pointers keep the compact pill.
 - **Focus:** A 2px `accent` focus ring, offset 2px — defined once in `WidgetShell` (`:focus-visible`) and inherited by every focusable control; always visible on keyboard focus, never suppressed. Full-bleed rows use an inset offset (`-2px`) so the ring isn't clipped at the row's edge.
 - **Adaptive outline border:** A button or control outline that sits on a non-base surface (an expanded detail strip, which uses the `hover` background) borders with `1px solid color-mix(in oklch, var(--ink) 22%, transparent)` — a percentage of the theme's own ink — not the fixed `line` token. `line` is tuned for separators on the base surface and washes out against the darker `hover` fill, especially in dark mode; mixing from ink keeps the outline legible on either surface, light or dark. Prefer it over `line` for control outlines off the base surface.
 
@@ -246,6 +246,15 @@ The surface has two button families: the consent screen's full-width action butt
 - **Style:** Full-width rows on `paper`, padding 8px 16px, at least 44px tall — never boxed cards, and **no per-row divider**. The ingredient name leads; a ` · quantity` follows in muted tabular figures (the separator is a real space on both sides of the `·`, so a strike-through, where a row uses one, runs straight through it).
 - **Done state:** The whole row body dims to ~38% opacity. The filled checkbox already shows that the item is done, so its name isn't struck through. A grocery checkbox fills with `fresh-green` and shows a green tick; an in-flight write shows a small `fresh-green` spinner.
 - **Grouped by aisle:** Each category is bracketed by a **full-width hairline separator** above its sticky, uppercase 12px `muted` heading (with a count as flavor text beside it); rows within a group flow without internal lines. One separator per category, not a line per row. The heading and its count baseline-align.
+
+### Meal Planner
+
+The "never boxed cards" guideline doesn't apply to the planner, because the planner shows a few separate meals instead of a long list.
+
+- **Week:** The date range sits on the left, and a button group with the previous and next arrows sits on the right.
+- **Days (phone):** Seven buttons share one `muted` bar. The selected day has a `background` fill and a small shadow. Today's weekday and date are `primary`, and a small `primary` dot marks each day that has a meal.
+- **Meals (phone):** Each meal type has a 12px label above its meals. A meal is a bordered item, with a chevron if it opens a recipe.
+- **Table (640px and wider):** The week is a bordered table with a `muted` header row, a column for each day, and a row for each meal type. Today's column has a 4% `primary` tint. Only meals that open a recipe have a border.
 
 ### Status Screen
 

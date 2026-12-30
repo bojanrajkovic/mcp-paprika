@@ -4,8 +4,7 @@
   // The shared pill action button. Variants map to the roles the widgets use: `neutral` (muted,
   // hover to ink — grocery's Clear/Keep), `danger` (muted, hover to danger — the pantry Out),
   // `danger-strong` (danger outline + text always — grocery's clear-confirm), `accent` (accent
-  // outline + text — the pantry Restock), `accent-fill` (muted at rest, fills accent on hover —
-  // the meal-planner's empty-slot Plan call-to-action). The shape, focus ring, and transition are
+  // outline + text — the pantry Restock). The shape, focus ring, and transition are
   // shared; the variant sets the colors (and the one-px padding differences the originals carried). On
   // coarse pointers (touch) the pill grows to a 44px min-height tap target with its label centered;
   // fine pointers (mouse) keep the compact pill.
@@ -15,7 +14,7 @@
     ariaLabel,
     children,
   }: {
-    variant?: "neutral" | "danger" | "danger-strong" | "accent" | "accent-fill";
+    variant?: "neutral" | "danger" | "danger-strong" | "accent";
     onclick: () => void;
     ariaLabel?: string;
     children: Snippet;
@@ -28,7 +27,6 @@
   class:danger={variant === "danger"}
   class:danger-strong={variant === "danger-strong"}
   class:accent={variant === "accent"}
-  class:accent-fill={variant === "accent-fill"}
   {onclick}
   aria-label={ariaLabel}
 >
@@ -88,11 +86,6 @@
   .pill.accent:active {
     background: color-mix(in oklch, var(--accent) 12%, transparent);
   }
-  .pill.accent-fill:active {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-ink);
-  }
   /* Hover treatments only where hover exists — on touch, :hover sticks after a tap and the
      pill appears frozen in its hover state until something else is tapped. */
   @media (hover: hover) {
@@ -110,12 +103,6 @@
     }
     .pill.accent:hover {
       background: color-mix(in oklch, var(--accent) 12%, transparent);
-    }
-    /* Muted at rest, fills accent on hover — a soft call-to-action (the empty-slot Plan pill). */
-    .pill.accent-fill:hover {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: var(--accent-ink);
     }
   }
 </style>

@@ -21,7 +21,13 @@ export interface RecipeReader {
   readonly reset: () => void;
 }
 
-/** Opens a recipe from a list row. Shows an error toast when the read fails. */
+/**
+ * Opens a recipe from a list row. Shows an error toast when the read fails.
+ *
+ * During the transition, the root element's `data-recipe-view` attribute is "in" when a recipe
+ * opens and "out" when it closes. A widget's CSS can use the attribute to animate opening and
+ * closing differently.
+ */
 export function useRecipeReader(app: App): RecipeReader {
   const client = useQueryClient();
   const [recipe, setRecipe] = useState<RecipeDetailData | null>(null);
@@ -42,7 +48,7 @@ export function useRecipeReader(app: App): RecipeReader {
     // update.
     viewTransition(() => {
       if (cancels.current === cancelsBefore) flushSync(() => setRecipe(next));
-    });
+    }, ["recipeView", next === null ? "out" : "in"]);
   }
 
   return {
