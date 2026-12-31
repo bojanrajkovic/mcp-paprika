@@ -16,17 +16,20 @@
 
 import type { OAuthError } from "@modelcontextprotocol/sdk/server/auth/errors.js";
 import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
+import { trace } from "@opentelemetry/api";
 import { Mutex } from "async-mutex";
 import { err, ok, okAsync, type Result, ResultAsync } from "neverthrow";
 import type { Logger } from "pino";
 
 import type { CacheError } from "../cache/disk-cache.js";
-import type { VerifiedIdentity } from "./allowlist.js";
+import type { AllowlistInput, VerifiedIdentity } from "./allowlist.js";
 import type { AuthCache } from "./disk.js";
 import type { OAuthToken } from "./types.js";
 
 import { SILENT_LOG } from "../utils/log.js";
+import { isStillAllowed } from "./allowlist.js";
 import { cacheUnavailable, OAuthTokenError } from "./errors.js";
+import { ATTR_AUTH_REASON } from "./telemetry.js";
 import {
   ACCESS_TOKEN_TTL_SECONDS,
   generateOpaqueToken,
@@ -67,6 +70,7 @@ export class TokenStore {
 
   constructor(
     private readonly _cache: AuthCache,
+    private readonly _allowlist: AllowlistInput,
     private readonly _now: () => number = () => nowSeconds(),
     private readonly log: Logger = SILENT_LOG,
   ) {}
@@ -77,6 +81,24 @@ export class TokenStore {
       logMessage: "token store cache failure",
       wireMessage: "token store unavailable",
     });
+  }
+
+  /**
+   * Returns the record if all of these are true, and null otherwise:
+   * - The token's kind is `kind`.
+   * - The token hasn't expired.
+   * - The token's owner is still on the allowlist.
+   */
+  private _usable(record: OAuthToken | null, kind: OAuthToken["kind"]): OAuthToken | null {
+    if (record === null || record.kind !== kind || record.expiresAt < this._now()) return null;
+    if (isStillAllowed(record.identity, this._allowlist)) return record;
+
+    trace.getActiveSpan()?.setAttribute(ATTR_AUTH_REASON, "identity_not_allowed");
+    this.log.info(
+      { tokenHash: record.tokenHash, sub: record.identity.sub },
+      "rejected a token because its owner is no longer on the allowlist",
+    );
+    return null;
   }
 
   /**
@@ -136,20 +158,16 @@ export class TokenStore {
    * Looks up an access token by its plaintext.
    *
    * Resolves with an AuthInfo shape suitable for use in @modelcontextprotocol/sdk
-   * authorization handshakes, or null if the token is missing, wrong kind,
-   * or expired.
-   *
-   * Does not flush on read — lazy eviction means expired tokens stay on disk
-   * until explicitly revoked or rotated away.
+   * authorization handshakes, or null if {@link _usable} rejects the token.
    */
   lookupAccessToken(plaintext: string): ResultAsync<AuthInfo | null, OAuthError> {
     const hash = hashTokenForStorage(plaintext);
     return this._cache.oauthTokens
       .get(hash)
       .mapErr((e) => this._storeUnavailable(e))
-      .map((record) => {
-        if (record === null || record.kind !== "access") return null;
-        if (record.expiresAt < this._now()) return null; // lazy eviction
+      .map((found) => {
+        const record = this._usable(found, "access");
+        if (record === null) return null;
 
         // record.resource may be "" when claude.ai didn't send a `resource` param.
         // new URL("") throws — only construct URL when present.
@@ -174,27 +192,21 @@ export class TokenStore {
    * Looks up a refresh token by its plaintext.
    *
    * Resolves with the full OAuthToken record (for scope/resource validation
-   * during rotation), or null if missing, wrong kind, or expired.
-   *
-   * Does not flush on read.
+   * during rotation), or null if {@link _usable} rejects the token.
    */
   lookupRefreshToken(plaintext: string): ResultAsync<OAuthToken | null, OAuthError> {
     const hash = hashTokenForStorage(plaintext);
     return this._cache.oauthTokens
       .get(hash)
       .mapErr((e) => this._storeUnavailable(e))
-      .map((record) => {
-        if (record === null || record.kind !== "refresh") return null;
-        if (record.expiresAt < this._now()) return null;
-        return record;
-      });
+      .map((record) => this._usable(record, "refresh"));
   }
 
   /**
    * Exchanges a refresh token for a new access + refresh pair.
    *
    * Validates:
-   * - Token exists and is not expired (errs invalid_grant if not)
+   * - {@link _usable} accepts the token (errs invalid_grant if not)
    * - Resource matches (RFC 8707; AC2.10) if supplied (errs invalid_target if not)
    * - Requested scopes are subset of granted (RFC 6749 §6; errs invalid_scope if not)
    *

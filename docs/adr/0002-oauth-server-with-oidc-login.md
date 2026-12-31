@@ -33,5 +33,5 @@ The server keeps logins in progress in memory, up to a limit. At the limit, it r
 - With an empty address list, every login shows the consent page.
 - Addresses must match exactly, including the port. If a local client uses a new port each time, its user always sees the consent page.
 - After a denial, we deliberately show our own page, although the OAuth standard says to redirect.
-- The allowlist is checked at login. Removing a user doesn't revoke the tokens that they already have.
+- The server checks the allowlist at login and each time a client uses a token. If the operator removes a user, that user loses access when the server restarts. If the operator adds the user back before the token expires, the token works again.
 - Someone who floods the server with logins can block new ones for a few minutes.

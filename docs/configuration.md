@@ -125,7 +125,7 @@ Set `MCP_ALLOWED_EMAILS`, `MCP_ALLOWED_SUBS`, or both. A person can log in if th
 - `if-present` also accepts an address if the provider doesn't include a verification status. This is the default for `auth0`.
 - `skip` accepts an address whether or not it's verified.
 
-**Removing a person from a list doesn't disconnect them.** The server checks the lists only when someone logs in.
+**To remove a person, take them off both lists and restart the server.** Their client then loses access. If you replace a person's ID with their email address, they have to log in again. A stricter `MCP_OIDC_EMAIL_VERIFIED_POLICY` applies only to new logins.
 
 ### Consent page
 

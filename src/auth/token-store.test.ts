@@ -16,12 +16,13 @@
  * old refresh invalidated immediately after successful rotation
  */
 
+import { InvalidGrantError } from "@modelcontextprotocol/sdk/server/auth/errors.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DiskClientRegistrationStore } from "./client-registration.js";
 import type { AuthCache } from "./disk.js";
 
-import { makeVerifiedIdentity } from "../../test/auth/__fixtures__/oauth-state.js";
+import { ALLOWLIST, makeVerifiedIdentity } from "../../test/auth/__fixtures__/oauth-state.js";
 import { useTempDir } from "../../test/support/disk-caches.js";
 import { SILENT_LOG } from "../utils/log.js";
 import { AuthCodeStore } from "./auth-code-store.js";
@@ -63,7 +64,7 @@ describe("TokenStore", () => {
     now = nowSeconds();
     const nowFn = vi.fn(() => now);
 
-    store = new TokenStore(cache, nowFn);
+    store = new TokenStore(cache, ALLOWLIST, nowFn);
 
     // Pre-register a client for tests that need it
     await clientStore.registerClient(makeWireRegistration());
@@ -107,7 +108,7 @@ describe("TokenStore", () => {
   describe("lookupAccessToken", () => {
     it("returns AuthInfo with identity in extra", async () => {
       const input = makeTokenStoreInput({
-        identity: { email: "alice@example.com", sub: "alice-sub", source: "email" as const },
+        identity: { email: "user@example.com", sub: "alice-sub", source: "email" as const },
       });
       const { access } = (await store.issueAccessRefreshPair(input))._unsafeUnwrap();
 
@@ -118,7 +119,7 @@ describe("TokenStore", () => {
       expect(result?.clientId).toBe(input.clientId);
       expect(result?.scopes).toEqual(["read", "write"]);
       expect(result?.expiresAt).toBe(now + ACCESS_TOKEN_TTL_SECONDS);
-      expect(result?.extra?.["email"]).toBe("alice@example.com");
+      expect(result?.extra?.["email"]).toBe("user@example.com");
       expect(result?.extra?.["sub"]).toBe("alice-sub");
       expect(result?.extra?.["source"]).toBe("email");
     });
@@ -499,7 +500,7 @@ describe("TokenStore", () => {
 
       // Simulate restart with fresh DiskCache and TokenStore on the same directory
       const cache2 = (await buildAuthCaches(tmp.dir()))._unsafeUnwrap();
-      const store2 = new TokenStore(cache2);
+      const store2 = new TokenStore(cache2, ALLOWLIST);
 
       // token should persist and lookup should work
       const result = (await store2.lookupAccessToken(access.plaintext))._unsafeUnwrap();
@@ -515,7 +516,7 @@ describe("TokenStore", () => {
 
       // Simulate restart with fresh DiskCache and TokenStore on the same directory
       const cache2 = (await buildAuthCaches(tmp.dir()))._unsafeUnwrap();
-      const store2 = new TokenStore(cache2);
+      const store2 = new TokenStore(cache2, ALLOWLIST);
 
       // refresh token should persist
       const found = (await store2.lookupRefreshToken(r1.plaintext))._unsafeUnwrap();
@@ -529,6 +530,20 @@ describe("TokenStore", () => {
         },
         () => expect.fail("expected ok"),
       );
+    });
+  });
+
+  describe("after the operator removes a person from the allowlist and restarts the server", () => {
+    it("rejects the person's access and refresh tokens", async () => {
+      const input = makeTokenStoreInput();
+      const { access, refresh } = (await store.issueAccessRefreshPair(input))._unsafeUnwrap();
+
+      const cache2 = (await buildAuthCaches(tmp.dir()))._unsafeUnwrap();
+      const store2 = new TokenStore(cache2, { emails: new Set(["someone-else@example.com"]), subs: new Set() });
+
+      expect((await store2.lookupAccessToken(access.plaintext))._unsafeUnwrap()).toBeNull();
+      const rotated = await store2.rotateRefresh(refresh.plaintext, input.clientId);
+      expect(rotated._unsafeUnwrapErr()).toBeInstanceOf(InvalidGrantError);
     });
   });
 

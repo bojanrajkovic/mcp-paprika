@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { ALLOWLIST } from "../../test/auth/__fixtures__/oauth-state.js";
 import { useTempDir } from "../../test/support/disk-caches.js";
 import { BRANDING, FAVICON_PATH } from "../utils/branding.js";
 import { SILENT_LOG } from "../utils/log.js";
@@ -23,7 +24,7 @@ describe("OAuth Metadata Customization", () => {
     cache = (await buildAuthCaches(tmp.dir()))._unsafeUnwrap();
 
     const clientStore = new DiskClientRegistrationStore(cache, "https://mcp.example.com", SILENT_LOG);
-    const tokenStore = new TokenStore(cache);
+    const tokenStore = new TokenStore(cache, ALLOWLIST);
     const authRequests = new AuthRequestStore();
     const authCodes = new AuthCodeStore();
 

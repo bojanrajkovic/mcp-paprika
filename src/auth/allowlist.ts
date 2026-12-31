@@ -1,9 +1,10 @@
 /**
  * Identity verification against allowlists with email_verified policy enforcement.
  *
- * Pure function — no I/O, no side effects. Returns Result<VerifiedIdentity, OAuthAllowlistDenialError>.
+ * The functions in this file are pure. `verifyIdentity` checks the identity from a new login, and
+ * `isStillAllowed` checks the identity saved with a token.
  *
- * Algorithm (email-precedence):
+ * `verifyIdentity` checks the email address before the `sub`:
  * 1. If email would be admitted (email in list AND policy allows), return with source=email
  * 2. Else if sub is in allowlist, return with source=sub, whatever the email policy says
  * 3. Else if email is in list but policy denies, return emailNotVerified error
@@ -92,4 +93,16 @@ export function verifyIdentity(
 
   // Step 5: Neither email nor sub admitted the identity
   return err(OAuthAllowlistDenialError.notAllowlisted(email ?? null, sub));
+}
+
+/**
+ * Returns whether the allowlist still includes someone who logged in earlier.
+ *
+ * If someone logged in by `sub` and the allowlist now includes only their email address, they have
+ * to log in again. The saved identity doesn't say whether the provider had verified that address,
+ * so this function can't trust it.
+ */
+export function isStillAllowed(identity: VerifiedIdentity, allowlist: AllowlistInput): boolean {
+  if (allowlist.subs.has(identity.sub)) return true;
+  return identity.source === "email" && identity.email !== null && allowlist.emails.has(identity.email);
 }

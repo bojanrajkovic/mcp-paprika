@@ -1,7 +1,7 @@
 import { errAsync } from "neverthrow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { makeAuthCodeState, makeAuthRequestState } from "../../test/auth/__fixtures__/oauth-state.js";
+import { ALLOWLIST, makeAuthCodeState, makeAuthRequestState } from "../../test/auth/__fixtures__/oauth-state.js";
 import { makeOAuthClient, makeOAuthToken } from "../../test/auth/__fixtures__/oauth.js";
 import { useTempDir } from "../../test/support/disk-caches.js";
 import { SILENT_LOG } from "../utils/log.js";
@@ -28,7 +28,7 @@ beforeEach(async () => {
   await tmp.setup();
   cache = (await buildAuthCaches(tmp.dir()))._unsafeUnwrap();
   clientStore = new DiskClientRegistrationStore(cache, "https://example.com", SILENT_LOG);
-  tokenStore = new TokenStore(cache);
+  tokenStore = new TokenStore(cache, ALLOWLIST);
 });
 
 afterEach(async () => {

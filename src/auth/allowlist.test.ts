@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { IdTokenPayload } from "./types.js";
 
-import { verifyIdentity } from "./allowlist.js";
+import { isStillAllowed, verifyIdentity } from "./allowlist.js";
 import { OAuthAllowlistDenialError } from "./errors.js";
 import { nowSeconds } from "./tokens.js";
 
@@ -240,5 +240,25 @@ describe("auth/allowlist: identity verification against email/sub lists", () => 
         () => expect.fail("Expected Ok but got Err"),
       );
     });
+  });
+});
+
+describe("isStillAllowed", () => {
+  const byEmail = { email: "user@example.com", sub: "sub-1", source: "email" } as const;
+  const bySub = { ...byEmail, source: "sub" } as const;
+  const listed = { emails: new Set(["user@example.com"]), subs: new Set(["sub-1"]) };
+  const emailOnly = { ...listed, subs: new Set<string>() };
+  const subOnly = { ...listed, emails: new Set<string>() };
+  const nobody = { emails: new Set<string>(), subs: new Set<string>() };
+
+  it.each([
+    { name: "logged in by email and is still listed by email", identity: byEmail, allowlist: emailOnly, allowed: true },
+    { name: "logged in by email and is now listed only by sub", identity: byEmail, allowlist: subOnly, allowed: true },
+    { name: "logged in by email and is on neither list", identity: byEmail, allowlist: nobody, allowed: false },
+    { name: "logged in by sub and is still listed by sub", identity: bySub, allowlist: subOnly, allowed: true },
+    { name: "logged in by sub and is now listed only by email", identity: bySub, allowlist: emailOnly, allowed: false },
+    { name: "logged in by sub and is on neither list", identity: bySub, allowlist: nobody, allowed: false },
+  ])("returns $allowed for a person who $name", ({ identity, allowlist, allowed }) => {
+    expect(isStillAllowed(identity, allowlist)).toBe(allowed);
   });
 });

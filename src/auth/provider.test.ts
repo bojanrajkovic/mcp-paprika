@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AuthCodeState } from "./types.js";
 
-import { makeAuthCodeState, makeVerifiedIdentity } from "../../test/auth/__fixtures__/oauth-state.js";
+import { ALLOWLIST, makeAuthCodeState, makeVerifiedIdentity } from "../../test/auth/__fixtures__/oauth-state.js";
 import { makeDefaultOidcStub, makeDiscoveryDoc } from "../../test/auth/__fixtures__/oidc-stub.js";
 import { useTempDir } from "../../test/support/disk-caches.js";
 import { useMswServer } from "../../test/support/msw.js";
@@ -67,7 +67,7 @@ describe("MintingOAuthServerProvider", () => {
     cache = (await buildAuthCaches(tmp.dir()))._unsafeUnwrap();
 
     clientStore = new DiskClientRegistrationStore(cache, "https://mcp.example.com", SILENT_LOG);
-    tokenStore = new TokenStore(cache);
+    tokenStore = new TokenStore(cache, ALLOWLIST);
     authRequests = new AuthRequestStore();
     authCodes = new AuthCodeStore();
     pendingAuthorizations = new PendingAuthorizationStore();
