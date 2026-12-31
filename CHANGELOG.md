@@ -1,5 +1,32 @@
 # Changelog
 
+## [2.1.0](https://github.com/bojanrajkovic/mcp-paprika/compare/v2.0.0...v2.1.0) (2026-12-31)
+
+
+### Features
+
+* **widgets:** build the menu widget with React and shadcn ([#712](https://github.com/bojanrajkovic/mcp-paprika/issues/712)) ([23bbf52](https://github.com/bojanrajkovic/mcp-paprika/commit/23bbf522ecdae226ddcf7b310affc1824988a058))
+* **widgets:** port the cooking view to React ([#716](https://github.com/bojanrajkovic/mcp-paprika/issues/716)) ([cb7ba3e](https://github.com/bojanrajkovic/mcp-paprika/commit/cb7ba3e6a70ac8915bc770c18261dd4eaf6185fe))
+* **widgets:** port the grocery and pantry checklists to React ([#714](https://github.com/bojanrajkovic/mcp-paprika/issues/714)) ([c51f695](https://github.com/bojanrajkovic/mcp-paprika/commit/c51f69560157e51601c6c609080c337c501d6266))
+* **widgets:** port the meal planner to React ([#715](https://github.com/bojanrajkovic/mcp-paprika/issues/715)) ([c5f24bb](https://github.com/bojanrajkovic/mcp-paprika/commit/c5f24bb71173225870ee1532dcc156fcf7838b80))
+* **widgets:** port the recipe browser to React ([#713](https://github.com/bojanrajkovic/mcp-paprika/issues/713)) ([1f6f418](https://github.com/bojanrajkovic/mcp-paprika/commit/1f6f418986b56451edc4398760dd5407246a5176))
+* **widgets:** show recipes as cards in the recipe browser ([#722](https://github.com/bojanrajkovic/mcp-paprika/issues/722)) ([948cd13](https://github.com/bojanrajkovic/mcp-paprika/commit/948cd13c1a0e4833cf99fc391c94a887861aaa02))
+
+
+### Bug Fixes
+
+* **deps:** update dependency @hono/mcp to v0.4.3 ([#726](https://github.com/bojanrajkovic/mcp-paprika/issues/726)) ([1401893](https://github.com/bojanrajkovic/mcp-paprika/commit/14018931d05aebe3b6e9aed9849bf7e4048e4394))
+* **deps:** update dependency @hono/mcp to v0.4.4 ([#740](https://github.com/bojanrajkovic/mcp-paprika/issues/740)) ([e5fabdf](https://github.com/bojanrajkovic/mcp-paprika/commit/e5fabdfa1e96820dceb0af248af9ebbf2ab3d85d))
+* **deps:** update dependency parse-duration to ^2.3.0 ([#710](https://github.com/bojanrajkovic/mcp-paprika/issues/710)) ([4d99c4d](https://github.com/bojanrajkovic/mcp-paprika/commit/4d99c4df3d9c8b58f144e4089558c9f60602c8a4))
+* disconnect people removed from the allowlist ([#739](https://github.com/bojanrajkovic/mcp-paprika/issues/739)) ([ef6039d](https://github.com/bojanrajkovic/mcp-paprika/commit/ef6039d66f2aa8bf694498160834cf1902cfc378))
+* **meal:** use the server's local date as today ([#721](https://github.com/bojanrajkovic/mcp-paprika/issues/721)) ([a93b7bd](https://github.com/bojanrajkovic/mcp-paprika/commit/a93b7bdc3deede2aeef8c15dcf53fda94f38def5))
+* **recipe:** sync trash and restore changes to the Paprika apps ([#732](https://github.com/bojanrajkovic/mcp-paprika/issues/732)) ([5dcd710](https://github.com/bojanrajkovic/mcp-paprika/commit/5dcd71045184aac8e448a92cbfc9222b930916ee))
+* stop a delete when nobody answers its confirmation ([#738](https://github.com/bojanrajkovic/mcp-paprika/issues/738)) ([b253417](https://github.com/bojanrajkovic/mcp-paprika/commit/b25341767670f8db51e89a0bc05359306860a301))
+* **widgets:** correct bugs that the Svelte widgets also had ([#718](https://github.com/bojanrajkovic/mcp-paprika/issues/718)) ([86c78d4](https://github.com/bojanrajkovic/mcp-paprika/commit/86c78d44bab02e10fe5bbe31645d7a2ace09e54e))
+* **widgets:** reword unclear messages ([#720](https://github.com/bojanrajkovic/mcp-paprika/issues/720)) ([393e164](https://github.com/bojanrajkovic/mcp-paprika/commit/393e1648f82c8f5b74bf44e49c0d150b043d55f3))
+* **widgets:** show ingredients as plain labels in cooking's Review tab ([#723](https://github.com/bojanrajkovic/mcp-paprika/issues/723)) ([4077882](https://github.com/bojanrajkovic/mcp-paprika/commit/4077882483d3414d23cc3abc742c29227e83bb28))
+* **widgets:** wait for changes to save before moving or clearing items ([#724](https://github.com/bojanrajkovic/mcp-paprika/issues/724)) ([5d5b2bd](https://github.com/bojanrajkovic/mcp-paprika/commit/5d5b2bd06a29bc009107c14e90d76f4bd8df4056))
+
 ## [2.0.0](https://github.com/bojanrajkovic/mcp-paprika/compare/v1.6.0...v2.0.0) (2026-12-29)
 
 
