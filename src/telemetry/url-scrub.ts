@@ -1,8 +1,8 @@
 // URL scrubbing at the span-export chokepoint.
 //
-// The attribute discipline (docs/telemetry.md) is enforceable at our own
-// recording sites, but the AUTO-instrumentations set URL attributes
-// themselves: @hono/otel exports `url.full` straight from the request
+// We control which attributes our own code records (see CLAUDE.md), but
+// the AUTO-instrumentations set URL attributes themselves.
+// @hono/otel exports `url.full` straight from the request
 // (`/oauth/callback?code=…&state=…` — live authorization codes), and the
 // undici instrumentation records `url.full`/`url.query` for every outbound
 // request (presigned credentials in user-supplied image URLs). Neither

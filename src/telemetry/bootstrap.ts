@@ -7,9 +7,10 @@
 //    transform application modules.
 // 2. stdio / npm-bin: `src/index.ts` declares this module as its FIRST static
 //    import. An npm bin script cannot carry node flags, and ESM links the whole
-//    static graph before evaluating, so the loader hook is inert here — which
-//    is fine: every configured instrumentation is diagnostics_channel- or
-//    perf-hooks-based and needs no module patching.
+//    static graph before evaluating, so the loader hook is inert here. The net
+//    instrumentation needs that hook to patch `net`, so stdio records no
+//    `tcp.connect` or `tls.connect` spans. The other instrumentations
+//    don't patch modules.
 //
 // ESM module caching makes the two paths idempotent: whichever loads first
 // evaluates; the other resolves to the cached instance.

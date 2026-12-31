@@ -6,12 +6,14 @@
 #   - Paprika Recipe Manager 3 installed (default /Applications, or set
 #     PAPRIKA_FRAMEWORK=/path/to/Paprika.framework)
 #   - Xcode command-line tools (swiftc, clang)
+#   - jq
 #
 # Usage:  bash scripts/recipe-hash-fixtures/run.sh
 # Then:   pnpm vitest run src/paprika/recipe-hash.test.ts
 #
-# A diff in the committed fixture module after running this = Paprika changed its
-# hash algorithm; computeRecipeHash (src/paprika/recipe-hash.ts) must be re-derived.
+# If the test fails, Paprika changed its hash algorithm, and computeRecipeHash
+# (src/paprika/recipe-hash.ts) needs the same change. Ignore the diff in the generated
+# file. README.md explains why.
 set -euo pipefail
 cd "$(dirname "$0")"
 repo_root="$(cd ../.. && pwd)"

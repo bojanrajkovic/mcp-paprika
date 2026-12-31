@@ -3,10 +3,9 @@ import { createHash } from "node:crypto";
 import type { Recipe } from "../domains/recipe/types.js";
 
 /**
- * Computes a content hash for a recipe, so that writes send a stable `hash` instead of
- * `""` (which forces the next sync to re-fetch the recipe to reconcile). The algorithm
- * comes from the shipped `Paprika.framework`'s `Recipe.hashValues` getter. The result
- * matches the app's hash (#167).
+ * Computes a recipe's content hash. Every write needs a new one, because the other Paprika
+ * apps download a recipe only when its hash changes. The algorithm comes from the shipped
+ * `Paprika.framework`'s `Recipe.hashValues` getter, and the result matches the app's hash.
  *
  * Algorithm:
  *

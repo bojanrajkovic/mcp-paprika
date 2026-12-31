@@ -188,9 +188,7 @@ Traces and metrics are **off by default** and activate when `OTEL_EXPORTER_OTLP_
 set. Configuration uses the [standard OTel environment variables](https://opentelemetry.io/docs/languages/sdk-configuration/)
 read by the SDK itself — nothing telemetry-related lives in the `MCP_*` or
 `PAPRIKA_*` namespaces. These variables may sit in the same `.env` file as the rest of the
-configuration. `OTEL_LOG_LEVEL` diagnostics go to stderr (never stdout — the stdio MCP
-wire). The full operator guide, including a local Grafana/collector stand-up, is
-[docs/telemetry.md](telemetry.md).
+configuration. See the [telemetry guide](telemetry.md).
 
 ## `.env` file
 
