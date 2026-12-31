@@ -3,6 +3,8 @@
 #
 # mitmproxy addon script for decoding Paprika API captures.
 # Prints a JSON summary of each request/response pair to stdout.
+# Use it only to look at traffic. To make a recording, use decode-to-har.py.
+# Copying values by hand from this script's output can change their types.
 #
 # Usage (against an existing capture file):
 #   mitmdump -nr /path/to/capture.mitm -s scripts/decode-capture.py

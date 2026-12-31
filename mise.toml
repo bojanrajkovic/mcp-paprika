@@ -1,4 +1,4 @@
 [tools]
-# Use the same Node.js version here, in the workflows, and in the Dockerfile.
+# The workflows read this Node.js version. Use the same one in the Dockerfile.
 node = "26.15.1"
 "npm:typescript-language-server" = "latest"

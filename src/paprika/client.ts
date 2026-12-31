@@ -266,6 +266,7 @@ function categoryToApiPayload(category: Readonly<Category>, deleted: boolean): R
   };
 }
 
+// Omits `notes` and `location_uid`, as the app does when it saves a pantry item.
 function pantryItemToApiPayload(item: Readonly<PantryItem>): Record<string, unknown> {
   return {
     uid: item.uid,
@@ -666,10 +667,10 @@ export class PaprikaClient {
    * both call it and return the result, so the wire payload and the locally-committed
    * recipe inherently carry the same hash.
    *
-   * Only the hard-delete tombstone (`deleted: true`) echoes the existing hash
-   * verbatim: Paprika validates `deleted` against the stored hash server-side (#125),
-   * and there is no content to re-hash. For every other write, including a move to or
-   * from the trash, this method computes a new hash.
+   * For a permanent delete (`deleted: true`), this method keeps the existing hash, as the
+   * app does. When we tried writes that included `deleted` against the live server, Paprika
+   * rejected made-up hashes (#125). For every other write, including a move to or from the
+   * trash, this method computes a new hash.
    */
   private stampContentHash(recipe: Readonly<Recipe>): Recipe {
     return recipe.deleted ? (recipe as Recipe) : { ...recipe, hash: computeRecipeHash(recipe) };
@@ -841,6 +842,7 @@ export class PaprikaClient {
       .andThen(() => this.notifySync());
   }
 
+  // Recipe writes pass "data.gz" as the filename and the others use "file", to match the app.
   private buildEntityFormData(payload: unknown, filename = "file"): FormData {
     const json = JSON.stringify(payload);
     const compressed = gzipSync(json);

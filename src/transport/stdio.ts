@@ -117,9 +117,8 @@ export async function startStdio(config: PaprikaConfig): Promise<TransportHandle
   // The single end-of-session point, latched: the stdin-EOF handler below and
   // the signal-driven handle.shutdown() can both reach it, and the session
   // must record exactly once. Under stdio, one session = the process
-  // lifetime (this server's answer to the semconv's open stdio-session-
-  // boundary question — see docs/telemetry.md); a SIGKILL loses the point,
-  // as it loses any final metric.
+  // lifetime, because the semconv doesn't say where a stdio session ends. A
+  // SIGKILL loses the point, as it loses any final metric.
   let sessionEnded = false;
   let loop: ReturnType<typeof startBackgroundSync> | null = null;
   const endSession = (): void => {

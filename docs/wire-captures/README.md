@@ -1,134 +1,36 @@
-# Wire Captures
+# Recorded API traffic
 
-Sanitized HAR 1.2 recordings of Paprika Cloud Sync API traffic, captured via
-mitmproxy against the macOS desktop client. Each HAR entry has a descriptive
-`comment` field naming the operation (e.g., "add recipe meal: (Not) Butter
-Chicken as Breakfast on 2026-05-26"). These captures are the literal
-request/response corpus; [`../wire-format.md`](../wire-format.md) explains why the
-formats are shaped the way they are and how the reconstruction stays honest.
+These files are recordings of the Paprika macOS app, in the HAR format (a JSON format for HTTP traffic). The tests use them as the reference for what Paprika sends and accepts. [Paprika's sync API](../wire-format.md) explains what we learned from them.
 
-## Files
+## Use a recording in a test
 
-| File                 | Entries | Covers                                                                                             |
-| -------------------- | ------- | -------------------------------------------------------------------------------------------------- |
-| `menus.har.json`     | 14      | Menu CRUD, menuitem CRUD, multi-day menus, cascade deletes                                         |
-| `meals.har.json`     | 8       | Recipe meals, freeform meals, type changes, add-menu-to-planner                                    |
-| `reference.har.json` | 16      | Sync status catalog, mealtypes, startup sync GETs (groceries/pantry/aisles)                        |
-| `writes.har.json`    | 31      | Recipe CRUD + hard-delete, photo upload/delete, category CRUD, pantry CRUD, grocery list/item CRUD |
+`pnpm generate:fixtures` turns each recording into a TypeScript module in `test/fixtures/wire-captures/`. A module exports two things:
 
-### Key wire format findings from `writes.har.json`
+- **`fixture(comment)`** returns the request and response from the entry with that `comment`. Each comment must be unique in its file.
+- **`handlers`** is a list of Mock Service Worker (MSW) handlers that return the recorded responses. If a test requests the same URL repeatedly, the handlers return that URL's responses in order and then repeat the last one.
 
-**Deletion semantics** differ by entity type and have two tiers. Recipes use `in_trash: true` on the full recipe object (soft-delete / move to trash), POSTed to the singular endpoint (`POST /api/v2/sync/recipe/{uid}/`). Permanent recipe deletion (empty trash) sets both `in_trash: true` and `deleted: true` on the same 27-field shape to the same singular endpoint. All other entities (pantry, grocery items/lists, categories, meals, menus, menuitems) use `deleted: true` on the entity body, POSTed to the collection endpoint.
+Use recordings to check schemas and request bodies. Write handlers by hand to test errors and timeouts.
 
-**Photo upload** is a three-step sequence: (1) POST the recipe to `/api/v2/sync/recipe/{recipe_uid}/` with `photo` and `photo_large` set to filenames and `photo_hash` set, (2) POST the photo metadata + binary to `/api/v2/sync/photo/{photo_uid}/`, (3) POST the recipe again to confirm. Deleting a photo POSTs a tombstone (`deleted: true`) to `/api/v2/sync/photo/{photo_uid}/`.
+## Add a recording
 
-**Grocery ingredient auto-creation:** when adding grocery items, the client also POSTs corresponding `GroceryIngredient` entries to `/api/v2/sync/groceryingredients/`. Ingredient records are created or upserted alongside their items rather than pre-existing in the catalog.
+You need a Mac with Paprika and mitmproxy, and you must trust mitmproxy's certificate. The `capture-paprika-wire-format` skill does these steps for you, or you can do them by hand:
 
-## Using in Tests
+1. Run `scripts/capture-api.sh`, use the app, and stop the script. Pass `--service` if the Mac isn't on Wi-Fi.
+2. List the recorded requests and their numbers:
 
-### Typed fixture access
+   ```bash
+   mitmdump -nr <capture.mitm> -s scripts/decode-to-har.py
+   ```
 
-The codegen (`pnpm generate:fixtures`) produces typed modules in
-`test/fixtures/wire-captures/`. Each module exports a `fixture()` function
-keyed by the HAR comment string, so accessing a nonexistent key is a compile
-error:
+3. Write a JSON file that maps each number to a comment, or to `"skip"` to leave the request out. The top of `decode-to-har.py` has an example.
+4. Create the recording:
 
-```typescript
-import { fixture } from "../../test/fixtures/wire-captures/meals.js";
+   ```bash
+   mitmdump -nr <capture.mitm> -s scripts/decode-to-har.py \
+     --set comments=<comments.json> --set out=docs/wire-captures/<name>.har.json
+   ```
 
-// Compile-time safe — "typo" would be a type error
-const f = fixture("add recipe meal: (Not) Butter Chicken as Breakfast on 2026-05-26");
+5. **Remove personal data by hand.** The script hides only the headers that contain credentials. Check every request and response body for email addresses, tokens, and other personal data, and shorten any image data.
+6. Run `pnpm generate:fixtures` and commit the recording with the generated files.
 
-f.method; // "POST"
-f.url; // "https://paprikaapp.com/api/v2/sync/meals/"
-f.status; // 200
-f.requestBody; // parsed JSON (the decoded multipart body)
-f.responseBody; // parsed JSON ({result: true})
-```
-
-### MSW handler replay
-
-Each module also exports `handlers`, an array of MSW `HttpHandler` objects
-generated from the HAR via `@msw/source/traffic`. Use with the project's
-`useMswServer()` helper:
-
-```typescript
-import { handlers as mealHandlers } from "../../test/fixtures/wire-captures/meals.js";
-import { useMswServer } from "../../test/support/msw.js";
-
-describe("meal planner tools", () => {
-  const server = useMswServer([...mealHandlers]);
-
-  it("creates a meal via the API", async () => {
-    // fetch("https://paprikaapp.com/api/v2/sync/meals/", { method: "POST" })
-    // will return {result: true} from the HAR recording
-  });
-});
-```
-
-The handlers replay responses in order: the first request to a matching URL gets
-the first recorded response, the second gets the second, and so on. After
-exhausting recorded responses, the last one repeats.
-
-### Extracting wire shapes for schema design
-
-The fixtures contain real Paprika API wire shapes. When implementing a new
-entity type, use the captures as ground truth for field names, types, and
-formats:
-
-```typescript
-import { fixture } from "../../test/fixtures/wire-captures/meals.js";
-
-const f = fixture("add recipe meal: (Not) Butter Chicken as Breakfast on 2026-05-26");
-const body = f.requestBody as Array<Record<string, unknown>>;
-const meal = body[0]!;
-
-// meal is the real wire shape:
-// { uid, recipe_uid, name, date, type, type_uid, order_flag, deleted }
-//
-// Use this to design Zod schemas (MealSchema, MealStoredSchema)
-// and TypeScript types (Meal, MealUid) following existing patterns
-// in src/domains/meal/types.ts (UID brands like MealUid live in the
-// domain's ids.ts leaf).
-```
-
-## Choosing fixtures vs. hand-rolled factories
-
-Both the HAR fixtures and hand-rolled factories have their place. Pick by what the
-test needs:
-
-| Scenario                                         | Use                                             |
-| ------------------------------------------------ | ----------------------------------------------- |
-| Testing specific error paths (401, 500, timeout) | Hand-rolled MSW handlers (need precise control) |
-| Testing schema parsing against real API shapes   | HAR fixtures (ground truth)                     |
-| Integration tests for new entity CRUD            | HAR fixtures + `useMswServer([...handlers])`    |
-| Property-based tests on data transforms          | Hand-rolled factories with fast-check           |
-| Validating hand-rolled fixtures haven't drifted  | Wire-shape comparison tests (HAR as oracle)     |
-
-## Regenerating Fixtures
-
-After editing or adding HAR files:
-
-```bash
-pnpm generate:fixtures
-```
-
-This reads all `docs/wire-captures/*.har.json` and regenerates TypeScript
-modules in `test/fixtures/wire-captures/`. The generated files should be
-committed (they're what tests import).
-
-## Adding New Captures
-
-Use the `capture-paprika-wire-format` skill (in `.claude/skills/`) which
-orchestrates the full pipeline: mitmproxy setup, Paprika UI automation via
-computer-use, decode, sanitize, HAR conversion, and fixture generation.
-
-Or manually:
-
-1. Capture traffic with `scripts/capture-api.sh`
-2. Survey flows: `mitmdump -nr <file> -s scripts/decode-to-har.py`
-3. Write a `<capture>.comments.json` sidecar mapping each flow index to a descriptive comment string (or `"skip"` to drop noise like `/sync/status/`)
-4. Emit the sanitized HAR: `mitmdump -nr <file> -s scripts/decode-to-har.py --set comments=<json> --set out=docs/wire-captures/<entity>.har.json`. The script handles decompression, credential redaction, host normalization, and (critically) preserves native JSON value types byte-equivalently
-5. Run `pnpm generate:fixtures`
-
-`scripts/decode-capture.py` still exists for ad-hoc inspection (it prints decoded JSON to stdout per flow). Don't use it as the basis for hand-constructing HAR entries; that path produced the `export_time` / `original_type` wire-format bugs that `decode-to-har.py` exists to prevent.
+Never write an entry by hand or let a model rewrite one. If a number becomes a string, for example, the tests check the code against data that Paprika never sent.

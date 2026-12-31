@@ -18,7 +18,11 @@ import { mcpServerOperationDuration } from "./instruments.js";
 import { startTimer } from "./scope.js";
 import { ATTR_MCP_METHOD_NAME, ATTR_RPC_RESPONSE_STATUS_CODE } from "./semconv.js";
 
-/** These record at their own chokepoints (`kernel/tool.ts`, `shared/resources.ts`), with richer attributes. */
+/**
+ * `kernel/tool.ts` and `shared/resources.ts` record the duration of these methods, with more
+ * attributes. If the SDK rejects a request before that code runs, such as a call to an unknown
+ * tool, the request's duration is missing from the metric.
+ */
 const CHOKEPOINT_METHODS: ReadonlySet<string> = new Set<ClientRequest["method"]>(["tools/call", "resources/read"]);
 
 /**
