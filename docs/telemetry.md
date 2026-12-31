@@ -27,7 +27,7 @@ Check three things in a deployment:
 
 - **Set `OTEL_PROPAGATORS=none` under HTTP.** MCP clients send a trace ID, but they send their own spans somewhere else. Without this setting, each trace refers to a parent span that your collector never receives. The Kubernetes manifest already sets it.
 - **Your metrics backend must accept native histograms,** which OpenTelemetry calls exponential histograms.
-- **Give the server time to stop.** At the end of a shutdown, it spends up to 5 seconds sending its last data. In Kubernetes, set `terminationGracePeriodSeconds` to at least 15 seconds more than `MCP_HTTP_SHUTDOWN_DRAIN`.
+- **Give the server time to stop.** At the end of a shutdown, it spends up to 5 seconds sending its last data. In Kubernetes, [allow for that in `terminationGracePeriodSeconds`](deployment.md#when-something-goes-wrong).
 
 If telemetry fails to start, the server logs a warning and runs without it.
 
@@ -45,7 +45,7 @@ Telemetry never includes email addresses, login subjects, or tokens, and the ser
 
 A few results can be misleading:
 
-- **`client.address` is your proxy's address** unless you set [`MCP_TRUST_PROXY=true`](oauth-configuration.md#trust-proxy).
+- **`client.address` is your proxy's address** unless you set [`MCP_TRUST_PROXY=true`](configuration.md#behind-a-proxy).
 - **`mcp_paprika.client.connections` counts every connection since the server started.** For the sessions that are open now, use `mcp_paprika.sessions.active`. The server records that metric only under HTTP.
 - **For `initialize`, `tools/list`, and similar requests, the server records a duration but doesn't create a span.** Methods that the server doesn't know appear as `_OTHER`.
 - **Some requests have no recorded duration.** Examples are a call to an unknown tool, a request with an invalid session, and a cancelled `tools/list`.

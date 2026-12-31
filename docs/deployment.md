@@ -1,157 +1,111 @@
-# Deployment (HTTP transport)
+# Run the server over HTTP
 
-The published container image defaults to `MCP_TRANSPORT=http`, so a container run
-needs the same OAuth environment that [quick-start-http.md](quick-start-http.md) walks
-through: `MCP_PUBLIC_URL`, an OIDC preset (or discovery URL), upstream client
-credentials, and a non-empty allowlist. Without those, the server exits during config
-validation. With OAuth built in, the remaining concerns are TLS termination and, if you
-want them, network-layer controls.
+Run the server over HTTP to use it from claude.ai, the Claude app on your phone, or any other remote client. You need:
 
-## Pull and run
+- **A public `https://` address.** The server uses plain HTTP, so put a proxy with a TLS certificate in front of it.
+- **An account with a login provider,** such as Google. The server uses the provider to check who's connecting.
 
-Pull the published image (multi-arch: `linux/amd64`, `linux/arm64`):
+The examples use `https://mcp.example.com` as the public address.
 
-```bash
-docker pull ghcr.io/bojanrajkovic/mcp-paprika:latest
+## 1. Register the server with your login provider
 
-docker run --rm \
-  -e PAPRIKA_EMAIL=you@example.com \
-  -e PAPRIKA_PASSWORD=your-password \
-  -e TZ=America/New_York \
-  -e MCP_PUBLIC_URL=https://mcp.example.com \
-  -e MCP_OIDC_PRESET=google \
-  -e MCP_OIDC_CLIENT_ID=123456789-abc.apps.googleusercontent.com \
-  -e MCP_OIDC_CLIENT_SECRET=GOCSPX-... \
-  -e MCP_ALLOWED_EMAILS=you@example.com \
-  -v "$(pwd)/data:/data" \
-  -p 3000:3000 \
-  ghcr.io/bojanrajkovic/mcp-paprika:latest
-```
+Create an OAuth client for a web application in your provider's console. For Google, that's [APIs & Services → Credentials](https://console.cloud.google.com/apis/credentials).
 
-Set `TZ` to your time zone, because the server uses it to determine today's date.
+Set its redirect URI to exactly `https://mcp.example.com/oauth/callback`. Then copy the client ID and the client secret.
 
-Contributors building from source can run `docker build -t mcp-paprika:dev .` and
-substitute `mcp-paprika:dev` for the image reference.
+## 2. Start the server
 
-## Verify the image before running it
-
-The image is signed with [sigstore/cosign](https://github.com/sigstore/cosign) keyless
-OIDC and ships SLSA build provenance plus an SPDX SBOM as OCI attestations. Verify both
-before running in untrusted environments; [releasing.md](https://github.com/bojanrajkovic/mcp-paprika/blob/main/docs/releasing.md#verifying-a-published-image)
-has the exact `gh attestation verify` and `cosign verify` commands, along with the
-cosign 2.5+ version requirement.
-
-## Data persistence
-
-The HTTP-mode image binds on `0.0.0.0:3000` and persists the disk cache and vector
-index under `/data`, the documented mount point. Both `/data` sub-directories
-(`config/`, `cache/`) are pre-created with `nonroot` (UID 65532) ownership in the image.
-A named volume inherits that ownership when Docker first populates it, so writes work out
-of the box. A bind mount is different: the host directory is layered over `/data` and
-hides the image-created dirs, so a host directory owned by root (or by your user) stays
-unwritable by UID 65532 until you chown it.
-
-If you bind-mount a host directory you created as root, pre-chown it:
-
-```bash
-mkdir -p ./data && sudo chown -R 65532:65532 ./data
-```
-
-Or use a named volume, where Docker handles ownership automatically:
-
-```bash
-docker run --rm \
-  -e PAPRIKA_EMAIL=... -e PAPRIKA_PASSWORD=... \
-  -v mcp-paprika-data:/data \
-  -p 3000:3000 \
-  ghcr.io/bojanrajkovic/mcp-paprika:latest
-```
-
-## Smoke test (stdio)
-
-For a one-shot check that the image launches, with no OAuth and no remote clients,
-override the transport to `stdio`. This turns the container into a CLI process that
-speaks MCP on stdin/stdout, so the port mapping goes unused:
-
-```bash
-docker run --rm -i \
-  -e MCP_TRANSPORT=stdio \
-  -e PAPRIKA_EMAIL=you@example.com \
-  -e PAPRIKA_PASSWORD=your-password \
-  -v "$(pwd)/data:/data" \
-  ghcr.io/bojanrajkovic/mcp-paprika:latest
-```
-
-The image also declares a `HEALTHCHECK` that hits `GET /healthz`:
-
-```bash
-docker inspect --format '{{.State.Health.Status}}' <container>
-# → healthy
-```
-
-## TLS termination
-
-TLS is required: `MCP_PUBLIC_URL` must be `https://`, and OAuth requires encrypted
-connections end to end. Three approaches:
-
-- **Reverse proxy with TLS** (nginx / Caddy): terminates TLS, passes `X-Forwarded-For`
-  (required for rate limiting; pair it with `MCP_TRUST_PROXY=true`), and forwards to the
-  container on a private port.
-- **Cloudflare Tunnel:** no inbound port exposed; Cloudflare terminates TLS. Pairs well
-  with Cloudflare Access for an extra authentication layer. Set `MCP_TRUST_PROXY=true` and
-  `MCP_CLIENT_IP_HEADER=cf-connecting-ip`.
-- **Tailscale Funnel:** exposes the server publicly over HTTPS with a Tailscale-managed
-  cert and no inbound port to open, the homelab-friendly way to give claude.ai a
-  reachable `MCP_PUBLIC_URL`. Set `MCP_TRUST_PROXY=true`, since Funnel forwards the
-  client address. (Plain Tailscale Serve keeps the service on your tailnet, which a
-  remote client like claude.ai can't reach.)
-
-OAuth provides the authentication controls; the reverse proxy provides TLS, rate
-limiting, and any network-level restrictions the deployment requires.
-
-## Docker Compose
+This Docker Compose file uses Google. For another provider, see [Login settings](configuration.md#login).
 
 ```yaml
 services:
   mcp-paprika:
     image: ghcr.io/bojanrajkovic/mcp-paprika:latest
     environment:
-      MCP_TRANSPORT: http
+      PAPRIKA_EMAIL: you@example.com
+      PAPRIKA_PASSWORD: "<your Paprika password>"
+      TZ: America/New_York
       MCP_PUBLIC_URL: https://mcp.example.com
       MCP_OIDC_PRESET: google
-      MCP_OIDC_CLIENT_ID: "<your-client-id>"
-      MCP_OIDC_CLIENT_SECRET: "<your-client-secret>"
-      MCP_ALLOWED_EMAILS: "you@example.com"
-      PAPRIKA_EMAIL: "you@example.com"
-      PAPRIKA_PASSWORD: "<your-paprika-password>"
-      TZ: America/New_York
+      MCP_OIDC_CLIENT_ID: "<client ID>"
+      MCP_OIDC_CLIENT_SECRET: "<client secret>"
+      MCP_ALLOWED_EMAILS: you@example.com
+      MCP_TRUST_PROXY: "true"
     volumes:
       - mcp-paprika-data:/data
     ports:
       - "127.0.0.1:3000:3000"
+    restart: unless-stopped
 
 volumes:
   mcp-paprika-data:
 ```
 
-For Kubernetes, the [`k8s/`](https://github.com/bojanrajkovic/mcp-paprika/tree/main/k8s) kustomization is a ready-made manifest set; its
-README covers the secret, PVC, and ingress wiring.
+- **Keep the `/data` volume.** The server stores its copy of your library and the clients' logins there. Without the volume, everyone has to connect again after each restart.
+- **If you use a folder from the host instead of a volume,** run `sudo chown -R 65532:65532 <folder>` first. The container runs as user 65532, which can't write to a folder that it doesn't own.
+- **To check that the image came from this repository,** see [Verifying a published image](releasing.md#verifying-a-published-image).
 
-## Kubernetes operational notes
+You can also run the server without a container. Set `MCP_TRANSPORT=http` and the same variables, and then run `npx -y @bojanrajkovic/mcp-paprika`.
 
-Two non-obvious constraints when running the HTTP image in Kubernetes:
+## 3. Put a proxy in front of it
 
-- **`Recreate`, not `RollingUpdate`.** The disk cache and vector index live on a single
-  `ReadWriteOnce` `/data` PVC, which two pods cannot co-mount, so the Deployment must use
-  `strategy: Recreate` — the old pod is torn down before the new one starts. There is no
-  rolling overlap and no canary: a bad or un-startable image is a **full outage**, not a
-  degraded-but-up service. Roll a new image with
-  `kubectl -n <namespace> set image deployment/mcp-paprika mcp-paprika=<image>` and watch the
-  single pod come up before assuming success.
-- **Only rejected credentials stop startup.** If Paprika refuses the email or password, the
-  server exits, so a pod in `CrashLoopBackOff` with `paprika authentication` in its log needs
-  its Secret fixed. Any other login failure (a timeout, an outage, throttling) logs
-  `paprika login failed; starting on cached data`, and the pod comes up on whatever `/data`
-  holds, logging in again later. A Ready pod therefore doesn't prove Paprika is reachable:
-  check the log for that line after a rollout. Nor does it prove a changed password is right,
-  because a [cached token](configuration.md#logging-in-to-paprika) skips the login.
+Configure the proxy to send requests for your public address to port 3000, and to pass the client's IP address in a header. See [Behind a proxy](configuration.md#behind-a-proxy).
+
+**Don't add a login to the proxy.** Chat clients can't get past it, and the server already has its own login.
+
+| Proxy             | Notes                                                                                                                       |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| nginx or Caddy    | You need an open port and a certificate. Caddy gets the certificate for you.                                                |
+| Cloudflare Tunnel | You don't need an open port. Set `MCP_CLIENT_IP_HEADER=cf-connecting-ip`.                                                   |
+| Tailscale Funnel  | You don't need an open port. Tailscale Serve isn't enough, because only devices on your own Tailscale network can reach it. |
+
+Then check the public address. The command should print the value of `MCP_PUBLIC_URL`:
+
+```bash
+curl -sf https://mcp.example.com/.well-known/oauth-authorization-server | jq -r .issuer
+```
+
+## 4. Connect a client
+
+In claude.ai, open Settings → Connectors, and add a custom connector with the address `https://mcp.example.com/mcp`.
+
+The server first shows a page with the address that will receive access to your recipes. Click Allow, and then log in with your provider. To skip that page for Claude, see [Consent page](configuration.md#consent-page).
+
+## Kubernetes
+
+The [`k8s/`](../k8s) folder has manifests to start from. Register the server with your login provider first, as in step 1.
+
+1. In `30-deployment.yaml`, replace `<tag>`, `<public-host>`, and `<time-zone>`.
+2. In `10-pvc.yaml`, replace `<storage-class>`.
+3. Create the Secret, and then apply the rest with the commands below.
+4. Create an ingress that sends requests to the `mcp-paprika` Service on port 80. `50-ingress.example.tailscale-funnel.yaml` is an example for Tailscale. Then set `MCP_TRUST_PROXY` to `"true"` in `30-deployment.yaml`, and apply the folder again.
+
+```bash
+kubectl apply -f k8s/00-namespace.yaml
+
+kubectl -n mcp-paprika create secret generic mcp-paprika \
+  --from-literal=PAPRIKA_EMAIL='you@example.com' \
+  --from-literal=PAPRIKA_PASSWORD='...' \
+  --from-literal=MCP_OIDC_CLIENT_ID='...' \
+  --from-literal=MCP_OIDC_CLIENT_SECRET='...' \
+  --from-literal=MCP_ALLOWED_EMAILS='you@example.com'
+
+kubectl apply -k k8s/
+kubectl -n mcp-paprika rollout status deploy/mcp-paprika
+```
+
+- **Run only one replica.** Two servers that write to the same `/data` would damage each other's files. To prevent that, the `Recreate` strategy stops the old pod before it starts the new one, so every update causes a short outage.
+- **To update, change the image tag and apply the folder again.** Watch the rollout. If the new image doesn't start, the server stays down.
+- **`kubectl delete -k k8s/` also deletes your data.** It deletes the namespace, and Kubernetes then deletes the Secret and the volume claim in that namespace.
+
+## When something goes wrong
+
+- **The server exits at startup.** Check the log for the reason. The usual causes are:
+  - An invalid setting
+  - A wrong Paprika password
+  - A login provider that the server can't reach
+  - A `/data` folder that the server can't write to
+- **The server is running, but the data is old.** Look for `paprika login failed; starting on cached data` in the log. The health check doesn't contact Paprika, so a healthy container can still have old data.
+- **A client has to log in again.** After a restart, check that `/data` is on a volume that survives the restart. A login also expires if nobody uses it for 30 days.
+- **An update interrupts requests.** Kubernetes kills the pod after `terminationGracePeriodSeconds`. Set it to more than `MCP_HTTP_SHUTDOWN_DRAIN` plus 15 seconds. The server needs those 15 seconds to close connections and send its last traces.
+- **The container is unhealthy under stdio.** The image's health check works only over HTTP.

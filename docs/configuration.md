@@ -1,246 +1,178 @@
 # Configuration
 
-mcp-paprika resolves each setting from the first of these that defines it:
+The server reads its settings from environment variables. You can also put them in a `.env` file in the [config directory](#files-and-directories), one `NAME=value` on each line. If a setting is in both places, the server uses the environment variable.
 
-1. **The process environment** (highest priority)
-2. **A `.env` file** in the config directory (see [`.env` file](#env-file))
-3. **The built-in default**
+If a setting is invalid, the server lists what's wrong and exits.
 
-Releases before 2.0 also read a `config.json` from the config directory. That file is
-no longer read: if it exists, the server stops at boot and names the file, so a stale
-setting can't be silently ignored. Move each setting to its environment variable
-(listed below) in `.env`, then delete `config.json`.
+## Core settings
 
-The HTTP transport and its OAuth layer have their own config references:
-[http-transport.md](http-transport.md) for binding, host/origin allowlists, and
-graceful shutdown; [oauth-configuration.md](oauth-configuration.md) for OIDC
-providers, the user allowlist, and the consent gate. This page covers everything
-common to both transports.
+| Variable                   | Default    | Description                                                                                    |
+| -------------------------- | ---------- | ---------------------------------------------------------------------------------------------- |
+| `PAPRIKA_EMAIL`            | (required) | Your Paprika account's email address                                                           |
+| `PAPRIKA_PASSWORD`         | (required) | Your Paprika account's password                                                                |
+| `MCP_TRANSPORT`            | `stdio`    | `stdio` for a client on the same computer, or `http` for [remote clients](deployment.md)       |
+| `TZ`                       | system     | Your time zone, such as `America/New_York`                                                     |
+| `PAPRIKA_PHOTO_FILE_ROOTS` | (none)     | Folders that `upload_recipe_photo` can read images from, as absolute paths separated by commas |
 
-## Environment variables
+**Set `TZ` when you run the server in a container.** Containers use UTC by default, and the UTC date changes during the evening in the US. Without `TZ`, the server logs an evening meal on the next day.
 
-### Core
+`PAPRIKA_PHOTO_FILE_ROOTS` works only under stdio. Over HTTP, it would let remote clients read files from the server's disk, so the server exits at startup if you set it.
 
-| Variable                          | Required | Default   | Description                                                           |
-| --------------------------------- | -------- | --------- | --------------------------------------------------------------------- |
-| `PAPRIKA_EMAIL`                   | Yes      | —         | Paprika account email                                                 |
-| `PAPRIKA_PASSWORD`                | Yes      | —         | Paprika account password                                              |
-| `PAPRIKA_REQUEST_TIMEOUT`         | No       | `"12s"`   | Per-attempt timeout for each Paprika request, login included          |
-| `PAPRIKA_SYNC_INTERVAL`           | No       | `"15m"`   | Background sync polling interval                                      |
-| `PAPRIKA_SYNC_ENABLED`            | No       | `true`    | Enable background sync                                                |
-| `PAPRIKA_SYNC_PENDING_WRITE_TTL`  | No       | `"60s"`   | How long a local write is shielded from sync reconciliation           |
-| `PAPRIKA_SYNC_RECIPE_CONCURRENCY` | No       | `5`       | Concurrent recipe fetches during sync (see note below)                |
-| `PAPRIKA_SYNC_BOOT_TIMEOUT`       | No       | `"10s"`   | HTTP only: how long startup waits for the first sync (see below)      |
-| `PAPRIKA_PHOTO_FILE_ROOTS`        | No       | —         | stdio only: directories `upload_recipe_photo` may read files from     |
-| `TZ`                              | No       | system    | Your time zone, such as `America/New_York` (see below)                |
-| `MCP_TRANSPORT`                   | No       | `"stdio"` | Transport mode: `"stdio"` (CLI clients) or `"http"` (Streamable HTTP) |
+## Sync
 
-Some tools default to today's date, such as the ones that log a meal and open the meal
-planner. The server uses `TZ` to determine that date. Containers run in UTC by default,
-so set `TZ` when you run the server in one. Otherwise, the server uses tomorrow's date
-during the evening in the US.
+| Variable                          | Default | Description                                                                                               |
+| --------------------------------- | ------- | --------------------------------------------------------------------------------------------------------- |
+| `PAPRIKA_SYNC_ENABLED`            | `true`  | Whether to keep syncing in the background                                                                 |
+| `PAPRIKA_SYNC_INTERVAL`           | `15m`   | Time between syncs, at least `1s`                                                                         |
+| `PAPRIKA_SYNC_BOOT_TIMEOUT`       | `10s`   | How long startup waits for the first sync over HTTP                                                       |
+| `PAPRIKA_REQUEST_TIMEOUT`         | `12s`   | Time limit for each request to Paprika, at least `1s`. The limit for photo uploads is at least 60 seconds |
+| `PAPRIKA_SYNC_RECIPE_CONCURRENCY` | `5`     | How many recipes to download at once                                                                      |
+| `PAPRIKA_SYNC_PENDING_WRITE_TTL`  | `60s`   | How long sync keeps your change to an item while Paprika still returns the old version                    |
 
-When `MCP_TRANSPORT=http`, see [http-transport.md](http-transport.md) and
-[oauth-configuration.md](oauth-configuration.md) for the `MCP_HTTP_*`, `MCP_OIDC_*`,
-`MCP_ALLOWED_*`, and `MCP_OAUTH_*` variables.
-
-### Logging
-
-| Variable               | Required | Default  | Description                                                                      |
-| ---------------------- | -------- | -------- | -------------------------------------------------------------------------------- |
-| `MCP_LOG_LEVEL`        | No       | `"info"` | Log level: `trace`, `debug`, `info`, `warn`, `error`, `fatal`                    |
-| `MCP_LOG_NOTIFY_LEVEL` | No       | `"warn"` | Minimum level forwarded to connected MCP clients                                 |
-| `MCP_LOG_PRETTY`       | No       | `"auto"` | Pretty-print: `true`, `false`, or `"auto"` (pretty for stdio TTY, JSON for HTTP) |
-| `MCP_LOG_FILE`         | No       | —        | Override default log file path (stdio non-TTY only)                              |
-
-### AI features (optional)
-
-Semantic search (`discover_recipes`) and recipe photo generation (`generate_recipe_photo`)
-share one set of OpenAI-compatible credentials.
-
-| Variable            | Required | Default | Description                                             |
-| ------------------- | -------- | ------- | ------------------------------------------------------- |
-| `OPENAI_BASE_URL`   | No       | —       | Base URL of any OpenAI-compatible provider, up to `/v1` |
-| `OPENAI_API_KEY`    | No       | —       | That provider's API key                                 |
-| `EMBEDDING_MODEL`   | No       | —       | Embedding model; setting it turns on semantic search    |
-| `IMAGE_GEN_ENABLED` | No       | `false` | Set `true` to turn on photo generation                  |
-
-- **Semantic search** turns on when `EMBEDDING_MODEL` is set. Without it,
-  `discover_recipes` returns a "not configured" error, and the server logs
-  `semantic search disabled` on startup. [embedding-providers.md](embedding-providers.md)
-  covers provider choices (Ollama, OpenAI, OpenRouter) with worked examples.
-- **Photo generation** turns on when `IMAGE_GEN_ENABLED` is `true`. It's off by default
-  because providers bill for each image. While photo generation is off,
-  `generate_recipe_photo` returns a "not configured" error. The provider must accept
-  OpenRouter's model IDs and return images from chat completions in OpenRouter's format.
-  You choose the **model in each `generate_recipe_photo` call**, not in config.
-
-Both features need `OPENAI_BASE_URL` and `OPENAI_API_KEY`. The server stops at boot if a
-feature is on and either variable is missing. The URL must start with `http://` or
-`https://`.
-
-Releases before 2.0 used `IMAGE_GEN_API_KEY`, `IMAGE_GEN_BASE_URL`, and
-`IMAGE_GEN_REUSE_EMBEDDINGS_CREDS` for photo generation. If any of them is set, the
-server stops at boot with an error that explains what to use instead.
-
-### Duration format
-
-`PAPRIKA_SYNC_INTERVAL`, `PAPRIKA_SYNC_PENDING_WRITE_TTL`, and `MCP_HTTP_SHUTDOWN_DRAIN`
-take a duration in Go's format: one or more number-and-unit pairs, with no spaces.
-
-- Units: `ns`, `us` (or `µs`/`μs`), `ms`, `s`, `m`, and `h`. There's no day unit, as in Go; write `168h` for a week
-- Examples: `15m`, `1h30m`, `500ms`, `1.5h`, `.5h`, `168h`
-- `0` means zero (off, for the pending-write TTL and the shutdown drain)
-- At most `596h`, because Node's timers can't wait longer
-- The sync interval must be at least `1s`
-
-Any other bare number (`900`, `900000`) is rejected at boot, because it doesn't say
-whether it means seconds, minutes, or milliseconds. So are ISO 8601 (`PT15M`) and
-phrases like `15 minutes`.
-
-### Sync enabled format
-
-`PAPRIKA_SYNC_ENABLED` accepts `"true"`, `"false"`, `"1"`, or `"0"`.
-
-### Recipe fetch concurrency
-
-The first sync after a cold start fetches each recipe individually (`listRecipes`, then
-one `getRecipe` per recipe), throttled by a concurrency bulkhead.
-`PAPRIKA_SYNC_RECIPE_CONCURRENCY` (default `5`) sets that limit. For most libraries the
-default is plenty; a few hundred recipes reconcile in a second or two. If you have a
-very large library and want a faster cold start, raise it, but **reliability is the
-tradeoff**: high concurrency against a single origin makes rate-limiting (HTTP 429) and
-circuit-breaker trips more likely. Values above `20` are allowed but log a startup
-warning. The retry and circuit-breaker stack still protects you; tune conservatively.
-
-If Paprika rate-limits a cold start partway through, the recipes that arrived are kept,
-and sync retries the rest after a short delay rather than waiting `PAPRIKA_SYNC_INTERVAL`.
-
-### Startup and slow Paprika responses
-
-Paprika occasionally holds a request open for a minute or more before answering (often
-with HTTP 429).
-
-Under stdio this doesn't delay startup: the server connects and lists its tools straight
-from the on-disk cache, then logs in and syncs in the background. Until that first sync
-finishes, tools answer from the cache, or "not yet synced" if there is none. Rejected
-credentials still end the process.
-
-- `PAPRIKA_REQUEST_TIMEOUT` (default `12s`) aborts any single request attempt, login
-  included, that takes longer. The abort is retried like any other network error. Photo
-  uploads get at least 60s.
-- `PAPRIKA_SYNC_BOOT_TIMEOUT` (default `10s`) applies to HTTP only, which logs in and syncs
-  before it listens. It caps how long startup waits for the first sync; past it, the server
-  starts on cached data and the sync finishes in the background. `0s` never waits.
+- **The server starts even if Paprika is slow.** Under stdio, the server connects to the client first and syncs in the background. Over HTTP, it logs in to Paprika first and then waits for the sync, but only for `PAPRIKA_SYNC_BOOT_TIMEOUT`. A slow login can add about a minute. Until the first sync finishes, tools use the data from the last run.
+- **Raise the recipe concurrency only for a very large library.** The first sync is faster, but Paprika is more likely to reject requests. Above 20, the server logs a warning.
 
 ### Logging in to Paprika
 
-Paprika throttles its login endpoint, so the server logs in as rarely as it can:
+Paprika limits how often you can log in, so the server saves its login token and reuses it after a restart.
 
-- The bearer token is cached in `paprika-token.json` in the cache directory (mode `0600`,
-  keyed by a hash of the account email) and reused across restarts. An expired token is
-  replaced on the first HTTP 401. Your password is never written.
-- While there is a cached token, a wrong password isn't caught at startup. It shows up when
-  the token expires and the next login is refused. To check a new password right away, delete
-  the file and restart.
-- After a failed login, requests fail fast with the same error for a while instead of trying
-  again: 5 minutes when Paprika is throttling logins, 15 minutes for rejected credentials,
-  30 seconds for anything else, such as a timeout or an outage.
-- Rejected credentials stop the server at startup. After any other login failure it starts on
-  cached data and logs in later.
-- If throttling makes the first sync fail, the server retries it as soon as the 5 minutes are
-  up. With `PAPRIKA_SYNC_ENABLED=false` it also keeps retrying a failed first sync, for any
-  reason, until one succeeds, and then stops syncing.
+- **To test a new password, delete `paprika-token.json` from the cache directory and restart.** Otherwise, the server keeps using the saved token, and you won't see that the password is wrong until the token expires.
+- **After a failed login, the server waits before it tries again:**
+  - 5 minutes if Paprika is limiting logins
+  - 15 minutes if the password was wrong
+  - 30 seconds after any other failure
+- **If the password is wrong, the server exits at startup.** After any other login failure, the server starts with the data from the last run.
 
-### Photo uploads from local files
+## AI features (optional)
 
-`upload_recipe_photo` can read an image straight from disk with `source: { path }`, for
-stdio deployments where the server shares a filesystem with the agent (for example, a
-sandboxed agent container that receives chat attachments). It is off unless
-`PAPRIKA_PHOTO_FILE_ROOTS` lists the allowed directories, comma-separated like the other
-list settings. The file's real path, after symlinks, must sit under one of them, and the
-10 MB image cap applies. The setting is stdio-only: with `MCP_TRANSPORT=http` the server
-refuses to start, because a remote caller must never be able to read the server's disk.
+Semantic search finds recipes from a description, such as "something cozy for a rainy day". Photo generation makes pictures of recipes. Both are off by default, and both use the same provider and key.
+
+| Variable            | Default | Description                                               |
+| ------------------- | ------- | --------------------------------------------------------- |
+| `OPENAI_BASE_URL`   | (none)  | The base URL of an OpenAI-compatible API, including `/v1` |
+| `OPENAI_API_KEY`    | (none)  | The provider's API key                                    |
+| `EMBEDDING_MODEL`   | (none)  | The embedding model. Setting it turns on semantic search  |
+| `IMAGE_GEN_ENABLED` | `false` | `true` turns on photo generation                          |
+
+If you turn on either feature without the URL and the key, the server exits at startup.
+
+[OpenRouter](https://openrouter.ai/) supports both features:
+
+```bash
+OPENAI_BASE_URL=https://openrouter.ai/api/v1
+OPENAI_API_KEY=sk-or-v1-...
+EMBEDDING_MODEL=openai/text-embedding-3-small
+IMAGE_GEN_ENABLED=true
+```
+
+[Ollama](https://ollama.com/) runs semantic search on your own computer for free, but it can't generate photos. Run `ollama pull nomic-embed-text` first. The key can be any text, but it can't be empty.
+
+```bash
+OPENAI_BASE_URL=http://localhost:11434/v1
+OPENAI_API_KEY=ollama
+EMBEDDING_MODEL=nomic-embed-text
+```
+
+- **Providers charge for each photo that they generate.**
+- **For photo generation, the provider must support OpenRouter's image format and model names.**
+- **If you change `EMBEDDING_MODEL`, the server rebuilds the search index.** To do that, it sends every recipe to the provider again.
+
+## HTTP
+
+These settings apply only when `MCP_TRANSPORT=http`. [Run the server over HTTP](deployment.md) explains how to set it up.
+
+| Variable                  | Default   | Description                                                                                    |
+| ------------------------- | --------- | ---------------------------------------------------------------------------------------------- |
+| `MCP_HTTP_HOST`           | `0.0.0.0` | Address to listen on                                                                           |
+| `MCP_HTTP_PORT`           | `3000`    | Port to listen on                                                                              |
+| `MCP_ALLOWED_HOSTS`       | (any)     | `Host` headers to accept, separated by commas                                                  |
+| `MCP_ALLOWED_ORIGINS`     | (any)     | `Origin` headers to accept, separated by commas                                                |
+| `MCP_HTTP_SHUTDOWN_DRAIN` | `5s`      | How long the server keeps accepting requests after it receives `SIGTERM`                       |
+| `MCP_WIDGET_PREVIEW`      | `false`   | Adds a page for developing widgets. It doesn't need a login, so never turn it on in production |
+
+- **Set `MCP_ALLOWED_HOSTS` if no proxy in front of the server checks the `Host` header.** The setting prevents DNS rebinding, an attack in which a hostile website points its own domain at your server. Include the port if clients send one, such as `mcp.example.com:8443`.
+- **If you set `MCP_ALLOWED_ORIGINS`, the server rejects command-line clients,** because they don't send an `Origin` header.
+
+## Login
+
+The server sends people to an OpenID Connect provider to log in. Like the settings in the previous section, these apply only over HTTP.
+
+| Variable                         | Default                | Description                                                                       |
+| -------------------------------- | ---------------------- | --------------------------------------------------------------------------------- |
+| `MCP_PUBLIC_URL`                 | (required)             | The server's public address, starting with `https://`                             |
+| `MCP_OIDC_PRESET`                | (none)                 | `google`, `entra`, `okta`, `auth0`, or `keycloak`                                 |
+| `MCP_OIDC_DISCOVERY_URL`         | (none)                 | The provider's `/.well-known/openid-configuration` address                        |
+| `MCP_OIDC_CLIENT_ID`             | (required)             | The client ID from the provider                                                   |
+| `MCP_OIDC_CLIENT_SECRET`         | (required)             | The client secret from the provider                                               |
+| `MCP_ALLOWED_EMAILS`             | (none)                 | Email addresses that can use the server, separated by commas                      |
+| `MCP_ALLOWED_SUBS`               | (none)                 | The provider's IDs (`sub`) for people who can use the server, separated by commas |
+| `MCP_OAUTH_REDIRECT_ALLOWLIST`   | (none)                 | Clients that can skip the [consent page](#consent-page), separated by commas      |
+| `MCP_TRUST_PROXY`                | `false`                | Whether to read the client's IP address from a [proxy's header](#behind-a-proxy)  |
+| `MCP_CLIENT_IP_HEADER`           | `x-forwarded-for`      | The header that contains the client's IP address                                  |
+| `MCP_OIDC_EMAIL_VERIFIED_POLICY` | `strict`               | Whether an email address must be verified                                         |
+| `MCP_OIDC_SCOPES`                | `openid,email,profile` | Scopes to request. Your list replaces the default. Logins fail without `openid`   |
+| `MCP_OIDC_ALLOWED_ALGS`          | `RS256`                | Signing algorithms to accept. The `keycloak` preset also accepts `ES256`          |
+
+**Choosing a provider:** Google needs only the preset. The other presets also need `MCP_OIDC_DISCOVERY_URL`, because the address is different for each organization. For any other provider, set only `MCP_OIDC_DISCOVERY_URL`. The server requests that address at startup and exits if the request fails.
+
+### Who can log in
+
+Set `MCP_ALLOWED_EMAILS`, `MCP_ALLOWED_SUBS`, or both. A person can log in if they're on either list. Write each email address exactly as the provider sends it, because uppercase and lowercase letters must match.
+
+`MCP_OIDC_EMAIL_VERIFIED_POLICY` applies to the email list:
+
+- `strict` accepts an address only if the provider says that it's verified.
+- `if-present` also accepts an address if the provider doesn't include a verification status. This is the default for `auth0`.
+- `skip` accepts an address whether or not it's verified.
+
+**Removing a person from a list doesn't disconnect them.** The server checks the lists only when someone logs in.
+
+### Consent page
+
+Any client can register with the server, including a hostile one. Someone could send you a login link that gives their client access to your recipes. To prevent this, the server shows a page with the address that will receive access. The page appears before the login.
+
+To skip the page for clients that you trust, list their addresses in `MCP_OAUTH_REDIRECT_ALLOWLIST`. For Claude, use `https://claude.ai,https://claude.com`. Each address must match exactly, including the port, and must use `https://` unless it's on your own computer.
+
+### Behind a proxy
+
+The server lets each IP address register 10 clients an hour. Behind a proxy, every client seems to have the proxy's address, so they all share that limit. Set `MCP_TRUST_PROXY=true` to use the address that the proxy reports.
+
+**Leave it `false` without a proxy.** Otherwise, clients could send a false address and avoid the limit.
+
+The server reads the last address in the header, because a client can fake the earlier ones. If there are several proxies, use a header that only the outermost one sets:
+
+| Outermost proxy                | `MCP_CLIENT_IP_HEADER` |
+| ------------------------------ | ---------------------- |
+| nginx, Caddy, Tailscale Funnel | leave unset            |
+| Cloudflare                     | `cf-connecting-ip`     |
+| Fly.io                         | `fly-client-ip`        |
 
 ## Logging
 
-The server uses structured [pino](https://getpino.io/) logging. In stdio mode, logs go
-to stderr (TTY) or a file (non-TTY) to keep stdout clean for the MCP wire format. In
-HTTP mode, logs go to stdout as raw JSON.
+| Variable         | Default | Description                                                |
+| ---------------- | ------- | ---------------------------------------------------------- |
+| `MCP_LOG_LEVEL`  | `info`  | `trace`, `debug`, `info`, `warn`, `error`, or `fatal`      |
+| `MCP_LOG_PRETTY` | `auto`  | Under stdio, `false` writes JSON instead of formatted text |
+| `MCP_LOG_FILE`   | (none)  | Where to write the log file under stdio                    |
 
-Every JSON record carries `level` as a lowercase name (`info`, `warn`, ...),
-`service: "mcp-paprika"`, and the `component` that logged it. Records logged inside a
-span also carry `trace_id` and `span_id`. The HTTP access-log record (`http request`)
-carries `http_method`, `path`, `http_status`, and `duration_ms`.
+Over HTTP, the server writes JSON logs to stdout. Under stdio, the server uses stdout for messages to the client, so it writes logs to stderr in a terminal and to a file otherwise.
 
-`MCP_LOG_PRETTY=auto` (the default) uses pino-pretty for all stdio output, both TTY (to
-stderr) and non-TTY (to the log file). HTTP transport always emits raw JSON to stdout
-regardless of this setting. `MCP_LOG_FILE` overrides the default file path used in
-stdio non-TTY mode; the default is `<log-dir>/mcp-paprika.log`.
+For traces and metrics, see [Telemetry](telemetry.md).
 
-Records at or above `MCP_LOG_NOTIFY_LEVEL` (default `warn`) are forwarded to connected
-MCP clients as logging messages.
+## Files and directories
 
-## Telemetry (OpenTelemetry)
+| Directory | Linux                        | macOS                               | Windows                            |
+| --------- | ---------------------------- | ----------------------------------- | ---------------------------------- |
+| Config    | `~/.config/mcp-paprika`      | `~/Library/Preferences/mcp-paprika` | `%APPDATA%\mcp-paprika\Config`     |
+| Cache     | `~/.cache/mcp-paprika`       | `~/Library/Caches/mcp-paprika`      | `%LOCALAPPDATA%\mcp-paprika\Cache` |
+| Logs      | `~/.local/state/mcp-paprika` | `~/Library/Logs/mcp-paprika`        | `%LOCALAPPDATA%\mcp-paprika\Log`   |
 
-Traces and metrics are **off by default** and activate when `OTEL_EXPORTER_OTLP_ENDPOINT`
-(or a signal-specific `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` / `…_METRICS_ENDPOINT`) is
-set. Configuration uses the [standard OTel environment variables](https://opentelemetry.io/docs/languages/sdk-configuration/)
-read by the SDK itself — nothing telemetry-related lives in the `MCP_*` or
-`PAPRIKA_*` namespaces. These variables may sit in the same `.env` file as the rest of the
-configuration. See the [telemetry guide](telemetry.md).
+On every system, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, and `XDG_STATE_HOME` replace the part of the path before `mcp-paprika`.
 
-## `.env` file
+The cache directory contains the server's copy of your Paprika library, the search index, and the login token for Paprika. Over HTTP, it also contains the clients' logins, so everyone has to connect again if you delete it.
 
-Place a `.env` file in the config directory (see [Config directory location](#config-directory-location)) to keep settings out of your shell or your MCP client's config. One `NAME=value` per line. A stdio (local CLI) setup:
+## Durations
 
-```bash
-PAPRIKA_EMAIL=you@example.com
-PAPRIKA_PASSWORD=your-password
-PAPRIKA_SYNC_INTERVAL=15m
+Write a duration as numbers with units, such as `15m`, `1h30m`, or `500ms`. The units are `ms`, `s`, `m`, and `h`. There's no unit for days, so write `168h` for a week. The longest duration is `596h`.
 
-# Optional: AI features. Both use the same provider.
-OPENAI_BASE_URL=https://openrouter.ai/api/v1
-OPENAI_API_KEY=sk-or-...
-# Semantic search (discover_recipes):
-EMBEDDING_MODEL=openai/text-embedding-3-small
-# Uncomment to turn on photo generation (generate_recipe_photo). Providers bill for each image.
-# IMAGE_GEN_ENABLED=true
-```
-
-The same variables work for HTTP; [quick-start-http.md](quick-start-http.md) shows the
-full HTTP + OAuth set.
-
-## Config directory location
-
-[env-paths](https://github.com/sindresorhus/env-paths) determines the config directory
-from the app name `mcp-paprika`:
-
-| Platform | Path                                                              |
-| -------- | ----------------------------------------------------------------- |
-| Linux    | `$XDG_CONFIG_HOME/mcp-paprika` (default: `~/.config/mcp-paprika`) |
-| macOS    | `~/Library/Preferences/mcp-paprika`                               |
-| Windows  | `%APPDATA%\mcp-paprika`                                           |
-
-## Cache directory
-
-The disk cache (synced recipes and the vector index) lives in a separate cache
-directory:
-
-| Platform | Path                                                            |
-| -------- | --------------------------------------------------------------- |
-| Linux    | `$XDG_CACHE_HOME/mcp-paprika` (default: `~/.cache/mcp-paprika`) |
-| macOS    | `~/Library/Caches/mcp-paprika`                                  |
-| Windows  | `%LOCALAPPDATA%\mcp-paprika\Cache`                              |
-
-## Error messages
-
-If configuration is invalid, the server exits with a message like:
-
-```
-Configuration validation failed:
-  - paprika.email: String must contain at least 1 character(s) (set via PAPRIKA_EMAIL)
-  - paprika.password: String must contain at least 1 character(s) (set via PAPRIKA_PASSWORD)
-```
-
-The parenthetical hints tell you which env var to set.
+Every number except `0` needs a unit.
