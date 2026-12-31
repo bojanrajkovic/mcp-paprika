@@ -21,8 +21,9 @@ import type { EntityStore } from "./store.js";
  * start from the old copy in memory and undo the change in Paprika.
  *
  * `DiskCache` keeps an unwritten item in its buffer, and the next flush writes it. If a
- * file can't be deleted, a later sync tries again. After a restart, the first sync
- * downloads any change that isn't on disk.
+ * file can't be deleted, a later sync tries again. Recipe sync checks only the recipes in
+ * memory, so it tries again only after a restart loads the leftover file. The first sync
+ * after a restart also downloads any change that isn't on disk.
  *
  * {@link CommitCache} describes the cache by its methods, and the caller passes the
  * `finish` step, so this file doesn't import `src/cache` or `src/paprika`.
@@ -32,7 +33,7 @@ import type { EntityStore } from "./store.js";
 export const DISK_WRITE_FAILED =
   "disk cache write failed; the change is in memory, and a later save or sync will update the disk";
 
-/** The cache surface the protocol drives — structural, so `DiskCache`, `RecipeDiskCache`, or a test fake all conform. */
+/** The cache methods that a save uses. `DiskCache` and the test fakes both have them. */
 export interface CommitCache<T, E> {
   put(item: T): ResultAsyncType<void, E>;
   remove(key: string): ResultAsyncType<void, E>;

@@ -1,18 +1,16 @@
-import { readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { CategoryUid, RecipeUid } from "./ids.js";
 
 import { makeCategory, makeRecipe } from "../../../test/domains/recipe/__fixtures__/recipes.js";
-import { makeCache, makeRecipeCache, useTempDir } from "../../../test/support/disk-caches.js";
+import { makeCache, useTempDir } from "../../../test/support/disk-caches.js";
 import { makeKernelInfra } from "../../../test/support/kernel-harness.js";
 import { getText, makeTestServer } from "../../../test/support/tool-test-utils.js";
 import { registeredModules } from "../../kernel/registry.js";
 import { categoryDiskDescriptor } from "./category/types.js";
 import { RecipeStore } from "./store.js";
+import { recipeDiskDescriptor } from "./types.js";
 // Side-effect: populate the kernel module registry so `registeredModules()` finds recipe.
 import "../../kernel/modules.generated.js";
 
@@ -45,10 +43,10 @@ afterEach(async () => {
   await tmp.teardown();
 });
 
-describe("RecipeDiskCache cold-start persistence integration", () => {
+describe("recipe cache after a restart", () => {
   describe("Write-Flush-Restart-Hydrate round-trip", () => {
     it("persists recipes to disk and reloads them from a cold-start cache instance", async () => {
-      const cache1 = makeRecipeCache(tmp.dir());
+      const cache1 = makeCache(tmp.dir(), recipeDiskDescriptor);
       await cache1.init();
 
       const recipe1 = makeRecipe({
@@ -78,7 +76,7 @@ describe("RecipeDiskCache cold-start persistence integration", () => {
       expect((await cache1.get(recipe2.uid))._unsafeUnwrap()).toEqual(recipe2);
 
       // Simulate restart
-      const cache2 = makeRecipeCache(tmp.dir());
+      const cache2 = makeCache(tmp.dir(), recipeDiskDescriptor);
       await cache2.init();
 
       expect((await cache2.get(recipe1.uid))._unsafeUnwrap()).toEqual(recipe1);
@@ -91,7 +89,7 @@ describe("RecipeDiskCache cold-start persistence integration", () => {
     });
 
     it("hydrates a RecipeStore from the cold-start cache using the production pattern", async () => {
-      const cache1 = makeRecipeCache(tmp.dir());
+      const cache1 = makeCache(tmp.dir(), recipeDiskDescriptor);
       await cache1.init();
 
       const recipe1 = makeRecipe({ uid: "recipe-soup-1" as RecipeUid, name: "Tomato Soup" });
@@ -101,7 +99,7 @@ describe("RecipeDiskCache cold-start persistence integration", () => {
       await cache1.put(recipe2);
       await cache1.flush();
 
-      const cache2 = makeRecipeCache(tmp.dir());
+      const cache2 = makeCache(tmp.dir(), recipeDiskDescriptor);
       await cache2.init();
 
       const store = new RecipeStore();
@@ -141,60 +139,9 @@ describe("RecipeDiskCache cold-start persistence integration", () => {
     });
   });
 
-  describe("Diff detection after cold start", () => {
-    it("reports no changes when data is unchanged after cold start", async () => {
-      const cache1 = makeRecipeCache(tmp.dir());
-      await cache1.init();
-      const recipe1 = makeRecipe({ uid: "recipe-1" as RecipeUid, name: "Recipe 1" });
-      await cache1.put(recipe1);
-      await cache1.flush();
-
-      const cache2 = makeRecipeCache(tmp.dir());
-      await cache2.init();
-
-      const diff = cache2.diff([{ uid: recipe1.uid, hash: recipe1.hash }])._unsafeUnwrap();
-      expect(diff.added).toEqual([]);
-      expect(diff.changed).toEqual([]);
-      expect(diff.removed).toEqual([]);
-    });
-
-    it("detects changed recipes after cold start", async () => {
-      const cache1 = makeRecipeCache(tmp.dir());
-      await cache1.init();
-      // Hash gets captured from recipe.hash at put time
-      const recipe1 = makeRecipe({ uid: "recipe-1" as RecipeUid, name: "Recipe 1", hash: "hash-old" });
-      await cache1.put(recipe1);
-      await cache1.flush();
-
-      const cache2 = makeRecipeCache(tmp.dir());
-      await cache2.init();
-
-      const diff = cache2.diff([{ uid: recipe1.uid, hash: "hash-new" }])._unsafeUnwrap();
-      expect(diff.added).toEqual([]);
-      expect(diff.changed).toContain(recipe1.uid);
-      expect(diff.removed).toEqual([]);
-    });
-
-    it("detects removed recipes after cold start", async () => {
-      const cache1 = makeRecipeCache(tmp.dir());
-      await cache1.init();
-      const recipe1 = makeRecipe({ uid: "recipe-1" as RecipeUid, name: "Recipe 1" });
-      await cache1.put(recipe1);
-      await cache1.flush();
-
-      const cache2 = makeRecipeCache(tmp.dir());
-      await cache2.init();
-
-      const diff = cache2.diff([])._unsafeUnwrap();
-      expect(diff.added).toEqual([]);
-      expect(diff.changed).toEqual([]);
-      expect(diff.removed).toContain(recipe1.uid);
-    });
-  });
-
   describe("Tools work against hydrated store", () => {
     it("search_recipes works after cold-start hydration through the kernel recipe module", async () => {
-      const cache1 = makeRecipeCache(tmp.dir());
+      const cache1 = makeCache(tmp.dir(), recipeDiskDescriptor);
       await cache1.init();
 
       const recipe1 = makeRecipe({
@@ -223,7 +170,7 @@ describe("RecipeDiskCache cold-start persistence integration", () => {
     });
 
     it("search_recipes finds recipes by ingredient after cold start", async () => {
-      const cache1 = makeRecipeCache(tmp.dir());
+      const cache1 = makeCache(tmp.dir(), recipeDiskDescriptor);
       await cache1.init();
 
       const recipe1 = makeRecipe({
@@ -250,64 +197,9 @@ describe("RecipeDiskCache cold-start persistence integration", () => {
     });
   });
 
-  describe("Pre-v1.3.0 cache layout", () => {
-    it("boots cleanly from a cache dir holding a root-level unified index.json: blobs hydrate, the root file is ignored, and the hash index cold-resyncs", async () => {
-      // The shape a cache last written by ≤ v1.2.0 has: recipe blobs in
-      // recipes/<uid>.json, the old unified index at the cache root, and no
-      // recipes/index.json. The unified-index migration is gone; this layout
-      // must take the ordinary missing-index path (empty hash map → the next
-      // diff classifies everything as added) with the root file left inert.
-      const seed = makeRecipeCache(tmp.dir());
-      await seed.init();
-      const recipe = makeRecipe({ uid: "recipe-legacy-1" as RecipeUid, name: "Legacy Era", hash: "hash-1" });
-      await seed.put(recipe);
-      await seed.flush();
-      const rootIndex = JSON.stringify({ recipes: { "recipe-legacy-1": "hash-1" } });
-      await writeFile(join(tmp.dir(), "index.json"), rootIndex);
-      await rm(join(tmp.dir(), "recipes", "index.json"));
-
-      const cache = makeRecipeCache(tmp.dir());
-      (await cache.init())._unsafeUnwrap();
-
-      expect((await cache.get(recipe.uid))._unsafeUnwrap()).toEqual(recipe);
-      const diff = cache.diff([{ uid: recipe.uid, hash: recipe.hash }])._unsafeUnwrap();
-      expect(diff.added).toContain(recipe.uid);
-      expect(await readFile(join(tmp.dir(), "index.json"), "utf-8")).toBe(rootIndex);
-    });
-  });
-
-  describe("Corruption recovery", () => {
-    it("recovers gracefully when the recipes index is corrupted", async () => {
-      // Initialize once so the recipes/ subdir exists, then corrupt its index.
-      const seed = makeRecipeCache(tmp.dir());
-      await seed.init();
-      await writeFile(join(tmp.dir(), "recipes", "index.json"), "this is not valid json {[}");
-
-      const cache = makeRecipeCache(tmp.dir());
-      await cache.init();
-
-      const recipe = makeRecipe({ uid: "recipe-test" as RecipeUid, name: "Test Recipe" });
-      await cache.put(recipe);
-      await cache.flush();
-
-      expect((await cache.get(recipe.uid))._unsafeUnwrap()).toEqual(recipe);
-    });
-
-    it("handles a missing recipes index gracefully (first run)", async () => {
-      const cache = makeRecipeCache(tmp.dir());
-      await cache.init();
-
-      const recipe = makeRecipe({ uid: "recipe-first-run" as RecipeUid, name: "First Run Recipe" });
-      await cache.put(recipe);
-      await cache.flush();
-
-      expect((await cache.get(recipe.uid))._unsafeUnwrap()).toEqual(recipe);
-    });
-  });
-
   describe("Full end-to-end persistence scenario", () => {
     it("handles a complete write-flush-restart-modify cycle", async () => {
-      const cache1 = makeRecipeCache(tmp.dir());
+      const cache1 = makeCache(tmp.dir(), recipeDiskDescriptor);
       await cache1.init();
       const recipe1 = makeRecipe({
         uid: "recipe-evolving" as RecipeUid,
@@ -317,7 +209,7 @@ describe("RecipeDiskCache cold-start persistence integration", () => {
       await cache1.put(recipe1);
       await cache1.flush();
 
-      const cache2 = makeRecipeCache(tmp.dir());
+      const cache2 = makeCache(tmp.dir(), recipeDiskDescriptor);
       await cache2.init();
       const recipe1Updated = makeRecipe({
         uid: "recipe-evolving" as RecipeUid,
@@ -327,7 +219,7 @@ describe("RecipeDiskCache cold-start persistence integration", () => {
       await cache2.put(recipe1Updated);
       await cache2.flush();
 
-      const cache3 = makeRecipeCache(tmp.dir());
+      const cache3 = makeCache(tmp.dir(), recipeDiskDescriptor);
       await cache3.init();
       const final = (await cache3.get(recipe1.uid))._unsafeUnwrap();
       expect(final).toEqual(recipe1Updated);
@@ -336,7 +228,7 @@ describe("RecipeDiskCache cold-start persistence integration", () => {
     });
 
     it("preserves all recipe data fields after round-trip", async () => {
-      const cache1 = makeRecipeCache(tmp.dir());
+      const cache1 = makeCache(tmp.dir(), recipeDiskDescriptor);
       await cache1.init();
       const originalRecipe = makeRecipe({
         uid: "recipe-full-data" as RecipeUid,
@@ -356,7 +248,7 @@ describe("RecipeDiskCache cold-start persistence integration", () => {
       await cache1.put(originalRecipe);
       await cache1.flush();
 
-      const cache2 = makeRecipeCache(tmp.dir());
+      const cache2 = makeCache(tmp.dir(), recipeDiskDescriptor);
       await cache2.init();
       const retrieved = (await cache2.get(originalRecipe.uid))._unsafeUnwrap();
 

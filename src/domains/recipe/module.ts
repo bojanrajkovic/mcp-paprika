@@ -23,7 +23,6 @@ import { unwrapAtBoot } from "../../utils/errors.js";
 import { toMessage } from "../../utils/log.js";
 import { CategoryStore } from "./category/store.js";
 import { categoryDiskDescriptor } from "./category/types.js";
-import { RecipeDiskCache } from "./disk.js";
 import { PhotoUidSchema } from "./ids.js";
 import { GENERATED_MAX_FULL_EDGE, normalizePhoto, sha256Hex } from "./photo-helpers.js";
 import { PhotoStore } from "./photo/store.js";
@@ -51,6 +50,7 @@ import { restoreRecipeTool } from "./tools/restore.js";
 import { searchRecipesTool } from "./tools/search.js";
 import { trashRecipeTool } from "./tools/trash.js";
 import { updateRecipeTool } from "./tools/update.js";
+import { recipeDiskDescriptor } from "./types.js";
 
 declare module "../../kernel/registry.js" {
   interface DomainRegistry {
@@ -58,14 +58,10 @@ declare module "../../kernel/registry.js" {
   }
 }
 
-/**
- * One store + cache pair for one of recipe's three owned entities. Recipes carry
- * the bespoke `RecipeDiskCache` (the uid→hash index that powers diff-and-fetch);
- * categories and photos use the plain `DiskCache`.
- */
-interface RecipeEntitySlice<Store, Cache> {
+/** One store + cache pair for one of recipe's three owned entities. */
+interface RecipeEntitySlice<Store, Item> {
   readonly store: Store;
-  readonly cache: Cache;
+  readonly cache: DiskCache<Item>;
 }
 
 /**
@@ -74,9 +70,9 @@ interface RecipeEntitySlice<Store, Cache> {
  * module and NO dependency on either.
  */
 export interface RecipeState {
-  readonly recipe: RecipeEntitySlice<RecipeStore, RecipeDiskCache>;
-  readonly category: RecipeEntitySlice<CategoryStore, DiskCache<Category>>;
-  readonly photo: RecipeEntitySlice<PhotoStore, DiskCache<Photo>>;
+  readonly recipe: RecipeEntitySlice<RecipeStore, Recipe>;
+  readonly category: RecipeEntitySlice<CategoryStore, Category>;
+  readonly photo: RecipeEntitySlice<PhotoStore, Photo>;
 }
 
 /**
@@ -118,19 +114,15 @@ register(
       const log: Logger = infra.log;
       const pendingWriteTtlMs = resolvePendingWriteTtl(infra.config);
 
-      // Three stores + three caches. Recipes use the bespoke RecipeDiskCache
-      // (carries the uid→hash diff index); categories + photos use plain DiskCache.
-      // Disk is flat: each cache's subdir is `<cacheDir>/recipes` | `/categories` |
-      // `/photos` (the cache is un-namespaced, so there is no migration).
-      //
-      // Each store is hydrated from its cache so tools work on a warm restart before
-      // the first sync completes. Recipe is the load-bearing one: it syncs by DIFF, so
-      // an unchanged warm cache fetches nothing — without hydrating here the recipe
-      // store would stay empty until a recipe changed remotely. Recipe hydrates via
-      // per-item `set` + the separate `markSynced()` (gating recipe tools); categories
-      // and photos use the shared `hydrateStore`.
+      // Load each store from its cache, so that tools work before the first sync
+      // finishes. Sync downloads every recipe that isn't in memory, so without this step
+      // each restart would download the whole library.
       const recipeStore = new RecipeStore({ pendingWriteTtlMs });
-      const recipeCache = new RecipeDiskCache({ subdir: join(infra.cacheDir, "recipes"), log });
+      const recipeCache = new DiskCacheImpl<Recipe>({
+        ...recipeDiskDescriptor,
+        subdir: join(infra.cacheDir, recipeDiskDescriptor.subdir),
+        log,
+      });
       unwrapAtBoot(await recipeCache.init(), "recipe cache init");
       const cachedRecipes = unwrapAtBoot(await recipeCache.getAll(), "recipe cache hydrate");
       for (const recipe of cachedRecipes) recipeStore.set(recipe);

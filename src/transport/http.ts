@@ -332,10 +332,9 @@ export async function startHttp(config: PaprikaConfig, opts: StartHttpOptions = 
   // store. See src/server/build.ts / src/kernel/registry.ts for the ordering rationale.
   const { log: rootLog, client, cacheDir } = await buildInfraBase(config, notifier);
 
-  // Auth needs only its own OAuth client/token subcaches. buildAuthCaches builds JUST
-  // those — no entity subcaches, so no duplicate RecipeDiskCache for AuthCleanup's flush
-  // loop to clobber, and no second writer over <cacheDir>/<entity>. HTTP-only (stdio has
-  // no auth).
+  // Auth needs only its own OAuth client/token subcaches, so buildAuthCaches builds just
+  // those. The kernel builds the entity subcaches, and only the kernel writes to
+  // <cacheDir>/<entity>. This step is HTTP-only, because stdio has no auth.
   const authCache = unwrapAtBoot(
     await buildAuthCaches(cacheDir, rootLog.child({ component: "auth-cache" })),
     "auth caches init",

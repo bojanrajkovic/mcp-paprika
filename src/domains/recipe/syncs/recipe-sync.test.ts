@@ -1,3 +1,6 @@
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
 import { errAsync, okAsync } from "neverthrow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,14 +16,41 @@ import { makeKernelInfra } from "../../../../test/support/kernel-harness.js";
 import { registeredModules } from "../../../kernel/registry.js";
 import { PaprikaError } from "../../../paprika/errors.js";
 import { PartialSyncError } from "../../../paprika/sync-types.js";
-import { recipesSync } from "./recipe-sync.js";
+import { diffRecipes, recipesSync } from "./recipe-sync.js";
 // Side-effect: populate the module registry so the recipe module is resolvable.
 import "../../../kernel/modules.generated.js";
+
+describe("diffRecipes", () => {
+  it("sorts recipes into added, changed, and removed by comparing hashes", () => {
+    const local = [
+      makeRecipe({ uid: "same" as RecipeUid, hash: "a" }),
+      makeRecipe({ uid: "changed" as RecipeUid, hash: "old" }),
+      makeRecipe({ uid: "removed" as RecipeUid, hash: "c" }),
+    ];
+
+    const diff = diffRecipes(
+      [
+        { uid: "same" as RecipeUid, hash: "a" },
+        { uid: "changed" as RecipeUid, hash: "new" },
+        { uid: "added" as RecipeUid, hash: "d" },
+      ],
+      local,
+    );
+
+    expect(diff).toEqual({ added: ["added"], changed: ["changed"], removed: ["removed"] });
+  });
+
+  it("reports every recipe as removed when Paprika's list is empty", () => {
+    const local = [makeRecipe({ uid: "r-1" as RecipeUid })];
+
+    expect(diffRecipes([], local)).toEqual({ added: [], changed: [], removed: ["r-1"] });
+  });
+});
 
 /**
  * Drives the recipe domain's bespoke diff-and-fetch reconcile directly — the live
  * home of the #57 pending-write race + the #92 observation-clearing-by-hash. Builds
- * the real recipe module (real `RecipeDiskCache` + `RecipeStore`) against a temp cache dir and
+ * the real recipe module (real `DiskCache` + `RecipeStore`) against a temp cache dir and
  * a mock client, seeds the store/cache, then runs `recipesSync(state).reconcile(ctx)`.
  */
 describe("recipe diff-and-fetch reconcile", () => {
@@ -43,15 +73,20 @@ describe("recipe diff-and-fetch reconcile", () => {
     );
   }
 
+  /** Build the recipe module, which loads its store from the cache directory as the server does at startup. */
+  async function buildModule(): Promise<void> {
+    const recipeModule = registeredModules().find((m) => m.id === "recipe");
+    if (recipeModule === undefined) throw new Error("recipe module not registered");
+    state = (await recipeModule.build(infra, {})).state as RecipeState;
+  }
+
   beforeEach(async () => {
     await tmp.setup();
     listRecipes.mockReset();
     fetchRecipes.mockReset();
     serve();
     infra = makeKernelInfra({ cacheDir: tmp.dir(), client: { listRecipes, fetchRecipes } });
-    const recipeModule = registeredModules().find((m) => m.id === "recipe");
-    if (recipeModule === undefined) throw new Error("recipe module not registered");
-    state = (await recipeModule.build(infra, {})).state as RecipeState;
+    await buildModule();
   });
 
   afterEach(async () => {
@@ -64,7 +99,7 @@ describe("recipe diff-and-fetch reconcile", () => {
   const reconcile = async (): Promise<RecipeSyncResult> =>
     (await recipesSync(state).reconcile({ state, deps: {}, infra }))._unsafeUnwrap() as RecipeSyncResult;
 
-  /** Seed a recipe into both the cache (so its hash enters the diff index) and the store. */
+  /** Put a recipe in both the cache and the store. */
   async function seed(recipe: ReturnType<typeof makeRecipe>): Promise<void> {
     await state.recipe.cache.put(recipe);
     state.recipe.store.set(recipe);
@@ -114,6 +149,39 @@ describe("recipe diff-and-fetch reconcile", () => {
 
       expect(fetchRecipes).not.toHaveBeenCalled();
       expect(state.recipe.store.get("r-same" as RecipeUid)?.name).toBe("Same");
+    });
+  });
+
+  describe("after a restart", () => {
+    const kept = makeRecipe({ uid: "r-kept" as RecipeUid, hash: "h1" });
+    const deleted = makeRecipe({ uid: "r-deleted" as RecipeUid, hash: "h2" });
+
+    beforeEach(async () => {
+      await seed(kept);
+      await seed(deleted);
+      (await state.recipe.cache.flush())._unsafeUnwrap();
+      listRecipes.mockReturnValue(okAsync([{ uid: kept.uid, hash: kept.hash }]));
+    });
+
+    it("removes a recipe that was deleted in Paprika, and doesn't fetch the others again", async () => {
+      await buildModule();
+
+      const result = await reconcile();
+
+      expect(result.changes.removedUids).toEqual([deleted.uid]);
+      expect(state.recipe.store.getAll()).toEqual([kept]);
+      expect((await state.recipe.cache.getAll())._unsafeUnwrap()).toEqual([kept]);
+      expect(fetchRecipes).not.toHaveBeenCalled();
+    });
+
+    it("ignores the index.json that version 2.1.0 and earlier wrote", async () => {
+      await writeFile(join(tmp.dir(), "recipes", "index.json"), "{ damaged");
+      await buildModule();
+
+      await reconcile();
+
+      expect(state.recipe.store.getAll()).toEqual([kept]);
+      expect(fetchRecipes).not.toHaveBeenCalled();
     });
   });
 
@@ -235,11 +303,7 @@ describe("recipe diff-and-fetch reconcile", () => {
   });
 
   describe("partial cache failure", () => {
-    it("mirrors a successfully-put recipe into the store even when a sibling put fails", async () => {
-      // cache.put eagerly advances the uid→hash index, so a recipe whose put
-      // landed but whose store.set was skipped would read as current to the next
-      // diff and never be re-fetched — the store would serve it stale until the
-      // recipe next changes server-side. Each store.set must ride ITS OWN put.
+    it("saves a recipe even when another recipe can't be cached", async () => {
       const good = makeRecipe({ uid: "r-good" as RecipeUid, name: "Good", hash: "hg" });
       const bad = makeRecipe({ uid: "r-bad" as RecipeUid, name: "Bad", hash: "hb" });
       listRecipes.mockReturnValue(
@@ -256,9 +320,6 @@ describe("recipe diff-and-fetch reconcile", () => {
 
       const outcome = await recipesSync(state).reconcile({ state, deps: {}, infra });
 
-      // The cycle aborts as partial (core err), but the recipe whose put landed is
-      // in the store — aligned with its already-advanced hash-index entry — and the
-      // failed one is in neither.
       const error = outcome._unsafeUnwrapErr();
       expect(error).toBeInstanceOf(PartialSyncError);
       expect(error).toMatchObject({ landed: 1, failed: 1, cause: { message: "disk full" } });

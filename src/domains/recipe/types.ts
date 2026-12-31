@@ -1,6 +1,8 @@
 import type { SetRequired } from "type-fest";
 import { z } from "zod";
 
+import type { DiskCacheDescriptor } from "../../cache/disk-cache.js";
+
 import { CategoryUidSchema, RecipeUidSchema } from "./ids.js";
 
 // Entry schemas for sync list endpoints
@@ -60,6 +62,13 @@ export const RecipeStoredSchema = z.object({
 
 // Recipe type derived from RecipeStoredSchema.
 export type Recipe = z.infer<typeof RecipeStoredSchema>;
+
+// Disk-cache descriptor — how the per-entity DiskCache persists & re-reads a recipe.
+export const recipeDiskDescriptor: DiskCacheDescriptor<Recipe> = {
+  subdir: "recipes",
+  parse: (raw) => RecipeStoredSchema.parse(raw),
+  getKey: (r) => r.uid,
+};
 
 // RecipeSchema — accepts snake_case wire format, transforms to camelCase Recipe.
 // The `: Recipe` annotation on the transform return ensures the compiler enforces

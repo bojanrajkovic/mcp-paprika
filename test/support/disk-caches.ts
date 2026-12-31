@@ -13,7 +13,7 @@
  *   beforeEach(async () => { await tmp.setup(); });
  *   afterEach(async () => { await tmp.teardown(); });
  *   // ...
- *   const cache = makeRecipeCache(tmp.dir());
+ *   const cache = makeCache(tmp.dir(), recipeDiskDescriptor);
  *   await cache.init();
  */
 
@@ -27,7 +27,6 @@ import type { DiskCacheDescriptor } from "../../src/cache/disk-cache.js";
 
 import { OAuthClientDiskCache } from "../../src/auth/disk.js";
 import { DiskCache } from "../../src/cache/disk-cache.js";
-import { RecipeDiskCache } from "../../src/domains/recipe/disk.js";
 
 export type TempDir = {
   /** Creates a fresh temp dir and returns its path. */
@@ -60,10 +59,6 @@ const logOpt = (log?: Logger): { log?: Logger } => (log !== undefined ? { log } 
 /** Build one plain entity subcache under `cacheDir` from its descriptor (un-inited). */
 export const makeCache = <T>(cacheDir: string, descriptor: DiskCacheDescriptor<T>, log?: Logger): DiskCache<T> =>
   new DiskCache<T>({ ...descriptor, subdir: join(cacheDir, descriptor.subdir), ...logOpt(log) });
-
-/** Build the recipe subcache under `<cacheDir>/recipes` (un-inited). */
-export const makeRecipeCache = (cacheDir: string, log?: Logger): RecipeDiskCache =>
-  new RecipeDiskCache({ subdir: join(cacheDir, "recipes"), ...logOpt(log) });
 
 /** Build the OAuth-client subcache under `<cacheDir>/oauthClients` (un-inited). */
 export const makeOAuthClientCache = (cacheDir: string, log?: Logger): OAuthClientDiskCache =>
