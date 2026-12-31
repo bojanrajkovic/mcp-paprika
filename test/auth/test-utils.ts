@@ -3,7 +3,7 @@
  * Exported for reuse across allowlist + oidc-client tests.
  */
 
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import type { IdTokenPayload } from "../../src/auth/types.js";
 
