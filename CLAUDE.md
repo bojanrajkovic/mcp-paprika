@@ -1,82 +1,71 @@
-# CLAUDE.md — AI Agent Index
+# mcp-paprika
 
-> **Keep this file lean.** It is the project-wide pointer index for agents. Detailed docs live under `docs/`; the human dev workflow lives in `CONTRIBUTING.md`. When you change a feature, update its architecture doc or the relevant directory `CLAUDE.md`, not this index.
+An MCP server for the Paprika recipe manager. It runs over **stdio** for local clients (the default, without a login) or over **HTTP** for remote clients (with an OAuth login). `MCP_TRANSPORT` chooses which.
 
-## Project
+[`CONTRIBUTING.md`](CONTRIBUTING.md) covers setup, commands, code style, tests, and pull requests. **In a new git worktree, run `pnpm install --ignore-scripts` before anything else.**
 
-**mcp-paprika** — an MCP server for the Paprika recipe manager. Two transports, selected by `MCP_TRANSPORT`: **stdio** (default; unauthenticated local pipe for Claude Desktop/Code, Cursor, mcp-cli) and **Streamable HTTP** (remote clients; OAuth 2.1 + OIDC delegation). See `docs/architecture.md` for the shape and `docs/adr/` for the decisions behind it.
+## Where things are
 
-## Tech stack
+Most of these directories have their own `CLAUDE.md`. Read it before you change code there.
 
-TypeScript 6 (ESM, `@tsconfig/strictest`) on Node.js 26 (mise-managed), pnpm via corepack. MCP via `@modelcontextprotocol/sdk`; HTTP via hono; validation via zod; errors via neverthrow; resilience via cockatiel; logging via pino; image normalization via sharp. The full dependency set lives in `package.json` and is not re-listed here. Ships as a distroless container (3-stage Dockerfile).
+| Directory        | What it holds                                                                          |
+| ---------------- | -------------------------------------------------------------------------------------- |
+| `src/transport/` | The stdio and HTTP entry points, HTTP sessions, and the widget preview                 |
+| `src/kernel/`    | The code that builds the modules, registers their tools, and runs their sync functions |
+| `src/domains/`   | One directory per group of Paprika entities, such as recipes, groceries, and meals     |
+| `src/features/`  | Semantic search, photo generation, and the widgets                                     |
+| `src/paprika/`   | The HTTP client for Paprika's sync API                                                 |
+| `src/entity/`    | The base class for in-memory stores, and the functions that save local changes         |
+| `src/cache/`     | The disk cache                                                                         |
+| `src/server/`    | Services that both transports share, and the background sync loop                      |
+| `src/auth/`      | OAuth, used only by the HTTP transport                                                 |
+| `src/shared/`    | Helpers for tools                                                                      |
+| `src/telemetry/` | OpenTelemetry setup and shared metrics                                                 |
+| `src/utils/`     | Configuration, logging, dates, and retries                                             |
+| `test/`          | Test helpers, fixtures, and checks that scan the whole source tree                     |
 
-## Commands
+| Topic                                     | Document                                                                                                         |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| How the server works                      | [`docs/architecture.md`](docs/architecture.md)                                                                   |
+| Why it works that way                     | [`docs/adr/`](docs/adr/)                                                                                         |
+| Paprika's undocumented API                | [`docs/wire-format.md`](docs/wire-format.md)                                                                     |
+| Settings                                  | [`docs/configuration.md`](docs/configuration.md)                                                                 |
+| HTTP and OAuth setup                      | [`docs/http-transport.md`](docs/http-transport.md), [`docs/oauth-configuration.md`](docs/oauth-configuration.md) |
+| Traces and metrics                        | [`docs/telemetry.md`](docs/telemetry.md)                                                                         |
+| The tools                                 | [`docs/tools/`](docs/tools/)                                                                                     |
+| How the widgets look, and who they're for | [`DESIGN.md`](DESIGN.md), [`PRODUCT.md`](PRODUCT.md)                                                             |
+| Releasing                                 | [`docs/releasing.md`](docs/releasing.md)                                                                         |
 
-`pnpm dev` · `pnpm build` · `pnpm test` · `pnpm typecheck` · `pnpm lint` · `pnpm format`. Full reference and dev setup: `CONTRIBUTING.md`.
+## Requirements
 
-**Fresh git worktree:** run `pnpm install --ignore-scripts` once before anything else, or lefthook's `prepare` step (`lefthook install`) makes every `pnpm` / `git commit` / `git push` fail (mechanism in `CONTRIBUTING.md`).
+- **Never write to stdout or use `console`.** Under stdio, the server sends its MCP messages over stdout, so stray output breaks the connection. Use `ctx.log`. Only `src/index.ts`, `src/transport/stdio.ts`, and `src/telemetry/bootstrap.ts` may write to stderr directly, because they can run without a logger.
+- **Return a neverthrow `Result` instead of throwing.** A test enforces this, and [ADR-0014](docs/adr/0014-neverthrow-core-foreign-boundaries.md) lists the exceptions.
+- **Don't bypass the git hooks.**
 
-The source tree is a typed composition kernel over self-registering domain modules (ADR-0009).
+## Making a change
 
-- `src/index.ts`, `src/transport/` — transport dispatch and the stdio / Streamable-HTTP entry points; each transport assembles the kernel `Infra` and calls `buildKernel`.
-- `src/kernel/` — the composition substrate: `defineModule`/`register`, the declaration-merged `DomainRegistry`, `buildKernel` (dependency-ordered construction, boot phases), the sync driver (`sync.ts`), and the generated module barrel. See `src/kernel/CLAUDE.md` and `docs/adr/0009-domain-isolated-tool-modules-kernel.md`.
-- `src/domains/<domain>/` — one directory per cohesive domain (recipe, grocery, menu, meal, meal-type, pantry, aisle, meal-planner): its `module.ts` + `api.ts`, its `ids.ts` branded-UID leaf (kind-safe FKs; imports nothing but zod, one owning leaf per brand — ADR-0016), its defining entity's `types.ts`/`store.ts` at the root (a `disk.ts` only when the cache carries behavior, e.g. recipe's), any additional owned entity in an `<entity>/` subdir, and co-located `tools/`, `resources/`, and the reconcile (`sync.ts`, or a `syncs/` dir when there are several), with tests beside them. See `src/domains/CLAUDE.md`.
-- `src/features/<feature>/` — kernel modules that are optional features, not data domains: semantic search (discover) and AI photo generation (photo-gen). See `src/features/CLAUDE.md`.
-- `src/shared/` — the few genuinely cross-cutting tool helpers: the MCP `textResult` envelope + the uid-or-text lookup abstraction (`tools.ts`), the SSRF-guarded image fetch (`photo-fetch.ts`), and the `resourceNotFound` boundary helper (`resources.ts`). See `src/shared/CLAUDE.md`.
-- `src/server/` — the composition root's remaining pieces: the `Notifier` abstraction, `buildInfraBase` + `buildBrandedServer`, the background sync loop, and the cross-entity index-event seam. See `src/server/CLAUDE.md`.
-- `src/paprika/` — the Paprika cloud-sync HTTP client and `syncReplaceAllEntity` (the shared per-module reconcile helper). Wire formats: `docs/wire-format.md`.
-- `src/telemetry/` — the OpenTelemetry substrate: the dual-path bootstrap + SDK assembly, vendored semconv constants, the shared instruments, and the Result-native span helper. Recording happens at the seams, not here. See `src/telemetry/CLAUDE.md` and ADR-0018.
-- `src/entity/` — the shared `EntityStore` base class. See `src/entity/CLAUDE.md`.
-- `src/cache/` — the persistence layer: per-entity `DiskCache`s (plus the auth-only `buildAuthCaches`), keeping the in-memory stores warm across restarts. See `src/cache/CLAUDE.md`.
-- `src/auth/` — the OAuth 2.1 authorization-server surface; loaded only under the HTTP transport.
-- `src/utils/` — config (Zod schema), logging, resilience, dates, XDG paths.
-- `scripts/`, `docs/wire-captures/`, `Dockerfile`, `.github/workflows/` — tooling, sanitized wire captures, container build, CI.
+1. **Start from the current `main`,** and rebase again before you push.
+2. **Ask when the scope or a preference is unclear.** Say which assumptions you make.
+3. **Check claims against the code before you build on them.** Look up how a library behaves instead of guessing.
+4. **Agree on what counts as done and what's out of scope before you design.**
+5. **Compare two or three approaches, and try to break the one that you pick.** Think about concurrent calls, hostile input, and a sync that fails halfway. Prefer the smallest change that fits the existing code.
+6. **Write an ADR when a decision had real alternatives.**
+7. **Run `/code-review` before you open the PR.** Use `high` for changes to the kernel, sync, or auth, and a lower level for the rest. Don't go above `high`, because the higher levels mostly report unlikely edge cases.
 
-For per-directory detail, read that directory's `CLAUDE.md`. For current counts and inventories (tools, stores, fields, env vars), read the source (the `module.ts` registrations under `src/domains/` + `src/features/`, the Zod schemas, `package.json`); this index does not enumerate them.
+## Tools are for an AI agent
 
-## Documentation map
+An agent calls the tools on behalf of someone who isn't a developer. Design each tool so that the agent is unlikely to get it wrong:
 
-| Topic                                   | Home                          |
-| --------------------------------------- | ----------------------------- |
-| How it works (current architecture)     | `docs/architecture.md`        |
-| Decisions, and why                      | `docs/adr/`                   |
-| Reverse-engineered Paprika wire formats | `docs/wire-format.md`         |
-| Configuration (env vars, paths)         | `docs/configuration.md`       |
-| HTTP transport config                   | `docs/http-transport.md`      |
-| OAuth 2.1 / OIDC config                 | `docs/oauth-configuration.md` |
-| Telemetry (traces/metrics, local stack) | `docs/telemetry.md`           |
-| Tools reference                         | `docs/tools/`                 |
-| Embedding providers                     | `docs/embedding-providers.md` |
-| Releasing                               | `docs/releasing.md`           |
-| Human dev workflow                      | `CONTRIBUTING.md`             |
+- Leave out a field if the agent has no real choice about it.
+- Make each error say what to do next.
+- Follow this server's own patterns, even when general MCP advice differs. An agent learns from the other tools on the same server.
 
-## Invariants
-
-- **Conventional Commits**, enforced by the `commit-msg` hook (`@commitlint/config-conventional`); atomic commits. See `CONTRIBUTING.md`.
-- **Three-tier hooks** — pre-commit (oxfmt + oxlint), commit-msg (commitlint), pre-push (typecheck + test); CI re-runs them. Don't bypass.
-- **ESM with `.js` import extensions**, strict TypeScript, `readonly` by default.
-- **neverthrow in the core** — `Result` with `.match()` / `.andThen()`; never `.isOk()` / `.isErr()`; code we own never throws to signal an outcome. A `throw` survives only in the recognized forms of [ADR-0014](docs/adr/0014-neverthrow-core-foreign-boundaries.md) (foreign-protocol crossings via `resourceNotFound` / cockatiel / the OAuth router, `assertNever`, and boot), enforced by a conformance test.
-- **No `console`** — stdout is the MCP wire in stdio mode; use `ctx.log`. The `no-console` oxlint rule enforces it. Three documented `process.stderr.write` exceptions: `src/index.ts`, `src/transport/stdio.ts`, and `src/telemetry/bootstrap.ts` (startup and shutdown notes, before any logger exists). The OTel diag logger in `src/telemetry/sdk.ts` writes structured pino records instead (see `src/telemetry/CLAUDE.md`).
+[ADR-0008](docs/adr/0008-tool-surface-command-language.md) covers names and wording.
 
 ## Docs
 
 - When a change alters behavior that a doc describes, update the doc in the same PR.
 - Document reasons, operator settings, failure behavior, and mistakes that are easy to make. Leave out history, counts, lists of tools or fields, and anything a reader can learn from the code.
+- State each fact in one doc, and link to that doc from the others.
 - When someone makes a mistake that nothing warned them about, explain it in a comment beside the code. If the mistake involves several files, explain it in the `CLAUDE.md` of the directory that contains them.
 - Put an `AGENTS.md` symlink beside each `CLAUDE.md`, because some agents look for `AGENTS.md` instead.
-
-## Designing, Building, and Shipping Changes
-
-When designing, building, and shipping a change here:
-
-0. **Start from current `main`, and re-sync before you push.** `git fetch` and rebase your work onto `origin/main` before grounding yourself below, so the steps that follow are reasoning about the latest tree, not a stale one. Over a longer change, check mergeability again right before opening the PR: if `main` moved, rebase onto it and re-verify (typecheck/test/lint) on the new base rather than opening a stale branch.
-1. **Gather the task's context up front.** If the task is underspecified, ask clarifying questions until the deliverable is clear and you can proceed to pinning done and out of scope. Ask clarifying questions freely, and name your assumptions out loud. When scope, direction, or a preference is even slightly unclear, ask: a thorough `AskUserQuestion` pass beats a confident wrong guess. When you do have to assume, say so.
-2. **Ground yourself in the docs and code, and verify before you assert.** Read the relevant directory `CLAUDE.md`, `docs/architecture.md`, the ADRs, and the actual source before proposing. A section heading, your memory, or a subagent's framing is not evidence; grep or read to confirm a claim before you build on it. Pull what is already true in the codebase, the constraints, and the prior decisions into the planning context early, instead of rediscovering them mid-build.
-3. **Research, don't assume.** Research APIs of libraries you are using, codebases you are mining for information, etc. Research any assumption that seems like it might be load-bearing to the design thoroughly.
-4. **Pin "done" and "out of scope" before designing.** Name the deliverable, the success criteria, and what you are explicitly _not_ doing. This is the line between a plan and a brainstorm, and the thing that keeps a change from sprawling.
-5. **Brainstorm two or three alternatives: don't ship the first idea**, each with its hazards and its fit to what already exists. Hold two forces in tension: prefer the smallest change that fits the existing patterns (don't build a framework for a future that may never arrive), _and_ invest in the right abstraction when the repetition is real or clearly coming.
-6. **Be adversarial: attack your own proposal.** Hunt the failure mode, the edge case, the thing that breaks under concurrency, a hostile input, or a partial sync. A design no one tried to break is untested.
-7. **Record decisions with real alternatives as ADRs, at decision time.** If a choice had alternatives someone might later question, write the ADR while the reasoning is fresh; backfilling it later costs more and loses detail.
-8. **Update the docs as part of the change, not after.** The affected `docs/architecture.md`, the directory `CLAUDE.md` sharp edges, and any ADRs are part of "done": a change whose docs still describe the old world isn't finished.
-9. **Know who the tool surface is for: an LLM agent acting for a non-technical user, not a developer.** Optimize the **tool surface** to minimize the agent's chance of getting it wrong — hide fields with no meaningful agent choice, prefer discriminated unions over stale enums, default to human intent, give errors a remediation hint; and when external MCP guidance conflicts with an established local precedent, local convention wins (agents pattern-match within one server, not across them). This is scoped to the surface — the engine behind it (kernel, stores, sync) is held to the opposite, maintainability-first bar. See [ADR-0004](docs/adr/0004-tool-vs-resource-classification.md) and [ADR-0008](docs/adr/0008-tool-surface-command-language.md).
-10. **Before you ship, review the diff with `/code-review`, scaled to the change.** When the change is code-complete (and rebased onto current `main` per step 0), run `/code-review` on the final diff and address what survives its verification pass. Scale the effort to the change's size and blast radius: `low`/`medium` for a small or localized change, `high` for a larger or cross-cutting one, `max` for a sweeping refactor or anything in the kernel / sync / auth core. This is the last check before the PR — complementary to the typecheck/test/lint the hooks already enforce, since it hunts the correctness and cleanup issues those can't see (a dropped guard, a now-inaccurate doc, a missed reuse).

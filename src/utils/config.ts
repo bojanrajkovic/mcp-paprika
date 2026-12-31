@@ -184,6 +184,7 @@ const imageGenFeatureSchema = z.object({
   enabled: booleanField,
 });
 
+// Pino's `silent` level is left out, so that an environment variable can't turn logging off.
 const pinoLevelSchema = z.enum(["trace", "debug", "info", "warn", "error", "fatal"]);
 
 const loggingSchema = z

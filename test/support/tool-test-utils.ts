@@ -86,7 +86,13 @@ export function makeStubNotifier(): {
   };
 }
 
-/** Stubs McpServer to capture registered tool and resource handlers for direct invocation in tests. */
+/**
+ * Stubs McpServer to capture registered tool and resource handlers for direct invocation in tests.
+ *
+ * `callTool` passes the arguments straight to the handler and skips the tool's Zod `inputSchema`. An
+ * omitted argument therefore arrives as undefined even if the schema has a default, and a `.strict()`
+ * schema doesn't reject extra keys. Test defaults and extra keys on the exported schema.
+ */
 export function makeTestServer(): {
   server: McpServer;
   callTool: (name: string, args: Record<string, unknown>) => Promise<CallToolResult>;

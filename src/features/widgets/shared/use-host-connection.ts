@@ -18,6 +18,9 @@ export interface Host {
 /**
  * Connects the widget to its host once, after the first render, and passes each tool result to
  * `onResult`. Returns the host's settings, and renders the widget again when the host changes them.
+ *
+ * `onResult` always reads the state from the latest render. In a click handler, code that runs after a
+ * server call reads the state from the render that created the handler.
  */
 export function useHostConnection(app: App, onResult: (result: ReceivedResult) => void): Host {
   const [dark, setDark] = useState(false);

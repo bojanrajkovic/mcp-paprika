@@ -56,8 +56,8 @@ export function applyHostStyles(ctx: HostStyleContext | null | undefined): void 
   // Cap `WidgetShell`'s `main` at the host's container height (a STABLE px value), so long content
   // scrolls inside the card. NOT `100dvh` — inside the iframe that resolves to the current iframe
   // height, which collapses the cap during the host's max-content autoResize measurement and pins
-  // the widget at its min-height floor. When the host sends no dimensions, `--widget-max-h` stays
-  // unset and `WidgetShell` falls back to no cap (the widget grows; the host page scrolls).
+  // the widget at its min-height floor. When the host sends no dimensions, the widget
+  // grows to fit its content, and the host page scrolls.
   const cd = ctx?.containerDimensions;
   const maxH = typeof cd?.maxHeight === "number" ? cd.maxHeight : typeof cd?.height === "number" ? cd.height : null;
   // Always set it (to `none` when absent) so a host that drops dimensions on a later context change

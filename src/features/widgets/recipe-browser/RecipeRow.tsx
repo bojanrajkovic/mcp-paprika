@@ -16,7 +16,10 @@ import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Spinner } from "@/components/ui/spinner";
 
-/** The `view-transition-name` of the open row's title and of the recipe's heading. */
+/**
+ * The `view-transition-name` of the open row's title and of the recipe's heading. Only one rendered
+ * element at a time can have this name, so the closed rows don't set it.
+ */
 export const TITLE_TRANSITION = "recipe-title";
 
 interface RecipeRowProps {

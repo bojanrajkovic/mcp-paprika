@@ -25,7 +25,7 @@ const indexEvents = lazy(() =>
  * it: there is no dependency edge to discover and its public contract is empty by
  * design. So recipe writes (the commit chokepoints, #177) and the category-change
  * sync signal emit on this kernel-level channel — carried on `Infra` — and discover's
- * `index` boot hook subscribes. The emit is load-bearing because the sync diff alone
+ * `onIndexReady` hook subscribes. The emit is load-bearing because the sync diff alone
  * misses both cases: a tool-written recipe's UID is pending, so the recipe diff filters
  * it out, and a category rename changes no recipe hash — yet both must re-embed. The
  * channel covers them without a cross-domain reach-around the isolation boundary would
@@ -33,7 +33,7 @@ const indexEvents = lazy(() =>
  *
  * Emit is fire-and-forget and never throws: a handler error must not break a sync
  * cycle or a tool write. The VectorStore serializes its own writes via an internal
- * mutex, so unawaited concurrent emits are safe (see `src/features/CLAUDE.md`).
+ * mutex, so unawaited concurrent emits are safe.
  */
 export type IndexEvent =
   | { readonly type: "recipe-changed"; readonly recipes: ReadonlyArray<Recipe> }

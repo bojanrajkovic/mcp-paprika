@@ -3,6 +3,8 @@ name: Publish Container
 # Fires on the same edge as the npm publish workflow: release-please-action
 # creates a GitHub Release after the version-bump PR merges, which triggers
 # `release: published`. npm + container ship from the same tag.
+#
+# To test a change to this file, see "Prereleases" in docs/releasing.md.
 on:
   release:
     types: [published]

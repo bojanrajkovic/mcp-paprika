@@ -68,7 +68,12 @@ export const enoentOk =
   (e: CacheError): ResultAsync<T, CacheError> =>
     isNodeError(e.cause) && e.cause.code === "ENOENT" ? okAsync(recovery) : errAsync(e);
 
-/** Write and fsync a private sibling, then atomically replace the visible record. */
+/**
+ * Write and fsync a private sibling, then atomically replace the visible record.
+ *
+ * This doesn't fsync the parent directory, so a power loss right after the rename can bring back
+ * the old file. If the process is killed partway, a `.tmp` file stays behind, and `getAll()` ignores it.
+ */
 export function writeFileAtomic(path: string, contents: string): ResultAsync<void, CacheError> {
   return ResultAsync.fromPromise(
     (async (): Promise<void> => {

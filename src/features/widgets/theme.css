@@ -12,7 +12,8 @@
 
 @theme inline {
   /* host-style.ts sets `--widget-font`, which can refer to the host's own `--font-sans`. Setting
-     `--font-sans` to `initial` here removes Tailwind's variable of the same name. */
+     `--font-sans` to `initial` here removes Tailwind's variable of the same name. Don't set it to
+     `var(--widget-font)`, because the two would refer to each other and CSS would ignore both. */
   --font-sans: initial;
   --default-font-family: var(--widget-font, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   --font-ui: ui-sans-serif, system-ui, sans-serif;
