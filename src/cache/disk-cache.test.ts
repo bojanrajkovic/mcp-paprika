@@ -1,4 +1,4 @@
-import { readdir, readFile, stat } from "node:fs/promises";
+import { mkdir, readdir, readFile, rmdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 import { ResultAsync } from "neverthrow";
@@ -135,6 +135,20 @@ describe("DiskCache<T> — generic contract", () => {
 
       // Idempotent — removing a key that was never present is ok.
       expect((await cache.remove("never-existed"))._unsafeUnwrap()).toBeUndefined();
+    });
+
+    it("doesn't write a removed item back when its file couldn't be deleted", async () => {
+      const cache = makeCache(tmp.dir(), widgetDescriptor);
+      (await cache.init())._unsafeUnwrap();
+      (await cache.put(makeWidget({ id: "a" })))._unsafeUnwrap();
+      const path = join(tmp.dir(), "widgets", "a.json");
+      await mkdir(path); // unlink can't delete a directory
+
+      expect((await cache.remove("a")).isErr()).toBe(true);
+      await rmdir(path);
+      (await cache.flush())._unsafeUnwrap();
+
+      expect((await cache.get("a"))._unsafeUnwrap()).toBeNull();
     });
 
     it("has/size reflect the known-keys mirror", async () => {

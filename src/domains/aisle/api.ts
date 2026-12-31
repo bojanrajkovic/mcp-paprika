@@ -17,9 +17,7 @@ export interface AisleApi {
    * short-circuits to the no-aisle sentinel with no I/O. Called by the grocery
    * and pantry write tools. Errs with a ready-to-surface message when the
    * catalog hasn't synced or the save fails (matching the other contract
-   * writes). A failed LOCAL commit after a successful save is
-   * absorbed (warn + in-memory catalog updated): erring would invite a
-   * duplicate re-create, and the replace-all sync heals the disk copy.
+   * writes).
    */
   ensureAisle(name: string): Promise<Result<{ readonly aisle: string; readonly aisleUid: AisleUid }, string>>;
   /** Case-insensitive display-name lookup (no creation). */
@@ -37,10 +35,8 @@ export interface AisleApi {
   /**
    * Tombstone-delete an aisle (POST `deleted: true`, then the local delete
    * commit). Errs with a ready-to-surface message on an unsynced catalog, an
-   * unknown UID, or a failed save; a failed LOCAL commit after a successful
-   * save also errs (the message says retrying is safe — the tombstone POST is
-   * idempotent, and the replace-all sync reconciles either way). Called by
-   * grocery's `delete_aisle`, which guards on referencing items first.
+   * unknown UID, or a failed save. Grocery's `delete_aisle` calls
+   * this after it checks that no items use the aisle.
    */
   deleteAisle(uid: AisleUid): Promise<Result<void, string>>;
 }

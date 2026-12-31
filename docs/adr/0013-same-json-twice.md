@@ -18,7 +18,7 @@ There are three exceptions:
 
 - The photo tools return a caption as their text, and the caption includes the ID that a later call needs.
 - Errors are plain text that says what to do next.
-- If Paprika saved a change but our local copy failed to update, the text explains that, and the structured part has the data. We don't return an error here, because an error would make the model repeat the change.
+- If only some of a change worked, the text says what failed, and the structured part has the data. For example, a move can add the pantry items but fail to delete the grocery items. We don't return an error here, because an error would make the model repeat the whole change.
 
 ## Rejected alternatives
 

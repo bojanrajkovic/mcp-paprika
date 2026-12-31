@@ -165,6 +165,18 @@ describe("buildKernel sync driver", () => {
     await expect(kernel.syncOnce()).resolves.toEqual({ outcome: "flush_failed", results: [] });
   });
 
+  it("sweeps expired marks when flush errs, so a full disk can't block an item's updates", async () => {
+    const sweep = vi.fn(() => 0);
+    const kernel = await buildKernel(infra(), [
+      fakeModule("recipe", [{ tier: "core", reconcile: () => okAsync(undefined), sweep }], () =>
+        errAsync<void, CacheError>({ context: "flush", message: "disk full", cause: undefined }),
+      ),
+    ]);
+    sweep.mockClear();
+    await kernel.syncOnce();
+    expect(sweep).toHaveBeenCalledOnce();
+  });
+
   it("runs each contribution's sweep at end-of-cycle", async () => {
     const sweep = vi.fn(() => 0);
     const kernel = await buildKernel(infra(), [

@@ -7,7 +7,7 @@ import type { MealType } from "../types.js";
 
 import { defineTool } from "../../../kernel/tool.js";
 import { repositionCatalog, sortCatalog } from "../../../shared/catalog.js";
-import { commitFailure, errorResult, integer, structuredResult } from "../../../shared/tools.js";
+import { errorResult, integer, structuredResult } from "../../../shared/tools.js";
 import { MealTypeUidSchema } from "../ids.js";
 import { mealTypeStartGuard } from "./guards.js";
 import { buildMealTypeRows, listMealTypesOutputSchema } from "./list-meal-types.js";
@@ -97,10 +97,7 @@ export const updateMealTypeTool = defineTool(
 
         return (await ctx.infra.client.saveMealTypes(toSave)).match(
           async (): Promise<TypedCallToolResult<z.infer<typeof listMealTypesOutputSchema>>> => {
-            const commitErr = commitFailure("meal type", await ctx.writes.commitMealTypes(toSave), {
-              structuredContent: { items: buildMealTypeRows(ctx.state) },
-            });
-            if (commitErr) return commitErr;
+            await ctx.writes.commitMealTypes(toSave);
 
             // The whole post-commit catalog rides the structured payload (the same
             // full-list shape list_meal_types produces), so the model sees the new

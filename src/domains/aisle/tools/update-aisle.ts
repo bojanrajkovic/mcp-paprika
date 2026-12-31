@@ -7,7 +7,7 @@ import type { Aisle } from "../types.js";
 
 import { defineTool } from "../../../kernel/tool.js";
 import { repositionCatalog, sortCatalog } from "../../../shared/catalog.js";
-import { commitFailure, errorResult, integer, structuredResult } from "../../../shared/tools.js";
+import { errorResult, integer, structuredResult } from "../../../shared/tools.js";
 import { AisleUidSchema } from "../ids.js";
 import { aisleStartGuard } from "./guards.js";
 import { buildAisleRows, listAislesOutputSchema } from "./list-aisles.js";
@@ -85,10 +85,7 @@ export const updateAisleTool = defineTool(
 
         return (await ctx.infra.client.saveAisles(toSave)).match(
           async (): Promise<TypedCallToolResult<z.infer<typeof listAislesOutputSchema>>> => {
-            const commitErr = commitFailure("aisle", await ctx.writes.commitAisles(toSave), {
-              structuredContent: { items: buildAisleRows(ctx.state) },
-            });
-            if (commitErr) return commitErr;
+            await ctx.writes.commitAisles(toSave);
 
             // The whole post-commit catalog rides the structured payload (the same
             // full-list shape list_aisles produces), so the model sees the new names

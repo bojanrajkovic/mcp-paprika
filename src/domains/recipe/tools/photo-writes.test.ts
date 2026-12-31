@@ -236,7 +236,7 @@ describe("upload_recipe_photo", () => {
       model: "seedream",
     });
     vi.mocked(kh.client().uploadPhoto).mockReturnValueOnce(
-      errAsync(new Error("commit failure after the remote upload")),
+      errAsync(new Error("the last of the three upload requests failed")),
     );
 
     const failed = await kh.callTool("upload_recipe_photo", {
@@ -246,9 +246,9 @@ describe("upload_recipe_photo", () => {
     expect(getText(failed)).toContain("Failed to upload");
     expect(failed.isError).toBe(true);
 
-    // attachPhotoToRecipe uploads to Paprika before the local commit, so the
-    // photo may already exist remotely. The token is consumed and NOT restored,
-    // so a retry can't re-attach (which would duplicate the photo).
+    // The upload makes three requests, so the photo may already be in Paprika when a later
+    // request fails. The tool doesn't restore the used token, because a retry could then
+    // attach the photo twice.
     const retry = await kh.callTool("upload_recipe_photo", {
       recipe_uid: RECIPE_UID,
       source: { generation_token: token },

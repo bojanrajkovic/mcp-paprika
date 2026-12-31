@@ -34,11 +34,9 @@ import { errorTypeName, startOperation } from "../telemetry/trace-result.js";
  * `outputSchema` is OPTIONAL: when `O` is a concrete record type the field must
  * be a `ZodType<O>`, and TypeScript enforces that the handler's return type is
  * `TypedCallToolResult<O>` — either a success result carrying `structuredContent: O`
- * or an `isError: true` error result. That `O` generic threads enforcement to the
- * handler return type, so a schema-bearing write tool that calls `commitFailure`
- * without `structuredContent` is a compile-time error, as is returning
- * `toolResult(text)` (no structured payload) from a schema-bearing handler. When
- * `O = void` (the default, no `outputSchema` declared), `outputSchema` must be
+ * or an `isError: true` error result. If a tool declares an
+ * `outputSchema`, a handler that returns `toolResult(text)` without a structured payload
+ * fails to compile. When `O = void` (the default, no `outputSchema` declared), `outputSchema` must be
  * absent (`never`), and the handler return type collapses to plain `CallToolResult`
  * — non-schema tools are completely unchanged. Per-tool payload typing still lives
  * at the authoring site via `z.infer`; the `O` generic threads the enforcement, not
@@ -125,9 +123,7 @@ type ErasedToolCallback = (args: unknown, extra: unknown) => CallToolResult | Pr
  * {@link TypedCallToolResult `TypedCallToolResult<O>`}. Re-deriving the parameters
  * via `infer A` / `infer E` (rather than `ToolCallback<I>` outright) is what swaps
  * the return type while preserving `args`'s schema-typed shape — that is the seam
- * that threads `O` into the handler, so a schema-bearing tool that returns
- * `toolResult(text)` with no structured payload, or calls `commitFailure` without
- * `structuredContent`, fails to compile. When `O = void` the result collapses to
+ * that threads `O` into the handler. When `O = void` the result collapses to
  * `CallToolResult` and the constraint is the same one `ToolCallback<I>` always
  * imposed, so non-schema tools are unchanged. A handler may take just `(args)`:
  * a function of fewer parameters is assignable to one of more, so the `extra`
@@ -138,8 +134,7 @@ type ErasedToolCallback = (args: unknown, extra: unknown) => CallToolResult | Pr
  * a still-inferrable `O`, TypeScript checks the handler in function-position, where the
  * RETURN type is compared bivariantly — and a broad `CallToolResult` (its `.loose()`
  * index signature `[k: string]: unknown` weakly "satisfies" `structuredContent: O`) slips
- * through, so a handler returning `commitFailure(...)` without `structuredContent`, or any
- * bare `CallToolResult`, would wrongly compile. Pinning `O` first makes each `return` a
+ * through, so a handler returning any bare `CallToolResult` would wrongly compile. Pinning `O` first makes each `return` a
  * strict direct-assignment check against the concrete `TypedCallToolResult<O>`, closing
  * that hole. The compile-time negatives are pinned in `tool.type.test.ts`.
  *
@@ -228,9 +223,7 @@ function loggableString(value: string): string {
  * schema); `O` is inferred from `spec.outputSchema` when provided (a `ZodType<O>`
  * constrains the handler's return type to `TypedCallToolResult<O>`, enforcing that
  * schema-bearing tools carry `structuredContent: O` on success and `isError: true`
- * on non-success — so returning `toolResult(text)` without a payload, or calling
- * `commitFailure` without `structuredContent`, is a compile-time error); when omitted
- * `O = void` and the handler return type collapses to `CallToolResult`.
+ * on non-success); when omitted `O = void` and the handler return type collapses to `CallToolResult`.
  * `State`/`Deps`/`Writes` are inferred from the `ctx` parameter's annotation
  * (`ctx: DomainCtx<FooState, "dep", FooWrites>`), which doubles as the tool's
  * dependency declaration — a read-only tool omits the third generic and `Writes`

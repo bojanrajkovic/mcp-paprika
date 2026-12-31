@@ -7,7 +7,7 @@ import type { GroceryItem } from "../grocery-item/types.js";
 import type { GroceryState, GroceryWrites } from "../module.js";
 
 import { defineTool } from "../../../kernel/tool.js";
-import { commitFailure, type ErrorResult, errorResult, structuredResult, toolResult } from "../../../shared/tools.js";
+import { type ErrorResult, errorResult, structuredResult, toolResult } from "../../../shared/tools.js";
 import { NO_AISLE_UID } from "../../aisle/ids.js";
 import { groceryItemRowSchema, groceryItemsToRows, groceryItemToRow } from "../grocery-helpers.js";
 import { GroceryIngredientUidSchema, GroceryItemUidSchema, GroceryListUidSchema } from "../ids.js";
@@ -245,18 +245,15 @@ export const addGroceryItemsTool = defineTool(
       );
       if ("content" in savedItems) return savedItems;
 
-      // The new child UIDs ride structuredContent (and the degraded commit branch), so the
-      // model can chain mark_grocery_item_purchased / update_grocery_item without a re-read;
-      // `skipped` carries any duplicate notices alongside.
+      // structuredContent includes the new item UIDs, so the model can call
+      // mark_grocery_item_purchased or update_grocery_item without reading the list again.
+      // `skipped` lists the duplicates.
       const structured = {
         listUid: args.listUid,
         items: groceryItemsToRows(savedItems, ctx.deps.aisle),
         skipped: skipMessages,
       };
-      const commitErr = commitFailure("grocery list", await ctx.writes.commitGroceryItemsBatch(savedItems), {
-        structuredContent: structured,
-      });
-      if (commitErr) return commitErr;
+      await ctx.writes.commitGroceryItemsBatch(savedItems);
 
       return structuredResult(structured);
     };
@@ -331,13 +328,10 @@ export const updateGroceryItemTool = defineTool(
       );
       if ("content" in saved) return saved;
 
-      // The saved item rides structuredContent (and the degraded commit branch),
-      // so the model can chain on its UID without a re-read.
+      // structuredContent includes the saved item, so the model can use its UID without
+      // reading the list again.
       const structured = groceryItemToRow(saved, ctx.deps.aisle);
-      const commitErr = commitFailure("grocery list", await ctx.writes.commitGroceryItem(saved), {
-        structuredContent: structured,
-      });
-      if (commitErr) return commitErr;
+      await ctx.writes.commitGroceryItem(saved);
 
       return structuredResult(structured);
     };
@@ -371,8 +365,7 @@ export const deleteGroceryItemTool = defineTool(
 
       return (await ctx.infra.client.saveGroceryItems([trashed])).match(
         async (items) => {
-          const commitErr = commitFailure("grocery list", await ctx.writes.commitGroceryItem(items[0]!));
-          if (commitErr) return commitErr;
+          await ctx.writes.commitGroceryItem(items[0]!);
           return toolResult(`Grocery item "${existing.ingredient}" has been deleted.`);
         },
         async (e) => {

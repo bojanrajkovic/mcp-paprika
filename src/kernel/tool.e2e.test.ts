@@ -26,7 +26,7 @@ import type { DomainCtx, Infra } from "./registry.js";
 import { connectInMemoryMcp } from "../../test/support/in-memory-mcp.js";
 import { buildBrandedServer } from "../server/build.js";
 import { UI_RESOURCE_URI_META_KEY } from "../shared/mcp-app.js";
-import { commitFailure, errorResult, toolResult } from "../shared/tools.js";
+import { errorResult, toolResult } from "../shared/tools.js";
 import { SILENT_LOG } from "../utils/log.js";
 import { defineTool } from "./tool.js";
 
@@ -237,38 +237,6 @@ describe("defineTool — advertised tools/list surface", () => {
       const result = await mcp.client.callTool({ name: "echo_call", arguments: { query: "hi" } });
       const content = result.content as Array<{ type: string; text: string }>;
       expect(content[0]).toMatchObject({ type: "text", text: "echo:hi" });
-    } finally {
-      await mcp.close();
-    }
-  });
-
-  it("accepts a schema-bearing write tool's commit-divergence branch as a valid non-error result", async () => {
-    const server = buildBrandedServer();
-    const payload = { written: "x" };
-    const tool = defineTool(
-      {
-        name: "write_commit_diverge",
-        title: "Write (commit-diverge)",
-        description: "A schema-bearing write tool whose local commit fails after a successful Paprika POST.",
-        annotations: { readOnlyHint: false },
-        inputSchema: {},
-        outputSchema: z.object({ written: z.string() }),
-      },
-      (_ctx: DomainCtx<unknown, never>) => async (_args) => {
-        // Simulate: Paprika POST succeeded, local commit failed.
-        const ce = commitFailure("entity", err({ message: "disk full" }), { structuredContent: payload });
-        // The degraded branch must be a valid non-error result under the declared outputSchema.
-        return ce ?? toolResult("ok", payload);
-      },
-    );
-    tool.register(makeCtx(server));
-
-    const mcp = await connectInMemoryMcp(server);
-    try {
-      const result = await mcp.client.callTool({ name: "write_commit_diverge", arguments: {} });
-      // SDK validateToolOutput must accept this: isError falsy + structuredContent present.
-      expect(result.isError).toBeFalsy();
-      expect(result.structuredContent).toEqual(payload);
     } finally {
       await mcp.close();
     }

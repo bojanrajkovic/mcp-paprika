@@ -8,7 +8,7 @@ import type { MenuItem } from "../menu-item/types.js";
 import type { MenuState, MenuWrites } from "../module.js";
 
 import { defineTool } from "../../../kernel/tool.js";
-import { commitFailure, errorResult, structuredResult } from "../../../shared/tools.js";
+import { errorResult, structuredResult } from "../../../shared/tools.js";
 import { mealTypeSpecSchema } from "../../meal-type/meal-type-helpers.js";
 import { RecipeUidSchema } from "../../recipe/ids.js";
 import { MenuItemUidSchema } from "../ids.js";
@@ -117,9 +117,8 @@ export const updateMenuItemTool = defineTool(
         );
       }
 
-      // Snapshot the parent menu's items with the saved item substituted in — the
-      // structured payload reflects the edit whether or not the local commit lands
-      // (the store still holds the pre-edit item until commitMenuItem runs).
+      // List the parent menu's items, and replace the old item with the saved one, because
+      // the store contains the old item until commitMenuItem runs.
       const items = ctx.state.items.store.getByMenuUid(parent.uid).map((it) => (it.uid === saved.uid ? saved : it));
       const structured = menuToReadStructured(
         parent,
@@ -127,10 +126,7 @@ export const updateMenuItemTool = defineTool(
         ctx.deps["meal-type"].getAll(),
         resolveRecipeRows(items, ctx.deps.recipe),
       );
-      const commitErr = commitFailure("menu", await ctx.writes.commitMenuItem(saved), {
-        structuredContent: structured,
-      });
-      if (commitErr) return commitErr;
+      await ctx.writes.commitMenuItem(saved);
 
       return structuredResult(structured);
     };

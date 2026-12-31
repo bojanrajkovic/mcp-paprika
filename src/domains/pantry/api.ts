@@ -1,6 +1,7 @@
 import type { ResultAsync } from "neverthrow";
 
 import type { HasSynced } from "../../kernel/registry.js";
+import type { PaprikaClientError } from "../../paprika/errors.js";
 import type { AisleUid } from "../aisle/ids.js";
 import type { PantryItemRow } from "./pantry-helpers.js";
 import type { PantryItem } from "./types.js";
@@ -10,9 +11,7 @@ import type { PantryItem } from "./types.js";
  * Scoped to exactly the live cross-domain call sites, nothing speculative:
  *   - `hasSynced` (inherited from {@link HasSynced}) — grocery gates the move and
  *     `delete_aisle` on pantry being warm;
- *   - `createItems` — the write `move_grocery_items_to_pantry` needs, distinguishing
- *     API-create failure from local-commit failure so grocery can keep its
- *     create-first/delete-second ordering and partial-failure messaging;
+ *   - `createItems` — the write that `move_grocery_items_to_pantry` needs;
  *   - `countItemsInAisle` — the reference count `delete_aisle`'s guard blocks on;
  *   - `toRows` — projects pantry items into their list-row payloads, resolving the
  *     aisle display name through pantry's own aisle dep, so grocery's move builds its
@@ -24,14 +23,10 @@ export interface PantryApi extends HasSynced {
    * cache + store (the full `markPending → cache → flush → store → notifySync`
    * sequence). Called by grocery's `move_grocery_items_to_pantry`.
    *
-   * Returns the server-saved items on success. On failure, the error names the
-   * phase — `"save"` (the POST failed; nothing was created server-side, so grocery
-   * can abort without deleting its items) or `"commit"` (the POST succeeded but the
-   * local commit failed; the items exist server-side and appear after the next
-   * sync, so grocery must NOT delete its items) — and carries the saved items so
-   * the caller can surface their UIDs.
+   * Returns the server-saved items. An error means that Paprika created nothing, so
+   * grocery can stop without deleting its items.
    */
-  createItems(items: ReadonlyArray<PantryItem>): ResultAsync<ReadonlyArray<PantryItem>, PantryCreateError>;
+  createItems(items: ReadonlyArray<PantryItem>): ResultAsync<ReadonlyArray<PantryItem>, PaprikaClientError>;
   /** How many pantry items reference an aisle — `delete_aisle`'s guard blocks while > 0. */
   countItemsInAisle(uid: AisleUid): number;
   /**
@@ -41,12 +36,4 @@ export interface PantryApi extends HasSynced {
    * items it just created, so the aisle dependency stays private to pantry.
    */
   toRows(items: ReadonlyArray<PantryItem>): ReadonlyArray<PantryItemRow>;
-}
-
-/** The phase that failed inside `createItems`, with the underlying error message. */
-export interface PantryCreateError {
-  readonly phase: "save" | "commit";
-  readonly message: string;
-  /** The server-saved items — empty on a `"save"` failure, populated on `"commit"`. */
-  readonly saved: ReadonlyArray<PantryItem>;
 }

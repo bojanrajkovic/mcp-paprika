@@ -282,16 +282,19 @@ export function buildSyncDriver({
         // a flush error) aborts the cycle. Returning the partially accumulated
         // `results` for an aborted, un-flushed cycle would count changes for state
         // that never became durable — return `[]` instead.
-        return (await flushAll()).match(
-          () => {
-            let swept = 0;
-            for (const sweep of sweepers) swept += sweep();
-            if (swept > 0) {
-              log.debug({ swept }, "swept pending writes past TTL");
-              syncSweepExpired().add(swept);
-            }
-            return finish("ok", results);
-          },
+        const flushed = await flushAll();
+
+        // Remove expired marks even when the flush fails. Otherwise, a disk that stays full
+        // would keep sync from updating the items that we changed.
+        let swept = 0;
+        for (const sweep of sweepers) swept += sweep();
+        if (swept > 0) {
+          log.debug({ swept }, "swept pending writes past TTL");
+          syncSweepExpired().add(swept);
+        }
+
+        return flushed.match(
+          () => finish("ok", results),
           (flushErr) => {
             log.error({ err: flushErr }, "sync flush failed");
             return finish("flush_failed", []);

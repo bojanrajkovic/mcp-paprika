@@ -1,36 +1,36 @@
 import type { ResultAsync as ResultAsyncType } from "neverthrow";
 import { okAsync, ResultAsync } from "neverthrow";
+import type { Logger } from "pino";
 
 import type { EntityStore } from "./store.js";
 
 /**
- * The shared commit protocol — the one audited home for what was previously
- * copy-pasted across every domain's write chokepoints (#255 / #246):
+ * Saves a change to our own copy, after Paprika has accepted it:
  *
- *   markPending* (FIRST, before any cache I/O)
- *     → cache put/remove (batched under `ResultAsync.combine`)
- *     → cache.flush() (exactly once per cache)
- *     → on any failure: clearPending(every marked UID), surface the error
- *     → store set/delete
- *     → onCommitted?() (index events — caller-composed)
- *     → finish() (the single notifySync nudge)
+ *   mark each item as pending
+ *     → write to the disk cache, then flush each cache once
+ *     → update memory
+ *     → onCommitted (index events), then finish (tell Paprika's apps to sync)
  *
- * The pending mark shields a just-written UID from a sync cycle that reads a
- * canonical list issued before the write propagated; a failed commit clears
- * every mark it made, because a marked UID suppresses sync reconciliation
- * until TTL. The save to Paprika already succeeded, and for most entities the next
- * sync repairs the local copy by replacing the whole list. Recipe sync fetches only the
- * recipes whose hash differs from the cached hash, and the recipe cache records the new
- * hash before the flush. If the flush fails, the next sync skips the recipe. The local
- * copy can then stay out of date until the recipe changes in Paprika again or
- * mcp-paprika restarts.
- * `ResultAsync.combine` awaits every cache op (the underlying promises never reject),
- * so a failure cannot race `clearPending`.
+ * The marks come first because a sync can read a list from Paprika that doesn't have
+ * the change yet. Sync leaves a marked item alone until Paprika's list includes the
+ * change or the mark expires.
  *
- * Layering: the cache is typed structurally ({@link CommitCache}) and the
- * notify tail arrives as the `finish` thunk, so this file imports neither
- * `src/cache` nor `src/paprika` — `src/entity` stays a leaf.
+ * If a disk write fails, {@link commitSlices} logs the error and runs the remaining
+ * steps. Paprika already has the change. If we discarded it here, the next edit would
+ * start from the old copy in memory and undo the change in Paprika.
+ *
+ * `DiskCache` keeps an unwritten item in its buffer, and the next flush writes it. If a
+ * file can't be deleted, a later sync tries again. After a restart, the first sync
+ * downloads any change that isn't on disk.
+ *
+ * {@link CommitCache} describes the cache by its methods, and the caller passes the
+ * `finish` step, so this file doesn't import `src/cache` or `src/paprika`.
  */
+
+/** The log message for a failed disk write. */
+export const DISK_WRITE_FAILED =
+  "disk cache write failed; the change is in memory, and a later save or sync will update the disk";
 
 /** The cache surface the protocol drives — structural, so `DiskCache`, `RecipeDiskCache`, or a test fake all conform. */
 export interface CommitCache<T, E> {
@@ -87,7 +87,9 @@ export const deletedFlagOp = <T extends { readonly uid: UID; readonly deleted: b
 
 /** The per-commit side effects, supplied by the owning domain. */
 export interface CommitEffects {
-  /** Post-apply, pre-`finish` effects (index events). Never runs on the failure path. */
+  /** The logger for failed disk writes. */
+  readonly log: Logger;
+  /** Runs after the memory updates and before `finish`. Domains use it to emit index events. */
   readonly onCommitted?: () => void;
   /** The tail nudge, exactly once per commit: `() => notifySyncBestEffort(client, log)`. */
   readonly finish: () => ResultAsyncType<void, never>;
@@ -100,11 +102,10 @@ export interface CommitEffects {
  * `cacheOps()` STARTS the cache I/O, so it is never called before `mark()`.
  */
 export interface SliceCommit<E> {
-  readonly size: number;
+  readonly uids: ReadonlyArray<string>;
   mark(): void;
   cacheOps(): ReadonlyArray<ResultAsyncType<void, E>>;
   flush(): ResultAsyncType<void, E>;
-  clear(): void;
   apply(): void;
 }
 
@@ -115,7 +116,7 @@ export function sliceOps<T extends { uid: UID }, UID extends string, E>(
 ): SliceCommit<E> {
   const uidOf = (op: CommitOp<T, UID>): UID => (op.kind === "delete" ? op.uid : op.item.uid);
   return {
-    size: ops.length,
+    uids: ops.map(uidOf),
     mark: () => {
       for (const op of ops) {
         if (op.kind === "upsert" && !op.markDelete) target.store.markPendingUpsert(op.item.uid);
@@ -124,9 +125,6 @@ export function sliceOps<T extends { uid: UID }, UID extends string, E>(
     },
     cacheOps: () => ops.map((op) => (op.kind === "delete" ? target.cache.remove(op.uid) : target.cache.put(op.item))),
     flush: () => target.cache.flush(),
-    clear: () => {
-      for (const op of ops) target.store.clearPending(uidOf(op));
-    },
     apply: () => {
       for (const op of ops) {
         if (op.kind === "delete") target.store.delete(op.uid);
@@ -137,26 +135,28 @@ export function sliceOps<T extends { uid: UID }, UID extends string, E>(
 }
 
 /**
- * Run the commit protocol across one or more slices as a joint commit: all
- * marks, then all cache ops, then each cache flushed once (sequentially — if
- * an earlier flush fails, later caches keep their buffered ops unflushed),
- * then clear-ALL-on-failure across every slice, then all store applies, then
- * the shared effects exactly once.
+ * Saves one or more slices together. Each step finishes for every slice before the next
+ * step starts, and `onCommitted` and `finish` run once.
  */
 export function commitSlices<E>(
   slices: ReadonlyArray<SliceCommit<E>>,
   effects: CommitEffects,
-): ResultAsyncType<void, E> {
-  if (slices.every((s) => s.size === 0)) return okAsync(undefined);
+): ResultAsyncType<void, never> {
+  const uids = slices.flatMap((s) => s.uids);
+  if (uids.length === 0) return okAsync(undefined);
+
   for (const s of slices) s.mark();
-  return ResultAsync.combine(slices.flatMap((s) => s.cacheOps()))
-    .andThen(() =>
-      slices.reduce<ResultAsyncType<void, E>>((acc, s) => acc.andThen(() => s.flush()), okAsync(undefined)),
-    )
-    .mapErr((e) => {
-      for (const s of slices) s.clear();
-      return e;
-    })
+
+  // One failed write doesn't stop the others, because the rest of the change still needs saving.
+  const logFailures = (errors: ReadonlyArray<E>): ResultAsyncType<void[], never> => {
+    for (const err of errors) effects.log.error({ err, uids }, DISK_WRITE_FAILED);
+    return okAsync([]);
+  };
+
+  return ResultAsync.combineWithAllErrors(slices.flatMap((s) => [...s.cacheOps()]))
+    .orElse(logFailures)
+    .andThen(() => ResultAsync.combineWithAllErrors(slices.map((s) => s.flush())))
+    .orElse(logFailures)
     .andThen(() => {
       for (const s of slices) s.apply();
       effects.onCommitted?.();
@@ -169,6 +169,6 @@ export function commitEntities<T extends { uid: UID }, UID extends string, E>(
   target: CommitTarget<T, UID, E>,
   ops: ReadonlyArray<CommitOp<T, UID>>,
   effects: CommitEffects,
-): ResultAsyncType<void, E> {
+): ResultAsyncType<void, never> {
   return commitSlices([sliceOps(target, ops)], effects);
 }

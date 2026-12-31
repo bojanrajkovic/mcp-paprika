@@ -2,7 +2,7 @@ import type { DomainCtx } from "../../../kernel/registry.js";
 import type { PantryState, PantryWrites } from "../module.js";
 
 import { defineTool } from "../../../kernel/tool.js";
-import { commitFailure, confirmOrCancel, errorResult, toolResult } from "../../../shared/tools.js";
+import { confirmOrCancel, errorResult, toolResult } from "../../../shared/tools.js";
 import { pantryStartGuard } from "./guards.js";
 
 /**
@@ -36,8 +36,7 @@ export const clearOutOfStockPantryItemsTool = defineTool(
       const toDelete = outOfStock.map((i) => ({ ...i, deleted: true }));
       return (await ctx.infra.client.savePantryItems(toDelete)).match(
         async (saved) => {
-          const commitErr = commitFailure("pantry", await ctx.writes.commitPantryItemsBatch(saved));
-          if (commitErr) return commitErr;
+          await ctx.writes.commitPantryItemsBatch(saved);
           return toolResult(`Cleared ${toDelete.length.toString()} out-of-stock pantry item(s).`);
         },
         async (e) => {

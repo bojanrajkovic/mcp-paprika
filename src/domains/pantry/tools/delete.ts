@@ -2,7 +2,7 @@ import type { DomainCtx } from "../../../kernel/registry.js";
 import type { PantryState, PantryWrites } from "../module.js";
 
 import { defineTool } from "../../../kernel/tool.js";
-import { commitFailure, confirmOrCancel, toolResult } from "../../../shared/tools.js";
+import { confirmOrCancel, toolResult } from "../../../shared/tools.js";
 import { PantryItemUidSchema } from "../ids.js";
 import { pantryStartGuard } from "./guards.js";
 
@@ -43,8 +43,7 @@ export const deletePantryItemTool = defineTool(
 
       return (await ctx.infra.client.savePantryItems([trashed])).match(
         async (items) => {
-          const commitErr = commitFailure("pantry", await ctx.writes.commitPantryItem(items[0]!));
-          if (commitErr) return commitErr;
+          await ctx.writes.commitPantryItem(items[0]!);
           return toolResult(`Pantry item "${existing.ingredient}" has been deleted.`);
         },
         async (e) => {

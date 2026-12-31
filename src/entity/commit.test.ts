@@ -1,15 +1,15 @@
 import { errAsync, okAsync } from "neverthrow";
+import { pino } from "pino";
 import { describe, expect, it } from "vitest";
 
 import type { CommitCache } from "./commit.js";
 
+import { SILENT_LOG } from "../utils/log.js";
 import { commitEntities, commitSlices, deleteOp, sliceOps, upsertOp } from "./commit.js";
 import { EntityStore } from "./store.js";
 
-// The protocol pins live here, once, instead of per-domain: mark-before-I/O,
-// clear-ALL-on-failure, one flush per cache, effects only on success, and the
-// joint multi-slice rollback. The per-domain chokepoints are one-line bindings
-// over this helper, covered by their own tool tests.
+// These tests cover the save steps that every domain shares. Each domain's save functions
+// only call `commitEntities` or `commitSlices`, and the tool tests cover them.
 
 interface Item {
   readonly uid: string;
@@ -64,6 +64,7 @@ const item = (uid: string): Item => ({ uid, name: `item ${uid}` });
 
 function makeEffects(log: string[]) {
   return {
+    log: SILENT_LOG,
     onCommitted: () => {
       log.push("onCommitted");
     },
@@ -157,33 +158,44 @@ describe("commitEntities: op kinds drive mark / cache / store correctly", () => 
   });
 });
 
-describe("commitEntities: the failure path clears every mark and runs no effects", () => {
-  it("flush failure: all pending marks cleared, store untouched, error surfaces", async () => {
+describe("commitEntities: a failed disk write doesn't discard the change", () => {
+  it("keeps the change in memory and its pending marks when the flush fails", async () => {
     const log: string[] = [];
     const store = makeStore(log, "s");
+    store.set(item("B"));
     const cache = makeCache(log, "c", { flush: true });
 
-    const result = await commitEntities({ store, cache }, [upsertOp(item("A")), deleteOp("B")], makeEffects(log));
+    await commitEntities({ store, cache }, [upsertOp(item("A")), deleteOp("B")], makeEffects(log));
 
-    expect(result._unsafeUnwrapErr().message).toBe("c flush failed");
-    expect(store.pendingWriteCount).toBe(0);
-    expect(store.get("A")).toBeUndefined();
-    expect(log).not.toContain("onCommitted");
-    expect(log).not.toContain("finish");
+    expect(store.get("A")).toEqual(item("A"));
+    expect(store.get("B")).toBeUndefined();
+    expect(store.isPendingUpsert("A")).toBe(true);
+    expect(store.isPendingDelete("B")).toBe(true);
+    expect(log.slice(-2)).toEqual(["onCommitted", "finish"]);
   });
 
-  it("per-op (put) failure: same clear-all, no store mutation, error surfaces", async () => {
+  it("removes the item from memory when deleting its file fails", async () => {
     const log: string[] = [];
     const store = makeStore(log, "s");
-    const cache = makeCache(log, "c", { put: true });
+    store.set(item("A"));
+    const cache = makeCache(log, "c", { remove: true });
 
-    const result = await commitEntities({ store, cache }, [upsertOp(item("A")), upsertOp(item("B"))], makeEffects(log));
+    await commitEntities({ store, cache }, [deleteOp("A")], makeEffects(log));
 
-    expect(result._unsafeUnwrapErr()).toBeDefined();
-    expect(store.pendingWriteCount).toBe(0);
     expect(store.get("A")).toBeUndefined();
-    expect(store.get("B")).toBeUndefined();
-    expect(log).not.toContain("onCommitted");
+    expect(store.isPendingDelete("A")).toBe(true);
+    expect(log.slice(-2)).toEqual(["onCommitted", "finish"]);
+  });
+
+  it("logs the failure with the UIDs of the items", async () => {
+    const errors: unknown[] = [];
+    const store = makeStore([], "s");
+    const cache = makeCache([], "c", { flush: true });
+    const logger = pino({ base: null }, { write: (line: string) => errors.push(JSON.parse(line)) });
+
+    await commitEntities({ store, cache }, [upsertOp(item("A"))], { ...makeEffects([]), log: logger });
+
+    expect(errors).toMatchObject([{ level: 50, uids: ["A"], err: { message: "c flush failed" } }]);
   });
 });
 
@@ -218,14 +230,14 @@ describe("commitSlices: the joint multi-slice commit (the photo-upload shape)", 
     expect(photoStore.get("P")).toEqual(item("P"));
   });
 
-  it("first slice's flush failure rolls back BOTH slices' marks and skips the second flush", async () => {
+  it("keeps both slices' changes in memory when the first flush fails", async () => {
     const log: string[] = [];
     const recipeStore = makeStore(log, "recipe");
     const photoStore = makeStore(log, "photo");
     const recipeCache = makeCache(log, "rc", { flush: true });
     const photoCache = makeCache(log, "pc");
 
-    const result = await commitSlices(
+    await commitSlices(
       [
         sliceOps({ store: recipeStore, cache: recipeCache }, [upsertOp(item("R"))]),
         sliceOps({ store: photoStore, cache: photoCache }, [upsertOp(item("P"))]),
@@ -233,13 +245,8 @@ describe("commitSlices: the joint multi-slice commit (the photo-upload shape)", 
       makeEffects(log),
     );
 
-    expect(result._unsafeUnwrapErr()).toBeDefined();
-    // Sequential flushes: a failed earlier flush leaves later caches unflushed
-    // (their buffered ops never hit disk), matching the hand-written original.
-    expect(log).not.toContain("pc.flush");
-    expect(recipeStore.pendingWriteCount).toBe(0);
-    expect(photoStore.pendingWriteCount).toBe(0);
-    expect(recipeStore.get("R")).toBeUndefined();
-    expect(photoStore.get("P")).toBeUndefined();
+    expect(recipeStore.get("R")).toEqual(item("R"));
+    expect(photoStore.get("P")).toEqual(item("P"));
+    expect(log.slice(-2)).toEqual(["onCommitted", "finish"]);
   });
 });

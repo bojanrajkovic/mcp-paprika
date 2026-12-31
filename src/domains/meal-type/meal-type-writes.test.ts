@@ -88,7 +88,7 @@ describe("meal-type ensureMealType + pending-write reconcile", () => {
     expect(saveMealType).not.toHaveBeenCalled();
   });
 
-  it("absorbs a local commit failure after a successful create (sync heals; no duplicate-inviting err)", async () => {
+  it("keeps the new type when the disk write fails, so a retry can't create a duplicate", async () => {
     state.store.load(builtins());
     vi.spyOn(state.cache, "flush").mockReturnValue(
       errAsync({ context: "flush", message: "disk full", cause: undefined }),
@@ -98,7 +98,6 @@ describe("meal-type ensureMealType + pending-write reconcile", () => {
 
     expect(created.name).toBe("Brunch");
     expect(saveMealType).toHaveBeenCalledOnce();
-    // The in-memory catalog is authoritative and re-shielded as pending.
     expect(state.store.resolveByName("Brunch")?.uid).toBe(created.uid);
     expect(state.store.isPendingUpsert(created.uid)).toBe(true);
   });

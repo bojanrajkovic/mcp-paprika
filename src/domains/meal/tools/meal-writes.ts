@@ -9,7 +9,7 @@ import type { MealState, MealWrites } from "../module.js";
 import type { Meal } from "../types.js";
 
 import { defineTool } from "../../../kernel/tool.js";
-import { commitFailure, confirmOrCancel, errorResult, structuredResult, toolResult } from "../../../shared/tools.js";
+import { confirmOrCancel, errorResult, structuredResult, toolResult } from "../../../shared/tools.js";
 import { parseCalendarDayWire } from "../../../utils/dates.js";
 import { mealTypeSpecSchema } from "../../meal-type/meal-type-helpers.js";
 import { RecipeUidSchema } from "../../recipe/ids.js";
@@ -261,14 +261,11 @@ export const planMealsTool = defineTool(
       );
       if ("content" in savedItems) return savedItems;
 
-      // The new meal UIDs ride structuredContent (and the degraded commit branch),
-      // so the model can chain reschedule_meal / update_meal / delete_meal without a re-read.
+      // structuredContent includes the new meal UIDs, so the model can call
+      // reschedule_meal, update_meal, or delete_meal without reading the meal plan again.
       const typeName = resolveMealTypeName(ctx.deps["meal-type"]);
       const structured = { items: savedItems.map((m) => mealToRow(m, typeName(m))) };
-      const commitErr = commitFailure("meal plan", await ctx.writes.commitMealsBatch(savedItems), {
-        structuredContent: structured,
-      });
-      if (commitErr) return commitErr;
+      await ctx.writes.commitMealsBatch(savedItems);
 
       return structuredResult(structured);
     };
@@ -490,10 +487,7 @@ export const updateMealTool = defineTool(
       if ("content" in saved) return saved;
 
       const structured = mealToRow(saved, typeName(saved));
-      const commitErr = commitFailure("meal plan", await ctx.writes.commitMeal(saved), {
-        structuredContent: structured,
-      });
-      if (commitErr) return commitErr;
+      await ctx.writes.commitMeal(saved);
 
       return structuredResult(structured);
     };
@@ -539,8 +533,7 @@ export const deleteMealTool = defineTool(
       const trashed: Meal = { ...existing, deleted: true };
       return (await ctx.infra.client.saveMeals([trashed])).match(
         async (items): Promise<CallToolResult> => {
-          const commitErr = commitFailure("meal plan", await ctx.writes.commitMeal(items[0]!));
-          if (commitErr) return commitErr;
+          await ctx.writes.commitMeal(items[0]!);
           return toolResult(`Meal "${existing.name}" on ${existing.date} deleted.`);
         },
         async (e) => {

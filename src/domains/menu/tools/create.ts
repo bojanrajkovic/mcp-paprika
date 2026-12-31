@@ -5,7 +5,7 @@ import type { MenuState, MenuWrites } from "../module.js";
 import type { Menu } from "../types.js";
 
 import { defineTool } from "../../../kernel/tool.js";
-import { commitFailure, errorResult, integer, structuredResult } from "../../../shared/tools.js";
+import { errorResult, integer, structuredResult } from "../../../shared/tools.js";
 import { MenuUidSchema } from "../ids.js";
 import { menuReadOutputSchema, menuToReadStructured, resolveRecipeRows } from "../menu-helpers.js";
 import { menuStartGuard } from "./guards.js";
@@ -66,10 +66,7 @@ export const createMenuTool = defineTool(
           const created = saved[0] ?? newMenu;
           const mealTypes = ctx.deps["meal-type"].getAll();
           const structured = menuToReadStructured(created, [], mealTypes, resolveRecipeRows([], ctx.deps.recipe));
-          const commitErr = commitFailure("menu", await ctx.writes.commitMenu(created), {
-            structuredContent: structured,
-          });
-          if (commitErr) return commitErr;
+          await ctx.writes.commitMenu(created);
           return structuredResult(structured);
         },
         async (e) => {

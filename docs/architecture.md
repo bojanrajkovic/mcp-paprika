@@ -52,7 +52,9 @@ When an item doesn't refer to another entity, most fields are `null`. The except
 
 A tool that returns data sends the same JSON twice, once as text and once as `structuredContent`, which is the typed field that widgets read. Some clients show the model only the text, and the server can't tell which ones ([ADR-0013](adr/0013-same-json-twice.md)). The photo tools return a caption as their text instead, sometimes with the image.
 
-An empty result is a success. For bad input, the tool returns an error that says what to do next. If Paprika accepts a write but the local save fails, the tool reports success with a warning, because an error would make the agent write again.
+An empty result is a success. For bad input, the tool returns an error that says what to do next.
+
+If Paprika accepts a change but our disk write fails, the tool still reports success. The server logs the error, keeps the change in memory, and updates the disk at a later save or sync. If the server restarts before that, its first sync downloads the change from Paprika.
 
 Before a delete that's hard to undo, a tool asks the person to confirm. When a search matches a few items, the tool asks which one they meant. Not every client can show these questions. In a client that can't, the delete goes ahead and the search returns the list of matches ([ADR-0012](adr/0012-confirmation-prompts.md)).
 

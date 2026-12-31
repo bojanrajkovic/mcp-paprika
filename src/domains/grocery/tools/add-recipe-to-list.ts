@@ -6,7 +6,6 @@ import type { GroceryState, GroceryWrites } from "../module.js";
 
 import { defineTool } from "../../../kernel/tool.js";
 import {
-  commitFailure,
   errorResult,
   resolveLookup,
   resolveOrPick,
@@ -144,14 +143,11 @@ export const addRecipeToGroceryListTool = defineTool(
       );
       if ("content" in savedItems) return savedItems;
 
-      // The new child UIDs ride structuredContent (and the degraded commit branch),
-      // so the model can chain mark_grocery_item_purchased / update_grocery_item
-      // without a re-read; `skipped` carries any already-on-the-list notices.
+      // structuredContent includes the new item UIDs, so the model can call
+      // mark_grocery_item_purchased or update_grocery_item without reading the list again.
+      // `skipped` lists the items that were already on the list.
       const structured = { listUid, items: groceryItemsToRows(savedItems, ctx.deps.aisle), skipped: skipMessages };
-      const commitErr = commitFailure("grocery list", await ctx.writes.commitGroceryItemsBatch(savedItems), {
-        structuredContent: structured,
-      });
-      if (commitErr) return commitErr;
+      await ctx.writes.commitGroceryItemsBatch(savedItems);
 
       return structuredResult(structured);
     };

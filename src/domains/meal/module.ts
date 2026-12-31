@@ -2,8 +2,8 @@ import { join } from "node:path";
 
 import type { ResultAsync } from "neverthrow";
 
-import type { CacheError, DiskCache } from "../../cache/disk-cache.js";
-import type { MealApi, MealCreateError } from "./api.js";
+import type { DiskCache } from "../../cache/disk-cache.js";
+import type { MealApi } from "./api.js";
 import type { Meal } from "./types.js";
 
 import { DiskCache as DiskCacheImpl } from "../../cache/disk-cache.js";
@@ -42,9 +42,9 @@ export interface MealState {
  */
 export interface MealWrites {
   /** Persist a saved meal locally (upsert or soft-delete), then nudge cloud sync. */
-  commitMeal(saved: Readonly<Meal>): ResultAsync<void, CacheError>;
+  commitMeal(saved: Readonly<Meal>): ResultAsync<void, never>;
   /** Batch variant: commit N meals with one flush + one notifySync. */
-  commitMealsBatch(items: ReadonlyArray<Readonly<Meal>>): ResultAsync<void, CacheError>;
+  commitMealsBatch(items: ReadonlyArray<Readonly<Meal>>): ResultAsync<void, never>;
 }
 
 register(
@@ -72,26 +72,18 @@ register(
       // own tools reach them via `ctx.writes` — while `createMeals` is the contract
       // write the meal-planner coordinator consumes via `ctx.deps.meal`.
       //
-      // The commit protocol (mark-first → cache → flush → clear-on-failure → store
-      // → notify) lives in src/entity/commit.ts; these bind meal's slice.
-      const mealFx = { finish: () => notifySyncBestEffort(client, infra.log) };
+      // The functions below run the shared save steps in src/entity/commit.ts on meal's
+      // store and cache.
+      const mealFx = { log: infra.log, finish: () => notifySyncBestEffort(client, infra.log) };
       const commitMeal: MealWrites["commitMeal"] = (saved) => commitEntities(state, [deletedFlagOp(saved)], mealFx);
       const commitMealsBatch: MealWrites["commitMealsBatch"] = (items) =>
         commitEntities(state, items.map(deletedFlagOp), mealFx);
 
       // The coordinator's batch write (api): POST then commit through the in-scope
-      // chokepoint. Returns the server-saved meals on success, a user-facing error
-      // message on failure. The `hasSynced` gate is the coordinator's (it guards
-      // before calling this), matching the live ordering.
+      // chokepoint. Returns the server-saved meals. The coordinator checks
+      // `hasSynced` before it calls this.
       const createMeals: MealApi["createMeals"] = (meals) =>
-        client
-          .saveMeals(meals)
-          .mapErr((e): MealCreateError => ({ phase: "save", message: e.message, saved: [] }))
-          .andThen((saved) =>
-            commitMealsBatch(saved)
-              .map(() => saved)
-              .mapErr((e): MealCreateError => ({ phase: "commit", message: e.message, saved })),
-          );
+        client.saveMeals(meals).andThen((saved) => commitMealsBatch(saved).map(() => saved));
 
       return {
         api: {

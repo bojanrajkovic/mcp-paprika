@@ -7,7 +7,7 @@ import type { MealState, MealWrites } from "../module.js";
 import type { Meal } from "../types.js";
 
 import { defineTool } from "../../../kernel/tool.js";
-import { commitFailure, errorResult, structuredResult } from "../../../shared/tools.js";
+import { errorResult, structuredResult } from "../../../shared/tools.js";
 import { parseCalendarDayWire, todayWire } from "../../../utils/dates.js";
 import { mealTypeSpecSchema } from "../../meal-type/meal-type-helpers.js";
 import { RecipeUidSchema } from "../../recipe/ids.js";
@@ -112,14 +112,11 @@ export const logCookedMealTool = defineTool(
       if ("content" in savedItems) return savedItems;
       const saved = savedItems[0]!;
 
-      // The new meal UID rides structuredContent (and the degraded commit branch),
-      // so the model can chain reschedule_meal / update_meal / delete_meal without a re-read.
+      // structuredContent includes the new meal's UID, so the model can call
+      // reschedule_meal, update_meal, or delete_meal without reading the meal plan again.
       const typeName = resolveMealTypeName(ctx.deps["meal-type"]);
       const structured = { items: [mealToRow(saved, typeName(saved))] };
-      const commitErr = commitFailure("meal plan", await ctx.writes.commitMealsBatch(savedItems), {
-        structuredContent: structured,
-      });
-      if (commitErr) return commitErr;
+      await ctx.writes.commitMealsBatch(savedItems);
 
       return structuredResult(structured);
     };

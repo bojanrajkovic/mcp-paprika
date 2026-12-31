@@ -2,8 +2,7 @@ import { join } from "node:path";
 
 import type { ResultAsync } from "neverthrow";
 
-import type { CacheError } from "../../cache/disk-cache.js";
-import type { PantryApi, PantryCreateError } from "./api.js";
+import type { PantryApi } from "./api.js";
 import type { PantryItem } from "./types.js";
 
 import { DiskCache } from "../../cache/disk-cache.js";
@@ -46,13 +45,12 @@ export interface PantryWrites {
    * Persist a saved pantry item to cache + store, then nudge cloud sync. Branches
    * on `saved.deleted` (upsert vs remove). Used by the update/stock/delete tools.
    */
-  commitPantryItem(saved: Readonly<PantryItem>): ResultAsync<void, CacheError>;
+  commitPantryItem(saved: Readonly<PantryItem>): ResultAsync<void, never>;
   /**
-   * Batch variant of `commitPantryItem`: one cache flush, one `notifySync`. Marks
-   * all pending writes before any cache I/O; clears them on cache failure. Used by
-   * the batch-add tool AND, via the api's `createItems`, by grocery's move tool.
+   * Saves several pantry items with one cache flush and one `notifySync`. The batch-add
+   * tool calls it directly, and grocery's move tool calls it through `createItems`.
    */
-  commitPantryItemsBatch(items: ReadonlyArray<Readonly<PantryItem>>): ResultAsync<void, CacheError>;
+  commitPantryItemsBatch(items: ReadonlyArray<Readonly<PantryItem>>): ResultAsync<void, never>;
 }
 
 register(
@@ -78,27 +76,16 @@ register(
       // pantry's own tools reach them via `ctx.writes` — while `createItems` is the
       // sibling-facing contract write grocery's move consumes via `ctx.deps.pantry`.
       //
-      // The commit protocol (mark-first → cache → flush → clear-on-failure → store
-      // → notify) lives in src/entity/commit.ts; these bind pantry's slice.
-      const pantryFx = { finish: () => notifySyncBestEffort(infra.client, infra.log) };
+      // The functions below run the shared save steps in src/entity/commit.ts on pantry's
+      // store and cache.
+      const pantryFx = { log: infra.log, finish: () => notifySyncBestEffort(infra.client, infra.log) };
       const commitPantryItem: PantryWrites["commitPantryItem"] = (saved) =>
         commitEntities(state, [deletedFlagOp(saved)], pantryFx);
       const commitPantryItemsBatch: PantryWrites["commitPantryItemsBatch"] = (items) =>
         commitEntities(state, items.map(deletedFlagOp), pantryFx);
 
-      // The public write grocery's move consumes. POST first, then local commit,
-      // so the two failure modes stay distinguishable (the live move tool reports
-      // them differently): a `save` failure means nothing was created server-side;
-      // a `commit` failure means the items exist server-side and surface next sync.
       const createItems: PantryApi["createItems"] = (items) =>
-        infra.client
-          .savePantryItems(items)
-          .mapErr((e): PantryCreateError => ({ phase: "save", message: e.message, saved: [] }))
-          .andThen((saved) =>
-            commitPantryItemsBatch(saved)
-              .map(() => saved)
-              .mapErr((e): PantryCreateError => ({ phase: "commit", message: e.message, saved })),
-          );
+        infra.client.savePantryItems(items).andThen((saved) => commitPantryItemsBatch(saved).map(() => saved));
 
       return {
         api: {

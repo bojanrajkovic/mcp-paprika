@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { ResultAsync } from "neverthrow";
 import type { Logger } from "pino";
 
-import type { CacheError, DiskCache } from "../../cache/disk-cache.js";
+import type { DiskCache } from "../../cache/disk-cache.js";
 import type { PaprikaClient } from "../../paprika/client.js";
 import type { MenuApi } from "./api.js";
 import type { MenuItem } from "./menu-item/types.js";
@@ -58,11 +58,11 @@ export interface MenuState {
  */
 export interface MenuWrites {
   /** Persist a saved menu locally, then nudge cloud sync. */
-  commitMenu(saved: Readonly<Menu>): ResultAsync<void, CacheError>;
+  commitMenu(saved: Readonly<Menu>): ResultAsync<void, never>;
   /** Persist a saved menuitem locally. */
-  commitMenuItem(saved: Readonly<MenuItem>): ResultAsync<void, CacheError>;
+  commitMenuItem(saved: Readonly<MenuItem>): ResultAsync<void, never>;
   /** Batch variant of commitMenuItem: one flush, one notifySync. */
-  commitMenuItemsBatch(items: ReadonlyArray<Readonly<MenuItem>>): ResultAsync<void, CacheError>;
+  commitMenuItemsBatch(items: ReadonlyArray<Readonly<MenuItem>>): ResultAsync<void, never>;
 }
 
 register(
@@ -105,9 +105,10 @@ register(
       // keeping MenuState pure. All three are internal — menu's own tools reach them
       // via `ctx.writes`; the read `api` is assembled below from the stores.
       //
-      // The commit protocol (mark-first → cache → flush → clear-on-failure → store
-      // → effects → notify) lives in src/entity/commit.ts; these bind menu's slices.
+      // The functions below run the shared save steps in src/entity/commit.ts on menu's
+      // stores and caches.
       const menuFx = {
+        log: infra.log,
         finish: () => notifySyncBestEffort(client, infra.log),
       };
       const commitMenu: MenuWrites["commitMenu"] = (saved) =>

@@ -191,10 +191,12 @@ export class DiskCache<T> {
         });
         return value;
       })
-      .mapErr((error) => {
-        cacheErrors().add(1, { "mcp_paprika.cache.entity": this._entity, "mcp_paprika.cache.op": op });
-        return error;
-      });
+      .mapErr((error) => this._countError(op, error));
+  }
+
+  private _countError(op: string, error: CacheError): CacheError {
+    cacheErrors().add(1, { "mcp_paprika.cache.entity": this._entity, "mcp_paprika.cache.op": op });
+    return error;
   }
 
   get(key: string): ResultAsync<T | null, CacheError> {
@@ -287,13 +289,17 @@ export class DiskCache<T> {
    * gone is the desired end state.
    */
   protected _removeInner(key: string): ResultAsync<void, CacheError> {
+    // Remove the item from the buffer first, so that a later flush can't write it back if
+    // the unlink fails.
+    this._pending.delete(key);
+
     const filePath = join(this._subdir, `${key}.json`);
     return ResultAsync.fromPromise(unlink(filePath), cacheError(`remove ${filePath}`))
       .orElse(enoentOk<void>(undefined))
       .map(() => {
-        this._pending.delete(key);
         this._knownKeys.delete(key);
-      });
+      })
+      .mapErr((error) => this._countError("remove", error));
   }
 
   has(key: string): boolean {

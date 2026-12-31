@@ -1,4 +1,7 @@
-import { errAsync } from "neverthrow";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+
+import { errAsync, okAsync } from "neverthrow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CategoryUid, RecipeUid } from "./ids.js";
@@ -8,32 +11,49 @@ import { makeCategory, makeRecipe } from "../../../test/domains/recipe/__fixture
 import { useKernelHarness } from "../../../test/support/kernel-harness.js";
 
 /**
- * The recipe domain's write chokepoints (`commitRecipe` / `commitCategoryUpsert`),
- * tested ONCE here rather than per-tool — the behaviors elided from the per-tool
- * ports: the cache-flush-failure path (clear the pending mark, don't mutate the
- * store, propagate the error) and the re-index seam emits (#177) that drive discover.
+ * Tests the recipe domain's save functions (`commitRecipe` and `commitCategoryUpsert`)
+ * once, instead of in each tool's tests. They cover a failed disk write and the index
+ * events that keep `discover_recipes` up to date (#177).
  */
 describe("recipe commit chokepoints", () => {
   const kh = useKernelHarness<RecipeState, RecipeWrites>("recipe");
   beforeEach(kh.setup);
   afterEach(kh.teardown);
 
-  describe("cache-flush failure", () => {
-    it("clears the pending mark, leaves the store untouched, and propagates the error", async () => {
-      kh.seed({ recipes: [] });
+  describe("when the disk write fails", () => {
+    it("keeps the first edit, so a second edit doesn't undo it in Paprika", async () => {
+      const recipe = makeRecipe({ uid: "r-1" as RecipeUid, rating: 0, notes: "old notes" });
+      kh.seed({ recipes: [recipe] });
       const state = kh.state();
-      const writes = kh.writes();
-      const saved = makeRecipe({ uid: "r-fail" as RecipeUid, name: "Doomed", hash: "h" });
+      const saveRecipe = vi.mocked(kh.client().saveRecipe).mockImplementation((r) => okAsync(r));
+      const flush = vi
+        .spyOn(state.recipe.cache, "flush")
+        .mockReturnValue(errAsync({ context: "flush", message: "disk full", cause: undefined }));
+
+      await kh.callTool("rate_recipe", { uid: recipe.uid, rating: 5 });
+      await kh.callTool("update_recipe", { uid: recipe.uid, notes: "new notes" });
+
+      expect(saveRecipe.mock.lastCall?.[0]).toMatchObject({ rating: 5, notes: "new notes" });
+
+      flush.mockRestore();
+      (await state.recipe.cache.flush())._unsafeUnwrap();
+      const file = await readFile(join(kh.infra().cacheDir, "recipes", `${recipe.uid}.json`), "utf-8");
+      expect(JSON.parse(file)).toMatchObject({ rating: 5, notes: "new notes" });
+    });
+
+    it("keeps a recipe that was refreshed from Paprika", async () => {
+      const recipe = makeRecipe({ uid: "r-1" as RecipeUid, name: "Old", hash: "h1" });
+      kh.seed({ recipes: [recipe] });
+      const state = kh.state();
       vi.spyOn(state.recipe.cache, "flush").mockReturnValue(
         errAsync({ context: "flush", message: "disk full", cause: undefined }),
       );
 
-      expect((await writes.commitRecipe(saved))._unsafeUnwrapErr().message).toContain("disk full");
+      await kh.writes().reconcileLocalRecipe({ ...recipe, name: "New", hash: "h2" });
+      expect(state.recipe.store.get(recipe.uid)?.name).toBe("New");
 
-      // The catch clears the pending mark (so sync isn't shielded for the full TTL)
-      // and never reaches `store.set` — the failed local commit leaves no trace.
-      expect(state.recipe.store.isPendingUpsert(saved.uid)).toBe(false);
-      expect(state.recipe.store.get(saved.uid)).toBeUndefined();
+      await kh.writes().reconcileLocalRecipeAbsent(recipe.uid);
+      expect(state.recipe.store.get(recipe.uid)).toBeUndefined();
     });
   });
 

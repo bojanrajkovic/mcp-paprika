@@ -7,7 +7,7 @@ import type { CategoryUid } from "../ids.js";
 import type { RecipeState, RecipeWrites } from "../module.js";
 
 import { defineTool } from "../../../kernel/tool.js";
-import { commitFailure, errorResult, structuredResult } from "../../../shared/tools.js";
+import { errorResult, structuredResult } from "../../../shared/tools.js";
 import { CategoryUidSchema } from "../ids.js";
 import { categoryStartGuard } from "./guards.js";
 import { buildCategoryRows, listCategoriesOutputSchema } from "./list-categories.js";
@@ -90,10 +90,7 @@ export const createCategoryTool = defineTool(
       return (await ctx.infra.client.saveCategory(category)).match(
         async (saved) => {
           const structured = categoryToStructured(saved);
-          const commitErr = commitFailure("category", await ctx.writes.commitCategoryUpsert(saved), {
-            structuredContent: structured,
-          });
-          if (commitErr) return commitErr;
+          await ctx.writes.commitCategoryUpsert(saved);
           return structuredResult(structured);
         },
         async (e) => {
@@ -163,10 +160,7 @@ export const updateCategoryTool = defineTool(
           // (a rename changes the display name baked into their embedding text).
           // The whole post-commit catalog rides structuredContent (the same full-list
           // shape list_categories produces), so the model sees the reordered tree.
-          const commitErr = commitFailure("category", await ctx.writes.commitCategoryUpsert(saved), {
-            structuredContent: { items: buildCategoryRows(ctx.state) },
-          });
-          if (commitErr) return commitErr;
+          await ctx.writes.commitCategoryUpsert(saved);
           return structuredResult({ items: buildCategoryRows(ctx.state) });
         },
         async (e) => {

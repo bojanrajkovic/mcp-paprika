@@ -1,5 +1,4 @@
 import type { ClientCapabilities, ElicitRequestFormParams, ElicitResult } from "@modelcontextprotocol/sdk/types.js";
-import { err, ok } from "neverthrow";
 import pino from "pino";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -9,7 +8,6 @@ import type { ElicitationServer } from "./elicit.js";
 import { getText } from "../../test/support/tool-test-utils.js";
 import { RecipeUidSchema } from "../domains/recipe/ids.js";
 import {
-  commitFailure,
   confirmOrCancel,
   formatLookupOutcome,
   imageResult,
@@ -298,43 +296,6 @@ describe("confirmOrCancel (ADR-0012)", () => {
 
   it("returns undefined (proceed) when the client can't show questions", async () => {
     expect(await confirmOrCancel(elicitServer(), opts)).toBeUndefined();
-  });
-});
-
-describe("commitFailure", () => {
-  it("returns undefined when the commit succeeded", () => {
-    expect(commitFailure("recipe", ok(undefined))).toBeUndefined();
-  });
-
-  it("renders the persisted-but-local-commit-failed response on err", () => {
-    const result = commitFailure("grocery list", err({ message: "disk full" }));
-    expect(result).toBeDefined();
-    const text = getText(result!);
-    expect(text).toContain("saved to Paprika");
-    expect(text).toContain("local grocery list cache failed (disk full)");
-    expect(text).toContain("next sync");
-  });
-
-  it("drops the self-heal promise for diff-synced entities", () => {
-    const result = commitFailure("recipe", err({ message: "disk full" }), { selfHealing: false });
-    const text = getText(result!);
-    expect(text).toContain("may remain stale");
-    expect(text).toContain("do not re-submit");
-    expect(text).not.toContain("next sync.");
-  });
-
-  it("carries structuredContent on the degraded branch when a schema-bearing caller passes it", () => {
-    const payload = { uid: "L1", name: "Weekly" };
-    const result = commitFailure("grocery list", err({ message: "disk full" }), { structuredContent: payload });
-    // result is TypedCallToolResult<O> | undefined — narrow to the success branch for the assertion
-    const asRecord = result as { structuredContent?: unknown } | undefined;
-    expect(asRecord?.structuredContent).toEqual(payload);
-    expect(getText(result!)).toContain("saved to Paprika");
-  });
-
-  it("omits structuredContent when not passed (non-schema caller unaffected)", () => {
-    const result = commitFailure("grocery list", err({ message: "disk full" }));
-    expect(result?.structuredContent).toBeUndefined();
   });
 });
 

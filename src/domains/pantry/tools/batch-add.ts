@@ -6,7 +6,7 @@ import type { PantryState, PantryWrites } from "../module.js";
 import type { PantryItem } from "../types.js";
 
 import { defineTool } from "../../../kernel/tool.js";
-import { commitFailure, errorResult, structuredResult } from "../../../shared/tools.js";
+import { errorResult, structuredResult } from "../../../shared/tools.js";
 import { normalizeWire, todayWire } from "../../../utils/dates.js";
 import { NO_AISLE_UID } from "../../aisle/ids.js";
 import { PantryItemUidSchema } from "../ids.js";
@@ -175,17 +175,14 @@ export const addPantryItemsTool = defineTool(
       );
       if ("content" in savedItems) return savedItems;
 
-      // The new UIDs ride structuredContent (and the degraded commit branch), so the
-      // model can chain update_pantry_item / mark_pantry_item_out_of_stock without a
-      // re-read; `skipped` carries any duplicate notices alongside.
+      // structuredContent includes the new item UIDs, so the model can call
+      // update_pantry_item or mark_pantry_item_out_of_stock without reading the pantry
+      // again. `skipped` lists the duplicates.
       const structured = {
         items: savedItems.map((item) => pantryItemToRow(item, ctx.deps.aisle)),
         skipped: skipMessages,
       };
-      const commitErr = commitFailure("pantry", await ctx.writes.commitPantryItemsBatch(savedItems), {
-        structuredContent: structured,
-      });
-      if (commitErr) return commitErr;
+      await ctx.writes.commitPantryItemsBatch(savedItems);
 
       return structuredResult(structured);
     };

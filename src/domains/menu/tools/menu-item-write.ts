@@ -9,7 +9,6 @@ import type { Menu } from "../types.js";
 
 import { defineTool } from "../../../kernel/tool.js";
 import {
-  commitFailure,
   errorResult,
   integer,
   resolveLookup,
@@ -217,20 +216,7 @@ export const addMenuItemsTool = defineTool(
         );
         if ("content" in saved) return saved;
         const persisted = saved[0] ?? extended;
-        // Unlike the final-batch commit (where the items already POSTed, so a local-cache
-        // divergence is a genuine degraded success), this divergence aborts BEFORE any item
-        // is added — the requested add did NOT happen. Signal an error, not a degraded
-        // empty-items success the model could read as "added 0" and never retry; the
-        // menu-extension write itself already landed on Paprika, so a retry completes the add.
-        const expandErr = (await ctx.writes.commitMenu(persisted)).match(
-          () => undefined,
-          (e) =>
-            errorResult(
-              `Extended menu "${menu.name}" to ${maxDay.toString()} day(s) on Paprika, but the local cache update ` +
-                `failed (${e.message}); the items were not added — retry add_menu_items once the menu syncs.`,
-            ),
-        );
-        if (expandErr) return expandErr;
+        await ctx.writes.commitMenu(persisted);
       }
 
       // ----- Stage 3: auto-create any deferred {name} meal types (pantry-style) -----
@@ -291,10 +277,7 @@ export const addMenuItemsTool = defineTool(
         menuUid: menu.uid,
         items: menuItemsToRows(savedItems, mealTypes, resolveRecipeRows(savedItems, ctx.deps.recipe)),
       };
-      const commitErr = commitFailure("menu", await ctx.writes.commitMenuItemsBatch(savedItems), {
-        structuredContent: structured,
-      });
-      if (commitErr) return commitErr;
+      await ctx.writes.commitMenuItemsBatch(savedItems);
 
       return structuredResult(structured);
     };

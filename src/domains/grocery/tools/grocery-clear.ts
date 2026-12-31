@@ -2,7 +2,7 @@ import type { DomainCtx } from "../../../kernel/registry.js";
 import type { GroceryState, GroceryWrites } from "../module.js";
 
 import { defineTool } from "../../../kernel/tool.js";
-import { commitFailure, confirmOrCancel, errorResult, toolResult } from "../../../shared/tools.js";
+import { confirmOrCancel, errorResult, toolResult } from "../../../shared/tools.js";
 import { GroceryListUidSchema } from "../ids.js";
 import { groceryStartGuard } from "./guards.js";
 
@@ -46,8 +46,7 @@ export const clearPurchasedTool = defineTool(
       const trashed = purchased.map((item) => ({ ...item, deleted: true }));
       return (await ctx.infra.client.saveGroceryItems(trashed)).match(
         async (saved) => {
-          const commitErr = commitFailure("grocery list", await ctx.writes.commitGroceryItemsBatch(saved));
-          if (commitErr) return commitErr;
+          await ctx.writes.commitGroceryItemsBatch(saved);
           return toolResult(`Cleared ${trashed.length.toString()} purchased item(s) from "${list.name}".`);
         },
         async (e) => {
@@ -99,8 +98,7 @@ export const clearGroceryListTool = defineTool(
       const trashed = items.map((item) => ({ ...item, deleted: true }));
       return (await ctx.infra.client.saveGroceryItems(trashed)).match(
         async (saved) => {
-          const commitErr = commitFailure("grocery list", await ctx.writes.commitGroceryItemsBatch(saved));
-          if (commitErr) return commitErr;
+          await ctx.writes.commitGroceryItemsBatch(saved);
           return toolResult(`Cleared ${trashed.length.toString()} item(s) from "${list.name}".`);
         },
         async (e) => {

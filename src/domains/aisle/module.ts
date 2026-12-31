@@ -1,9 +1,8 @@
 import { join } from "node:path";
 
 import { Mutex } from "async-mutex";
-import { err, ok, okAsync, ResultAsync } from "neverthrow";
+import { err, ok, ResultAsync } from "neverthrow";
 
-import type { CacheError } from "../../cache/disk-cache.js";
 import type { AisleApi } from "./api.js";
 import type { Aisle } from "./types.js";
 
@@ -37,7 +36,7 @@ export interface AisleState {
 /** The aisle module's write chokepoints — `update_aisle` commits through these. */
 export interface AisleWrites {
   /** Persist a batch of saved aisles locally (one flush, one notifySync) — reorder renumbers several at once. */
-  commitAisles(saved: ReadonlyArray<Readonly<Aisle>>): ResultAsync<void, CacheError>;
+  commitAisles(saved: ReadonlyArray<Readonly<Aisle>>): ResultAsync<void, never>;
   /**
    * Run `body` holding the catalog write mutex — the SAME one `ensureAisle` and
    * `deleteAisle` serialize on. `update_aisle` wraps its whole
@@ -77,17 +76,19 @@ register(
       // concurrent renames to the same name (or a rename racing an auto-create)
       // both pass the check before either commits.
       const catalogWriteMutex = new Mutex();
-      // The commit protocol lives in src/entity/commit.ts; this binds aisle's slice.
+      // The functions below run the shared save steps in src/entity/commit.ts on aisle's
+      // store and cache.
       const aisleFx = {
+        log: infra.log,
         finish: () => notifySyncBestEffort(infra.client, infra.log),
       };
-      const commitAisles = (aisles: ReadonlyArray<Readonly<Aisle>>): ResultAsync<void, CacheError> =>
+      const commitAisles = (aisles: ReadonlyArray<Readonly<Aisle>>): ResultAsync<void, never> =>
         commitEntities(
           state,
           aisles.map((a) => upsertOp(a)),
           aisleFx,
         );
-      const commitAisle = (aisle: Aisle): ResultAsync<void, CacheError> => commitAisles([aisle]);
+      const commitAisle = (aisle: Aisle): ResultAsync<void, never> => commitAisles([aisle]);
       const ensureAisle: AisleApi["ensureAisle"] = async (name) => {
         const trimmedName = name.trim();
         if (trimmedName === "") return ok({ aisle: "", aisleUid: NO_AISLE_UID });
@@ -114,25 +115,7 @@ register(
           return await infra.client
             .saveAisle(newAisle)
             .mapErr((e) => `Failed to create aisle "${trimmedName}": ${e.message}`)
-            .andThen((saved) =>
-              commitAisle(saved)
-                .map(() => ({ aisle: saved.name, aisleUid: saved.uid }))
-                .orElse((e) => {
-                  // The create landed server-side; only the local commit failed. Erring
-                  // here would invite a retry that mints a DUPLICATE aisle (the recheck
-                  // misses until the store knows it). Keep the in-memory catalog
-                  // authoritative — re-shielded as pending so the next replace-all sync
-                  // can't drop it before the canonical list catches up — and let that
-                  // sync heal the disk copy.
-                  state.store.markPendingUpsert(saved.uid);
-                  state.store.set(saved);
-                  infra.log.warn(
-                    { err: e, name: saved.name },
-                    "aisle local commit failed after create; sync will heal",
-                  );
-                  return okAsync({ aisle: saved.name, aisleUid: saved.uid });
-                }),
-            );
+            .andThen((saved) => commitAisle(saved).map(() => ({ aisle: saved.name, aisleUid: saved.uid })));
         });
       };
 
@@ -145,7 +128,7 @@ register(
         noun: "Aisle",
         state,
         save: (tombstone) => infra.client.saveAisles([tombstone]),
-        finish: aisleFx.finish,
+        ...aisleFx,
       });
       const deleteAisle: AisleApi["deleteAisle"] = (uid) => catalogWriteMutex.runExclusive(() => deleteAisleInner(uid));
 
