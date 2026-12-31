@@ -5,7 +5,7 @@ import type { GroceryItem } from "../grocery-item/types.js";
 import type { GroceryState, GroceryWrites } from "../module.js";
 
 import { defineTool } from "../../../kernel/tool.js";
-import { commitFailure, errorResult, structuredResult } from "../../../shared/tools.js";
+import { errorResult, structuredResult } from "../../../shared/tools.js";
 import { groceryItemRowSchema, groceryItemToRow } from "../grocery-helpers.js";
 import { GroceryItemUidSchema } from "../ids.js";
 import { groceryStartGuard } from "./guards.js";
@@ -54,10 +54,7 @@ export const markGroceryItemPurchasedTool = defineTool(
       if ("content" in saved) return saved;
 
       const structured = groceryItemToRow(saved, ctx.deps.aisle);
-      const commitErr = commitFailure("grocery list", await ctx.writes.commitGroceryItem(saved), {
-        structuredContent: structured,
-      });
-      if (commitErr) return commitErr;
+      await ctx.writes.commitGroceryItem(saved);
 
       return structuredResult(structured);
     };

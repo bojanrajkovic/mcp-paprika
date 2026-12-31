@@ -37,9 +37,7 @@ export interface MealTypeApi extends HasSynced {
    * pending-upsert, and returns it. Called by the meal/menu WRITE tools for a
    * `{name}` spec that doesn't resolve — read/filter tools use `resolveSpec` and
    * never create. Errs with a ready-to-surface message on an empty name, an
-   * unsynced catalog, or a failed save. A failed LOCAL commit after a successful save is absorbed
-   * (warn + in-memory catalog updated): erring would invite a duplicate
-   * re-create, and the replace-all sync heals the disk copy.
+   * unsynced catalog, or a failed save.
    */
   ensureMealType(name: string): Promise<Result<MealType, string>>;
   /**
@@ -59,11 +57,8 @@ export interface MealTypeApi extends HasSynced {
   /**
    * Tombstone-delete a meal type (POST `deleted: true`, then the local delete
    * commit). Errs with a ready-to-surface message on an unsynced catalog, an
-   * unknown UID, or a failed save; a failed LOCAL commit after a successful save
-   * also errs (the message says retrying is safe — the tombstone POST is
-   * idempotent, and the replace-all sync reconciles either way). Called by the
-   * meal-planner coordinator's `delete_meal_type`, which reports the meal/menu
-   * reference counts (warn-and-proceed) before calling this.
+   * unknown UID, or a failed save. The meal-planner coordinator's
+   * `delete_meal_type` calls this, and reports how many meals and menu items use the type.
    */
   deleteMealType(uid: MealTypeUid): Promise<Result<void, string>>;
 }

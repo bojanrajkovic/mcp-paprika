@@ -5,7 +5,7 @@ import type { MenuItem } from "../menu-item/types.js";
 import type { MenuState, MenuWrites } from "../module.js";
 
 import { defineTool } from "../../../kernel/tool.js";
-import { commitFailure, toolResult } from "../../../shared/tools.js";
+import { toolResult } from "../../../shared/tools.js";
 import { MenuItemUidSchema } from "../ids.js";
 import { menuStartGuard } from "./guards.js";
 
@@ -39,8 +39,7 @@ export const deleteMenuItemTool = defineTool(
       const trashed: MenuItem = { ...existing, deleted: true };
       return (await ctx.infra.client.saveMenuItems([trashed])).match(
         async (items) => {
-          const commitErr = commitFailure("menu", await ctx.writes.commitMenuItem(items[0]!));
-          if (commitErr) return commitErr;
+          await ctx.writes.commitMenuItem(items[0]!);
           return toolResult(`Menu item "${existing.name}" has been deleted.`);
         },
         async (e) => {

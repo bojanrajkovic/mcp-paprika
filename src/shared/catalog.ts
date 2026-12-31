@@ -1,5 +1,6 @@
 import type { Result, ResultAsync } from "neverthrow";
 import { err } from "neverthrow";
+import type { Logger } from "pino";
 
 import type { CacheError } from "../cache/disk-cache.js";
 import type { CommitTarget } from "../entity/commit.js";
@@ -52,10 +53,8 @@ export function repositionCatalog<T extends OrderedCatalogEntry>(
  * Build a catalog's tombstone-delete contract write (`AisleApi.deleteAisle`,
  * `MealTypeApi.deleteMealType`): sync-gate, lookup, wire tombstone (`save` POSTs
  * the entity with `deleted: true`), local delete commit. Errs with
- * ready-to-surface messages; erring after a successful POST is safe to surface —
- * re-running the delete just re-POSTs the tombstone, and the replace-all sync
- * reconciles either way. The reference guard/warning lives with the calling tool
- * (homed where the referencing entities are visible). `noun` is the
+ * ready-to-surface messages. The calling tool blocks the delete or warns when other
+ * items still use the entry, because only that tool can see those items. `noun` is the
  * capitalized entity noun for messages, e.g. "Aisle" / "Meal type".
  */
 export function makeCatalogDelete<
@@ -70,6 +69,7 @@ export function makeCatalogDelete<
     readonly store: { readonly hasSynced: boolean; get(uid: UID): T | undefined };
   };
   readonly save: (tombstone: T) => ResultAsync<unknown, { readonly message: string }>;
+  readonly log: Logger;
   readonly finish: () => ResultAsync<void, never>;
 }): (uid: UID) => Promise<Result<void, string>> {
   return async (uid) => {
@@ -81,15 +81,6 @@ export function makeCatalogDelete<
     return await opts
       .save({ ...existing, deleted: true })
       .mapErr((e) => `Failed to delete ${opts.noun.toLowerCase()} "${existing.name}": ${e.message}`)
-      .andThen(() =>
-        commitEntities(opts.state, [deleteOp<UID>(uid)], {
-          finish: opts.finish,
-        }).mapErr(
-          (e: CacheError) =>
-            `${opts.noun} "${existing.name}" was deleted in Paprika, but the local commit failed (${e.message}). ` +
-            "Retrying is safe; the next sync reconciles either way.",
-        ),
-      )
-      .map(() => undefined);
+      .andThen(() => commitEntities(opts.state, [deleteOp<UID>(uid)], { log: opts.log, finish: opts.finish }));
   };
 }

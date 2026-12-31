@@ -6,7 +6,7 @@ import type { RecipeState, RecipeWrites } from "../module.js";
 import type { Recipe } from "../types.js";
 
 import { defineTool } from "../../../kernel/tool.js";
-import { commitFailure, errorResult, structuredResult } from "../../../shared/tools.js";
+import { errorResult, structuredResult } from "../../../shared/tools.js";
 import { formatTimestampWire } from "../../../utils/dates.js";
 import { RecipeUidSchema } from "../ids.js";
 import { recipeReadOutputSchema, recipeToReadStructured, resolveCategoryRefs } from "../recipe-helpers.js";
@@ -116,13 +116,7 @@ export const createRecipeTool = defineTool(
 
       const categoryNames = ctx.state.category.store.resolveNames(saved.categories);
       const structured = recipeToReadStructured(saved, categoryNames);
-      // AC2.5, AC2.6 — the degraded commit branch carries the structured payload (built
-      // from the just-saved recipe) so it stays a valid non-error success under the schema.
-      const commitErr = commitFailure("recipe", await ctx.writes.commitRecipe(saved), {
-        selfHealing: false,
-        structuredContent: structured,
-      });
-      if (commitErr) return commitErr;
+      await ctx.writes.commitRecipe(saved);
 
       // The new UID rides the structured payload (and its JSON text), so the caller can
       // chain upload_recipe_photo / update_recipe without re-looking-up the new recipe.

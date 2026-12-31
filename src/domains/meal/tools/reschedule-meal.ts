@@ -6,7 +6,7 @@ import type { MealState, MealWrites } from "../module.js";
 import type { Meal } from "../types.js";
 
 import { defineTool } from "../../../kernel/tool.js";
-import { commitFailure, errorResult, structuredResult } from "../../../shared/tools.js";
+import { errorResult, structuredResult } from "../../../shared/tools.js";
 import { parseCalendarDayWire } from "../../../utils/dates.js";
 import { mealTypeSpecSchema } from "../../meal-type/meal-type-helpers.js";
 import { MealUidSchema } from "../ids.js";
@@ -123,10 +123,7 @@ export const rescheduleMealTool = defineTool(
       const saved = savedItems[0]!;
 
       const structured = mealToRow(saved, typeName(saved));
-      const commitErr = commitFailure("meal plan", await ctx.writes.commitMealsBatch(savedItems), {
-        structuredContent: structured,
-      });
-      if (commitErr) return commitErr;
+      await ctx.writes.commitMealsBatch(savedItems);
 
       return structuredResult(structured);
     };

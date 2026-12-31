@@ -9,7 +9,7 @@ import type { RecipeState, RecipeWrites } from "../module.js";
 import { defineTool } from "../../../kernel/tool.js";
 import { fetchImageBytes, MAX_IMAGE_BYTES } from "../../../shared/photo-fetch.js";
 import { readLocalImage } from "../../../shared/photo-file.js";
-import { commitFailure, confirmOrCancel, errorResult, imageResult, toolResult } from "../../../shared/tools.js";
+import { confirmOrCancel, errorResult, imageResult, toolResult } from "../../../shared/tools.js";
 import { toMessage } from "../../../utils/log.js";
 import { PhotoUidSchema, RecipeUidSchema } from "../ids.js";
 import { GENERATED_MAX_FULL_EDGE, normalizePhoto } from "../photo-helpers.js";
@@ -262,8 +262,7 @@ export const deletePhotoTool = defineTool(
 
       return (await ctx.infra.client.deletePhoto(existing)).match(
         async (): Promise<CallToolResult> => {
-          const commitErr = commitFailure("photo", await ctx.writes.commitPhotoDelete({ ...existing, deleted: true }));
-          if (commitErr) return commitErr;
+          await ctx.writes.commitPhotoDelete({ ...existing, deleted: true });
           return toolResult(`Deleted photo ${existing.name} from recipe.`);
         },
         async (e) => {

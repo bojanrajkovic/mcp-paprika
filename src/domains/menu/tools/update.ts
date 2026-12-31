@@ -7,7 +7,6 @@ import type { Menu } from "../types.js";
 
 import { defineTool } from "../../../kernel/tool.js";
 import {
-  commitFailure,
   errorResult,
   integer,
   resolveLookup,
@@ -134,10 +133,7 @@ export const updateMenuTool = defineTool(
             mealTypes,
             resolveRecipeRows(items, ctx.deps.recipe),
           );
-          const commitErr = commitFailure("menu", await ctx.writes.commitMenu(persisted), {
-            structuredContent: structured,
-          });
-          if (commitErr) return commitErr;
+          await ctx.writes.commitMenu(persisted);
           return structuredResult(structured);
         },
         async (e) => {

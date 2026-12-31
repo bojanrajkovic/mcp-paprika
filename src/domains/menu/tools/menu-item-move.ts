@@ -7,7 +7,7 @@ import type { MenuState, MenuWrites } from "../module.js";
 import type { Menu } from "../types.js";
 
 import { defineTool } from "../../../kernel/tool.js";
-import { commitFailure, errorResult, integer, structuredResult } from "../../../shared/tools.js";
+import { errorResult, integer, structuredResult } from "../../../shared/tools.js";
 import { MenuItemUidSchema } from "../ids.js";
 import { menuDaySpan, menuReadOutputSchema, menuToReadStructured, resolveRecipeRows } from "../menu-helpers.js";
 import { menuStartGuard } from "./guards.js";
@@ -62,10 +62,10 @@ export const moveMenuItemTool = defineTool(
       }
       const menuUid = existing.menuUid;
 
-      // Build the whole-parent-menu structured payload from the live store, with the
-      // moved/edited item substituted — reflects the change whether or not a local
-      // commit lands. `menu` is fetched fresh after each save so an auto-expanded span
-      // is included.
+      // Build the response for the whole parent menu from the store. Replace the old item
+      // with the moved one, because the store contains the old item until commitMenuItem
+      // runs. The caller passes the saved menu, so the response includes any days that this
+      // move added.
       const structuredFor = (menu: Menu, item: MenuItem): z.infer<typeof menuReadOutputSchema> => {
         const items = ctx.state.items.store.getByMenuUid(menu.uid).map((it) => (it.uid === item.uid ? item : it));
         return menuToReadStructured(
@@ -110,12 +110,7 @@ export const moveMenuItemTool = defineTool(
         );
         if ("content" in savedMenus) return savedMenus;
         const persistedMenu = savedMenus[0] ?? expanded;
-        // The item has not moved yet, so the degraded payload echoes the expanded
-        // menu with the item still in its current row.
-        const commitErr = commitFailure("menu", await ctx.writes.commitMenu(persistedMenu), {
-          structuredContent: structuredFor(persistedMenu, existing),
-        });
-        if (commitErr) return commitErr;
+        await ctx.writes.commitMenu(persistedMenu);
         parent = persistedMenu;
       }
 
@@ -147,10 +142,7 @@ export const moveMenuItemTool = defineTool(
         );
       }
       const structured = structuredFor(menuForEcho, saved);
-      const commitErr = commitFailure("menu", await ctx.writes.commitMenuItem(saved), {
-        structuredContent: structured,
-      });
-      if (commitErr) return commitErr;
+      await ctx.writes.commitMenuItem(saved);
 
       return structuredResult(structured);
     };

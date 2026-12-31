@@ -4,7 +4,6 @@ import type { Menu } from "../types.js";
 
 import { defineTool } from "../../../kernel/tool.js";
 import {
-  commitFailure,
   confirmOrCancel,
   resolveLookup,
   resolveOrPick,
@@ -84,8 +83,7 @@ export const deleteMenuTool = defineTool(
           },
         );
         if ("content" in savedItems) return savedItems;
-        const commitErr = commitFailure("menu", await ctx.writes.commitMenuItemsBatch(savedItems));
-        if (commitErr) return commitErr;
+        await ctx.writes.commitMenuItemsBatch(savedItems);
       }
 
       const trashedMenu: Menu = { ...existing, deleted: true };
@@ -101,8 +99,7 @@ export const deleteMenuTool = defineTool(
       );
       if ("content" in savedMenus) return savedMenus;
       const persisted = savedMenus[0] ?? trashedMenu;
-      const commitErr = commitFailure("menu", await ctx.writes.commitMenu(persisted));
-      if (commitErr) return commitErr;
+      await ctx.writes.commitMenu(persisted);
 
       const itemNote = items.length > 0 ? ` and its ${items.length.toString()} planned recipe(s)` : "";
       return toolResult(`Menu "${existing.name}"${itemNote} has been deleted.`);

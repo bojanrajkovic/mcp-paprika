@@ -366,7 +366,7 @@ describe("move_grocery_items_to_pantry tool", () => {
     expect(text.toLowerCase()).toContain("failed to create pantry items");
     expect(text.toLowerCase()).toContain("pantry api down");
     expect(text.toLowerCase()).toContain("no grocery items were deleted");
-    // Save phase: nothing was created server-side → isError, no structuredContent.
+    // Paprika created nothing, so the tool returns an error without structuredContent.
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toBeUndefined();
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();

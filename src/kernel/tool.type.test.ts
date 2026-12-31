@@ -6,8 +6,7 @@
  * non-error result with no `structuredContent` over the real transport. This file pins the
  * COMPILE-TIME half: once a tool declares an `outputSchema` (so `O` is a concrete record
  * type), the handler's return type is `TypedCallToolResult<O>`, which makes returning a
- * bare `toolResult(text)` — or calling `commitFailure` without `structuredContent` and
- * returning its result — a type error. The `@ts-expect-error` markers below FAIL the build
+ * bare `toolResult(text)` a type error. The `@ts-expect-error` markers below FAIL the build
  * if that enforcement ever regresses: an unused/ineffective `@ts-expect-error` is itself a
  * compile error, so `pnpm typecheck` (the real gate — this file sits under
  * `tsconfig.test.json`'s include) breaks the moment the guard stops catching one of these.
@@ -20,7 +19,7 @@ import { z } from "zod";
 
 import type { DomainCtx } from "./registry.js";
 
-import { commitFailure, toolResult } from "../shared/tools.js";
+import { toolResult } from "../shared/tools.js";
 import { defineTool } from "./tool.js";
 
 const outputSchema = z.object({ echoed: z.string() });
@@ -41,7 +40,7 @@ describe("defineTool — schema-bearing handler return-type guard (compile-time)
       (_ctx: DomainCtx<unknown, never>) => (args) => toolResult(`echo:${args.query}`, { echoed: args.query }),
     );
 
-    // NEGATIVE 1: a schema-bearing handler that returns a bare toolResult(text) — no
+    // NEGATIVE: a schema-bearing handler that returns a bare toolResult(text) — no
     // structured payload — must NOT compile (the success branch lacks structuredContent: O).
     defineTool(
       {
@@ -54,25 +53,6 @@ describe("defineTool — schema-bearing handler return-type guard (compile-time)
       },
       // @ts-expect-error a schema-bearing handler may not return a structuredContent-less result
       (_ctx: DomainCtx<unknown, never>) => (args) => toolResult(`echo:${args.query}`),
-    );
-
-    // NEGATIVE 2: returning the result of `commitFailure` called WITHOUT structuredContent
-    // (the untyped overload, return type CallToolResult) from a schema-bearing handler must
-    // NOT compile — that is the exact regression this guard exists to catch.
-    defineTool(
-      {
-        name: "bad_commit_no_structured",
-        title: "Bad (commitFailure no structuredContent)",
-        description: "Returns commitFailure(...) with no structuredContent under a declared outputSchema.",
-        annotations: { readOnlyHint: false },
-        inputSchema: { query: z.string() },
-        outputSchema,
-      },
-      // @ts-expect-error commitFailure without structuredContent returns CallToolResult, not TypedCallToolResult<O>
-      (_ctx: DomainCtx<unknown, never>) => (args) => {
-        const ce = commitFailure("entity", { isErr: () => false, isOk: () => true } as never, {});
-        return ce ?? toolResult(`echo:${args.query}`, { echoed: args.query });
-      },
     );
 
     // UNIONS: `outputSchema` is a non-distributive conditional, so a union output keeps a

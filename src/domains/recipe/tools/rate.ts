@@ -4,7 +4,7 @@ import type { DomainCtx } from "../../../kernel/registry.js";
 import type { RecipeState, RecipeWrites } from "../module.js";
 
 import { defineTool } from "../../../kernel/tool.js";
-import { commitFailure, errorResult, structuredResult } from "../../../shared/tools.js";
+import { errorResult, structuredResult } from "../../../shared/tools.js";
 import { RecipeUidSchema } from "../ids.js";
 import { recipeReadOutputSchema, recipeToReadStructured } from "../recipe-helpers.js";
 import { recipeColdStartGuard } from "./guards.js";
@@ -50,11 +50,7 @@ export const rateRecipeTool = defineTool(
       if ("content" in saved) return saved;
       const categoryNames = ctx.state.category.store.resolveNames(saved.categories);
       const structured = recipeToReadStructured(saved, categoryNames);
-      const commitErr = commitFailure("recipe", await ctx.writes.commitRecipe(saved), {
-        structuredContent: structured,
-        selfHealing: false,
-      });
-      if (commitErr) return commitErr;
+      await ctx.writes.commitRecipe(saved);
 
       return structuredResult(structured);
     };

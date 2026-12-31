@@ -6,7 +6,7 @@ import type { RecipeState, RecipeWrites } from "../module.js";
 import type { Recipe } from "../types.js";
 
 import { defineTool } from "../../../kernel/tool.js";
-import { commitFailure, toolResult } from "../../../shared/tools.js";
+import { toolResult } from "../../../shared/tools.js";
 import { CategoryUidSchema } from "../ids.js";
 import { categoryStartGuard } from "./guards.js";
 
@@ -67,8 +67,7 @@ export const deleteCategoryTool = defineTool(
 
       return (await ctx.infra.client.deleteCategory(existing)).match(
         async (): Promise<CallToolResult> => {
-          const commitErr = commitFailure("category", await ctx.writes.commitCategoryDelete(existing));
-          if (commitErr) return commitErr;
+          await ctx.writes.commitCategoryDelete(existing);
           return toolResult(`Deleted category "${existing.name}".`);
         },
         async (e) => {

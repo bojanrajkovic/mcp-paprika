@@ -15,7 +15,7 @@ import type { Recipe } from "./types.js";
 
 import { DiskCache as DiskCacheImpl } from "../../cache/disk-cache.js";
 import { hydrateStore } from "../../cache/hydrate.js";
-import { commitEntities, commitSlices, deleteOp, sliceOps, upsertOp } from "../../entity/commit.js";
+import { commitEntities, commitSlices, deleteOp, DISK_WRITE_FAILED, sliceOps, upsertOp } from "../../entity/commit.js";
 import { defineModule, register } from "../../kernel/registry.js";
 import { notifySyncBestEffort } from "../../paprika/client.js";
 import { resolvePendingWriteTtl } from "../../utils/config.js";
@@ -90,26 +90,26 @@ export interface RecipeState {
  */
 export interface RecipeWrites {
   /** Persist a saved recipe locally, then nudge cloud sync. */
-  commitRecipe(saved: Recipe): ResultAsync<void, CacheError>;
+  commitRecipe(saved: Recipe): ResultAsync<void, never>;
   /** Hard-delete (empty-trash) commit: purge the recipe from cache + store. */
-  commitRecipeHardDelete(saved: Recipe): ResultAsync<void, CacheError>;
-  /** Canonical pull: align the local copy of a `getRecipe` result (no pending mark, no notifySync). Best-effort — absorbs its own failures. */
-  reconcileLocalRecipe(authoritative: Recipe): Promise<boolean>;
-  /** Canonical pull for a 404: drop a stale local phantom. Best-effort — absorbs its own failures. */
-  reconcileLocalRecipeAbsent(uid: RecipeUid): Promise<boolean>;
+  commitRecipeHardDelete(saved: Recipe): ResultAsync<void, never>;
+  /** Replace our copy with the result of `getRecipe`, without telling Paprika's apps to sync. */
+  reconcileLocalRecipe(authoritative: Recipe): Promise<void>;
+  /** Drop our copy of a recipe that Paprika no longer has. */
+  reconcileLocalRecipeAbsent(uid: RecipeUid): Promise<void>;
   /** Persist a category create/rename/re-parent locally. */
-  commitCategoryUpsert(category: Category): ResultAsync<void, CacheError>;
+  commitCategoryUpsert(category: Category): ResultAsync<void, never>;
   /** Persist a category soft-delete locally. */
-  commitCategoryDelete(category: Category): ResultAsync<void, CacheError>;
+  commitCategoryDelete(category: Category): ResultAsync<void, never>;
   /** Build the Photo + photo-bearing recipe, run the 3-request upload, commit both locally.
-   * Errs with the client's error on an upload failure, the cache's on a local-commit one. */
+   * Errs only when the upload fails. */
   attachPhotoToRecipe(
     recipe: Readonly<Recipe>,
     thumbnail: Buffer,
     full: Buffer,
-  ): ResultAsync<Photo, CacheError | PaprikaClientError>;
+  ): ResultAsync<Photo, PaprikaClientError>;
   /** Persist a photo soft-delete locally. */
-  commitPhotoDelete(savedPhoto: Photo): ResultAsync<void, CacheError>;
+  commitPhotoDelete(savedPhoto: Photo): ResultAsync<void, never>;
 }
 
 register(
@@ -166,9 +166,8 @@ register(
 
       // ---- Recipe write chokepoints ----
 
-      // The commit protocol (mark-first → cache → flush → clear-on-failure → store
-      // → effects → notify) lives in src/entity/commit.ts; these bind recipe's three
-      // slices and per-chokepoint effects.
+      // The functions below run the shared save steps in src/entity/commit.ts on recipe's
+      // three stores and caches. Each one also passes the effects that its save needs.
       const finish = () => notifySyncBestEffort(client, log);
 
       // `inTrash: true` is the recipe-side soft-delete: the row survives (put + set),
@@ -187,6 +186,7 @@ register(
               infra.indexEvents.emit({ type: "recipe-changed", recipes: [saved] });
             }
           },
+          log,
           finish,
         });
 
@@ -195,60 +195,45 @@ register(
           onCommitted: () => {
             infra.indexEvents.emit({ type: "recipe-removed", uids: [saved.uid] });
           },
+          log,
           finish,
         });
 
-      // Canonical PULL — align local state to a getRecipe result WITHOUT a Paprika
-      // write: no pending-write mark, no notifySync (nothing changed server-side).
-      // Best-effort: a cache failure is logged and the decision still stands.
-      const reconcileLocalRecipe: RecipeWrites["reconcileLocalRecipe"] = async (authoritative) => {
-        const local = state.recipe.store.get(authoritative.uid);
-        if (local !== undefined && local.hash === authoritative.hash && local.inTrash === authoritative.inTrash) {
-          return false;
-        }
-        return state.recipe.cache
-          .put(authoritative)
+      // reconcileLocalRecipe and reconcileLocalRecipeAbsent copy what Paprika already has,
+      // so they skip the pending mark and notifySync. Like commit.ts, they update memory even
+      // when the disk write fails.
+      const persistReconciled = (uid: RecipeUid, write: ResultAsync<void, CacheError>): Promise<void> =>
+        write
           .andThen(() => state.recipe.cache.flush())
           .match(
-            () => {
-              state.recipe.store.set(authoritative);
-              // Same inTrash branch as commitRecipe: a canonical pull that lands a trashed
-              // recipe must REMOVE it from the index, not re-embed it.
-              if (authoritative.inTrash) {
-                infra.indexEvents.emit({ type: "recipe-removed", uids: [authoritative.uid] });
-              } else {
-                infra.indexEvents.emit({ type: "recipe-changed", recipes: [authoritative] });
-              }
-              return true;
-            },
-            (e) => {
-              log.warn(
-                { err: e, uid: authoritative.uid },
-                "local recipe reconcile failed; sync will heal it next cycle",
-              );
-              return false;
+            () => undefined,
+            (err) => {
+              log.error({ err, uid }, DISK_WRITE_FAILED);
             },
           );
+
+      const reconcileLocalRecipe: RecipeWrites["reconcileLocalRecipe"] = async (authoritative) => {
+        const local = state.recipe.store.get(authoritative.uid);
+        if (local !== undefined && local.hash === authoritative.hash && local.inTrash === authoritative.inTrash) return;
+
+        await persistReconciled(authoritative.uid, state.recipe.cache.put(authoritative));
+        state.recipe.store.set(authoritative);
+
+        // As in commitRecipe, remove a trashed recipe from the index instead of embedding
+        // it again.
+        if (authoritative.inTrash) {
+          infra.indexEvents.emit({ type: "recipe-removed", uids: [authoritative.uid] });
+        } else {
+          infra.indexEvents.emit({ type: "recipe-changed", recipes: [authoritative] });
+        }
       };
 
       const reconcileLocalRecipeAbsent: RecipeWrites["reconcileLocalRecipeAbsent"] = async (uid) => {
-        if (state.recipe.store.get(uid) === undefined) {
-          return false;
-        }
-        return state.recipe.cache
-          .remove(uid)
-          .andThen(() => state.recipe.cache.flush())
-          .match(
-            () => {
-              state.recipe.store.delete(uid);
-              infra.indexEvents.emit({ type: "recipe-removed", uids: [uid] });
-              return true;
-            },
-            (e) => {
-              log.warn({ err: e, uid }, "local recipe reconcile (removal) failed; sync will heal it next cycle");
-              return false;
-            },
-          );
+        if (state.recipe.store.get(uid) === undefined) return;
+
+        await persistReconciled(uid, state.recipe.cache.remove(uid));
+        state.recipe.store.delete(uid);
+        infra.indexEvents.emit({ type: "recipe-removed", uids: [uid] });
       };
 
       // ---- Category write chokepoints ----
@@ -260,19 +245,20 @@ register(
           // text, yet no recipe hash, so the recipe diff never re-fetches them. discover's
           // index hook re-embeds the category's recipes on this signal (best-effort).
           onCommitted: () => infra.indexEvents.emit({ type: "category-changed", uids: [category.uid] }),
+          log,
           finish,
         });
 
       const commitCategoryDelete: RecipeWrites["commitCategoryDelete"] = (category) =>
-        commitEntities(state.category, [deleteOp(category.uid)], { finish });
+        commitEntities(state.category, [deleteOp(category.uid)], { log, finish });
 
       // ---- Photo write chokepoints ----
       // attachPhotoToRecipe builds the Photo + photo-bearing recipe, runs the client's
       // verified 3-request upload, then commits BOTH the recipe and photo stores.
-      // The one multi-slice commit: recipe + photo land jointly (shared marks, joint
-      // clear-on-failure, one notifySync) via the helper's `commitSlices` core.
-      const commitPhotoUpload = (savedRecipe: Recipe, savedPhoto: Photo): ResultAsync<void, CacheError> =>
+      // This is the only save that changes two stores, and it calls notifySync once.
+      const commitPhotoUpload = (savedRecipe: Recipe, savedPhoto: Photo): ResultAsync<void, never> =>
         commitSlices([sliceOps(state.recipe, [upsertOp(savedRecipe)]), sliceOps(state.photo, [upsertOp(savedPhoto)])], {
+          log,
           finish,
         });
 
@@ -336,7 +322,7 @@ register(
       };
 
       const commitPhotoDelete: RecipeWrites["commitPhotoDelete"] = (savedPhoto) =>
-        commitEntities(state.photo, [deleteOp(savedPhoto.uid)], { finish });
+        commitEntities(state.photo, [deleteOp(savedPhoto.uid)], { log, finish });
 
       return {
         api: {

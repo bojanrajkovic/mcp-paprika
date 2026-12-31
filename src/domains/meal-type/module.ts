@@ -1,9 +1,8 @@
 import { join } from "node:path";
 
 import { Mutex } from "async-mutex";
-import { err, ok, okAsync, ResultAsync } from "neverthrow";
+import { err, ok, ResultAsync } from "neverthrow";
 
-import type { CacheError } from "../../cache/disk-cache.js";
 import type { MealTypeApi } from "./api.js";
 import type { MealType } from "./types.js";
 
@@ -38,7 +37,7 @@ export interface MealTypeState {
 /** The meal-type module's write chokepoints — `update_meal_type` commits through these. */
 export interface MealTypeWrites {
   /** Persist a batch of saved meal types locally (one flush, one notifySync) — reorder renumbers several at once. */
-  commitMealTypes(saved: ReadonlyArray<Readonly<MealType>>): ResultAsync<void, CacheError>;
+  commitMealTypes(saved: ReadonlyArray<Readonly<MealType>>): ResultAsync<void, never>;
   /**
    * Run `body` holding the catalog write mutex — the SAME one `ensureMealType`
    * and `deleteMealType` serialize on. `update_meal_type` wraps its whole
@@ -72,17 +71,19 @@ register(
       // It is a CONTRACT write — meal and menu reach it via
       // `ctx.deps["meal-type"]` — so it goes in `api`, not `ctx.writes`.
       const catalogWriteMutex = new Mutex();
-      // The commit protocol lives in src/entity/commit.ts; this binds meal-type's slice.
+      // The functions below run the shared save steps in src/entity/commit.ts on meal-type's
+      // store and cache.
       const mealTypeFx = {
+        log: infra.log,
         finish: () => notifySyncBestEffort(infra.client, infra.log),
       };
-      const commitMealTypes = (mealTypes: ReadonlyArray<Readonly<MealType>>): ResultAsync<void, CacheError> =>
+      const commitMealTypes = (mealTypes: ReadonlyArray<Readonly<MealType>>): ResultAsync<void, never> =>
         commitEntities(
           state,
           mealTypes.map((mt) => upsertOp(mt)),
           mealTypeFx,
         );
-      const commitMealType = (mealType: MealType): ResultAsync<void, CacheError> => commitMealTypes([mealType]);
+      const commitMealType = (mealType: MealType): ResultAsync<void, never> => commitMealTypes([mealType]);
       const ensureMealType: MealTypeApi["ensureMealType"] = async (name) => {
         const trimmedName = name.trim();
         if (trimmedName === "") {
@@ -122,25 +123,7 @@ register(
           return await infra.client
             .saveMealType(newMealType)
             .mapErr((e) => `Failed to create meal type "${trimmedName}": ${e.message}`)
-            .andThen((saved) =>
-              commitMealType(saved)
-                .map(() => saved)
-                .orElse((e) => {
-                  // The create landed server-side; only the local commit failed. Erring
-                  // here would invite a retry that mints a DUPLICATE type (the recheck
-                  // misses until the store knows it). Keep the in-memory catalog
-                  // authoritative — re-shielded as pending so the next replace-all sync
-                  // can't drop it before the canonical list catches up — and let that
-                  // sync heal the disk copy.
-                  state.store.markPendingUpsert(saved.uid);
-                  state.store.set(saved);
-                  infra.log.warn(
-                    { err: e, name: saved.name },
-                    "meal type local commit failed after create; sync will heal",
-                  );
-                  return okAsync(saved);
-                }),
-            );
+            .andThen((saved) => commitMealType(saved).map(() => saved));
         });
       };
 
@@ -152,7 +135,7 @@ register(
         noun: "Meal type",
         state,
         save: (tombstone) => infra.client.saveMealTypes([tombstone]),
-        finish: mealTypeFx.finish,
+        ...mealTypeFx,
       });
       // Serialized on the catalog write mutex like every other
       // uniqueness-sensitive catalog write.

@@ -7,7 +7,7 @@ import type { GroceryState, GroceryWrites } from "../module.js";
 
 import { defineTool } from "../../../kernel/tool.js";
 import { confirmGate } from "../../../shared/elicit.js";
-import { commitFailure, errorResult, structuredResult, toolResult, UNANSWERED } from "../../../shared/tools.js";
+import { errorResult, structuredResult, toolResult, UNANSWERED } from "../../../shared/tools.js";
 import { todayWire } from "../../../utils/dates.js";
 import { PantryItemUidSchema } from "../../pantry/ids.js";
 import { addPantryItemsOutputSchema } from "../../pantry/pantry-helpers.js";
@@ -22,10 +22,8 @@ import { groceryStartGuard, pantrySyncedGuard } from "./guards.js";
  *
  * Create-first/delete-second ordering matters: pantry items are created first (so a
  * pantry failure leaves the grocery items intact), then the grocery items are
- * soft-deleted. `ctx.deps.pantry.createItems` distinguishes the two failure phases
- * (`"save"` = nothing created server-side → safe to abort; `"commit"` = created
- * server-side but local commit failed → grocery items must NOT be deleted), so the
- * three partial-failure messages are exact.
+ * soft-deleted. If `ctx.deps.pantry.createItems` errs, Paprika created nothing, so the
+ * tool can stop there.
  */
 export const moveToPantryTool = defineTool(
   {
@@ -85,10 +83,6 @@ export const moveToPantryTool = defineTool(
       }));
 
       // Step 3: CREATE FIRST — persist pantry items through the pantry contract.
-      // `createItems` POSTs then commits, returning the failure phase so the two
-      // modes stay distinguishable (matching the live tool's separate messages):
-      // a `save` failure means nothing was created server-side; a `commit` failure
-      // means the items exist server-side and surface after the next sync.
       const createResult = await ctx.deps.pantry.createItems(pantryItems);
       return createResult.match(
         async (savedPantry) => {
@@ -116,28 +110,14 @@ export const moveToPantryTool = defineTool(
             },
           );
           if ("content" in savedGrocery) return savedGrocery;
-          const commitErr = commitFailure("grocery list", await ctx.writes.commitGroceryItemsBatch(savedGrocery), {
-            structuredContent: structured,
-          });
-          if (commitErr) return commitErr;
+          await ctx.writes.commitGroceryItemsBatch(savedGrocery);
 
           // Step 5: Success response — the moved (now-pantry) item rows ride structured.
           return structuredResult(structured);
         },
         async (error) => {
-          log.error({ uids: args.uids, phase: error.phase }, `createItems failed (${error.phase})`);
-          if (error.phase === "save") {
-            // Nothing was created server-side → a genuine not-a-result.
-            return errorResult(`Failed to create pantry items: ${error.message}. No grocery items were deleted.`);
-          }
-          // Commit phase: the pantry items DID land on the server, so this is the
-          // degraded-success path — the created UIDs ride structuredContent.
-          const pantryUids = error.saved.map((p) => p.uid).join(", ");
-          return toolResult(
-            `Pantry items were created on the server (UIDs: ${pantryUids}) but the local cache commit failed: ${error.message}. ` +
-              `Grocery items were NOT deleted. The pantry items will appear after the next sync cycle.`,
-            { items: [...ctx.deps.pantry.toRows(error.saved)] },
-          );
+          log.error({ err: error, uids: args.uids }, "createItems failed");
+          return errorResult(`Failed to create pantry items: ${error.message}. No grocery items were deleted.`);
         },
       );
     };

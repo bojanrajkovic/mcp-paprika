@@ -6,7 +6,6 @@ import type { GroceryState, GroceryWrites } from "../module.js";
 
 import { defineTool } from "../../../kernel/tool.js";
 import {
-  commitFailure,
   confirmOrCancel,
   errorResult,
   integer,
@@ -162,10 +161,7 @@ export const createGroceryListTool = defineTool(
       return (await ctx.infra.client.saveGroceryList(newList)).match(
         async (saved) => {
           const structured = groceryListToReadStructured(saved, [], ctx.deps.aisle);
-          const commitErr = commitFailure("grocery list", await ctx.writes.commitGroceryList(saved), {
-            structuredContent: structured,
-          });
-          if (commitErr) return commitErr;
+          await ctx.writes.commitGroceryList(saved);
           return structuredResult(structured);
         },
         async (e) => {
@@ -227,10 +223,7 @@ export const renameGroceryListTool = defineTool(
         async (saved) => {
           const items = ctx.state.items.store.getByListUid(saved.uid);
           const structured = groceryListToReadStructured(saved, items, ctx.deps.aisle);
-          const commitErr = commitFailure("grocery list", await ctx.writes.commitGroceryList(saved), {
-            structuredContent: structured,
-          });
-          if (commitErr) return commitErr;
+          await ctx.writes.commitGroceryList(saved);
           return structuredResult(structured);
         },
         async (e) => {
@@ -278,8 +271,7 @@ export const deleteGroceryListTool = defineTool(
 
       return (await ctx.infra.client.saveGroceryList(trashed)).match(
         async (saved) => {
-          const commitErr = commitFailure("grocery list", await ctx.writes.commitGroceryList(saved));
-          if (commitErr) return commitErr;
+          await ctx.writes.commitGroceryList(saved);
           return toolResult(`Grocery list "${existing.name}" has been deleted.`);
         },
         async (e) => {

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { ResultAsync } from "neverthrow";
 import type { Logger } from "pino";
 
-import type { CacheError, DiskCache } from "../../cache/disk-cache.js";
+import type { DiskCache } from "../../cache/disk-cache.js";
 import type { PaprikaClient } from "../../paprika/client.js";
 import type { GroceryApi } from "./api.js";
 import type { GroceryIngredient } from "./grocery-ingredient/types.js";
@@ -74,11 +74,11 @@ export interface GroceryState {
  */
 export interface GroceryWrites {
   /** Persist a saved grocery list locally, then nudge cloud sync. */
-  commitGroceryList(saved: Readonly<GroceryList>): ResultAsync<void, CacheError>;
+  commitGroceryList(saved: Readonly<GroceryList>): ResultAsync<void, never>;
   /** Persist a saved grocery item locally. */
-  commitGroceryItem(saved: Readonly<GroceryItem>): ResultAsync<void, CacheError>;
+  commitGroceryItem(saved: Readonly<GroceryItem>): ResultAsync<void, never>;
   /** Batch variant of commitGroceryItem: one flush, one notifySync. */
-  commitGroceryItemsBatch(items: ReadonlyArray<Readonly<GroceryItem>>): ResultAsync<void, CacheError>;
+  commitGroceryItemsBatch(items: ReadonlyArray<Readonly<GroceryItem>>): ResultAsync<void, never>;
 }
 
 register(
@@ -135,9 +135,10 @@ register(
       // them via `ctx.writes`; the empty `api` exposes none (no live sibling reads
       // grocery — see api.ts).
       //
-      // The commit protocol (mark-first → cache → flush → clear-on-failure → store
-      // → effects → notify) lives in src/entity/commit.ts; these bind grocery's slices.
+      // The functions below run the shared save steps in src/entity/commit.ts on grocery's
+      // stores and caches.
       const groceryFx = {
+        log: infra.log,
         finish: () => notifySyncBestEffort(client, infra.log),
       };
       const commitGroceryList: GroceryWrites["commitGroceryList"] = (saved) =>

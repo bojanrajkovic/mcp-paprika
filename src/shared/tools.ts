@@ -1,5 +1,4 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import type { Result } from "neverthrow";
 import type { Logger } from "pino";
 import { z } from "zod";
 
@@ -202,63 +201,6 @@ export function imageResult(text: string, jpeg: Buffer, structuredContent?: Reco
   return structuredContent === undefined
     ? ({ content } satisfies CallToolResult)
     : ({ content, structuredContent } satisfies CallToolResult);
-}
-
-/**
- * Consume a commit chokepoint's `Result` in a write tool: `undefined` when the
- * commit landed, or the uniform "persisted to Paprika, local commit failed"
- * response to return as-is. The two-line guard —
- * `const commitErr = commitFailure("recipe", await ctx.writes.commitX(saved));
- * if (commitErr) return commitErr;` — keeps the tool's success tail flat.
- *
- * The wording is deliberate: by the time a chokepoint runs, the Paprika POST
- * already succeeded, so a failure here is LOCAL divergence (cache/store).
- * Telling the agent the write itself failed would invite a harmful retry (a
- * duplicate write). HOW the divergence resolves differs by sync strategy:
- * replace-all entities genuinely reload every cycle (`selfHealing` default),
- * but recipes sync by diffing the hash index that `RecipeDiskCache.put()`
- * already advanced before the failed flush — the next diff believes the local
- * copy is current, so a recipe's tools pass `selfHealing: false` and the
- * message stops promising a repair the diff cannot deliver.
- *
- * A schema-bearing write tool passes `structuredContent` — built from the
- * just-saved entity, which is in hand even when the local flush failed — so this
- * degraded branch stays a valid NON-error success under a declared `outputSchema`.
- * The SDK requires `structuredContent` on every non-error result, and the write did
- * land on Paprika; marking it `isError` would wrongly read as a failed write and
- * invite the harmful retry the message warns against. Non-schema callers omit it and
- * are unchanged.
- */
-// Typed overload: structuredContent required → return type carries O
-export function commitFailure<O extends Record<string, unknown>>(
-  entity: string,
-  result: Result<void, { readonly message: string }>,
-  opts: { readonly structuredContent: O; readonly selfHealing?: boolean },
-): TypedCallToolResult<O> | undefined;
-// Untyped overload: non-schema callers, structuredContent absent
-export function commitFailure(
-  entity: string,
-  result: Result<void, { readonly message: string }>,
-  opts?: { readonly selfHealing?: boolean },
-): CallToolResult | undefined;
-// Implementation signature (covers both): keep the existing union opts shape
-export function commitFailure(
-  entity: string,
-  result: Result<void, { readonly message: string }>,
-  opts: { readonly selfHealing?: boolean; readonly structuredContent?: Record<string, unknown> } = {},
-): CallToolResult | undefined {
-  const tail =
-    (opts.selfHealing ?? true)
-      ? "the local view will correct itself on the next sync."
-      : "the local copy may remain stale until it next changes on the server or the server restarts — " +
-        "the change itself is already saved, so do not re-submit it.";
-  return result.match(
-    () => undefined,
-    (e) => {
-      const text = `The change was saved to Paprika, but updating the local ${entity} cache failed (${e.message}); ${tail}`;
-      return opts.structuredContent ? toolResult(text, opts.structuredContent) : toolResult(text);
-    },
-  );
 }
 
 /**

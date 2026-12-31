@@ -5,7 +5,7 @@ import type { RecipeState, RecipeWrites } from "../module.js";
 
 import { defineTool } from "../../../kernel/tool.js";
 import { PaprikaAPIError } from "../../../paprika/errors.js";
-import { commitFailure, confirmOrCancel, toolResult } from "../../../shared/tools.js";
+import { confirmOrCancel, toolResult } from "../../../shared/tools.js";
 import { RecipeUidSchema } from "../ids.js";
 import { recipeColdStartGuard } from "./guards.js";
 
@@ -84,10 +84,7 @@ export const purgeRecipeTool = defineTool(
 
       return (await ctx.infra.client.saveRecipe(tombstone)).match(
         async (saved): Promise<CallToolResult> => {
-          const commitErr = commitFailure("recipe", await ctx.writes.commitRecipeHardDelete(saved), {
-            selfHealing: false,
-          });
-          if (commitErr) return commitErr;
+          await ctx.writes.commitRecipeHardDelete(saved);
           return toolResult(`Recipe "${recipe.name}" has been permanently deleted from the trash.`);
         },
         async (e) => {

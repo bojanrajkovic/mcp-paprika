@@ -5,7 +5,7 @@ import type { PantryState, PantryWrites } from "../module.js";
 import type { PantryItem } from "../types.js";
 
 import { defineTool } from "../../../kernel/tool.js";
-import { commitFailure, errorResult, structuredResult } from "../../../shared/tools.js";
+import { errorResult, structuredResult } from "../../../shared/tools.js";
 import { normalizeWire } from "../../../utils/dates.js";
 import { PantryItemUidSchema } from "../ids.js";
 import { pantryItemReadOutputSchema, pantryItemToReadStructured } from "../pantry-helpers.js";
@@ -129,10 +129,7 @@ export const updatePantryItemTool = defineTool(
       if ("content" in saved) return saved;
 
       const structured = pantryItemToReadStructured(saved, ctx.deps.aisle);
-      const commitErr = commitFailure("pantry", await ctx.writes.commitPantryItem(saved), {
-        structuredContent: structured,
-      });
-      if (commitErr) return commitErr;
+      await ctx.writes.commitPantryItem(saved);
 
       return structuredResult(structured);
     };
