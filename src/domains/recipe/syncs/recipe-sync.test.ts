@@ -213,6 +213,36 @@ describe("recipe diff-and-fetch reconcile", () => {
       expect(state.recipe.store.get(trashed.uid)?.inTrash).toBe(true);
     });
 
+    it("keeps an edit that the user makes while sync downloads the recipe", async () => {
+      const uid = "r-edit" as RecipeUid;
+      const edited = makeRecipe({ uid, name: "Edited", hash: "edited" });
+      await seed(makeRecipe({ uid, name: "Old", hash: "old" }));
+      listRecipes.mockReturnValue(okAsync([{ uid, hash: "from-phone" }]));
+      fetchRecipes.mockImplementation(() => {
+        state.recipe.store.markPendingUpsert(uid);
+        state.recipe.store.set(edited);
+        return [okAsync(makeRecipe({ uid, name: "From phone", hash: "from-phone" }))];
+      });
+
+      const result = await reconcile();
+
+      expect(state.recipe.store.get(uid)).toEqual(edited);
+      expect(result.changes.updated).toEqual([]);
+    });
+
+    it("doesn't bring back a recipe that the user deletes while sync downloads it", async () => {
+      const uid = "r-purge" as RecipeUid;
+      listRecipes.mockReturnValue(okAsync([{ uid, hash: "h" }]));
+      fetchRecipes.mockImplementation(() => {
+        state.recipe.store.markPendingDelete(uid);
+        return [okAsync(makeRecipe({ uid, hash: "h" }))];
+      });
+
+      await reconcile();
+
+      expect(state.recipe.store.get(uid)).toBeUndefined();
+    });
+
     it("clears a pending-upsert only once the canonical hash matches (#92 observation-clearing)", async () => {
       const r = makeRecipe({ uid: "r-clear" as RecipeUid, name: "Edited", hash: "new" });
       await seed(r);

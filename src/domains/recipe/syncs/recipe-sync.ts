@@ -2,6 +2,7 @@ import { errAsync, okAsync, ResultAsync } from "neverthrow";
 
 import type { SyncContribution } from "../../../kernel/sync.js";
 import type { DiffResult, RecipeSyncResult, SyncError } from "../../../paprika/sync-types.js";
+import type { RecipeUid } from "../ids.js";
 import type { RecipeState } from "../module.js";
 import type { Recipe, RecipeEntry } from "../types.js";
 
@@ -43,6 +44,7 @@ export function recipesSync(state: RecipeState): SyncContribution<RecipeState, n
     reconcile: (ctx) => {
       const { client, log } = ctx.infra;
       const { store, cache } = ctx.state.recipe;
+      const isPending = (uid: RecipeUid): boolean => store.isPendingUpsert(uid) || store.isPendingDelete(uid);
 
       // 1. Recipe sync path
       log.debug("fetching recipe list");
@@ -65,10 +67,8 @@ export function recipesSync(state: RecipeState): SyncContribution<RecipeState, n
           // alone for pending-deletes: if the server actually no longer lists
           // the UID, honoring the removal is correct.
           const filteredRemoved = diff.removed.filter((uid) => !store.isPendingUpsert(uid));
-          const filteredAdded = diff.added.filter((uid) => !store.isPendingUpsert(uid) && !store.isPendingDelete(uid));
-          const filteredChanged = diff.changed.filter(
-            (uid) => !store.isPendingUpsert(uid) && !store.isPendingDelete(uid),
-          );
+          const filteredAdded = diff.added.filter((uid) => !isPending(uid));
+          const filteredChanged = diff.changed.filter((uid) => !isPending(uid));
           return okAsync({ entries, filteredAdded, filteredChanged, filteredRemoved });
         })
         .andThen((acc) => {
@@ -80,12 +80,14 @@ export function recipesSync(state: RecipeState): SyncContribution<RecipeState, n
           // Save each recipe as soon as its fetch finishes, so that the rest are still
           // saved when one fetch is rate-limited (#483).
           const landings = client.fetchRecipes(uidsToFetch).map((fetch) =>
-            fetch.andThen((recipe) =>
-              cache.put(recipe).map(() => {
+            fetch.andThen((recipe): ResultAsync<Recipe | null, SyncError> => {
+              // The user can change a recipe while it downloads, so check again here.
+              if (isPending(recipe.uid)) return okAsync(null);
+              return cache.put(recipe).map(() => {
                 store.set(recipe);
                 return recipe;
-              }),
-            ),
+              });
+            }),
           );
           return ResultAsync.fromSafePromise(Promise.all(landings)).andThen((settled) => {
             const fetchedRecipes: Array<Recipe> = [];
@@ -93,7 +95,7 @@ export function recipesSync(state: RecipeState): SyncContribution<RecipeState, n
             for (const landing of settled) {
               landing.match(
                 (recipe) => {
-                  fetchedRecipes.push(recipe);
+                  if (recipe !== null) fetchedRecipes.push(recipe);
                 },
                 (error) => {
                   failures.push(error);
