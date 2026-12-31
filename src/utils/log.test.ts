@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { fromAny } from "@total-typescript/shoehorn";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { Level as PinoLevel } from "pino";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

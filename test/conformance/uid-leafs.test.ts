@@ -1,8 +1,11 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { sep } from "node:path";
 
-import ts from "typescript";
+import { type Node, type SourceFile, SyntaxKind } from "typescript/ast";
+import * as ts from "typescript/ast/is";
 import { describe, expect, it } from "vitest";
+
+import { parse } from "./parse.js";
 
 /**
  * ADR-0016 conformance — every domain declares its UID brands in its own
@@ -36,10 +39,6 @@ function sourceFiles(): Array<string> {
     .filter((p) => p.endsWith(".ts"));
 }
 
-function parse(file: string): ts.SourceFile {
-  return ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
-}
-
 interface ModuleRef {
   readonly kind: "import" | "re-export" | "dynamic import" | "require";
   readonly spec: string;
@@ -52,47 +51,48 @@ interface BrandCall {
   readonly line: number;
 }
 
-function lineOf(node: ts.Node, sf: ts.SourceFile): number {
+function lineOf(node: Node, sf: SourceFile): number {
   return sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
 }
 
 /** Every way a module can pull in another module's runtime value (or re-publish one). */
-function moduleRefs(sf: ts.SourceFile): Array<ModuleRef> {
+function moduleRefs(sf: SourceFile): Array<ModuleRef> {
   const refs: Array<ModuleRef> = [];
-  const visit = (node: ts.Node): void => {
+  const visit = (node: Node): void => {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
       refs.push({ kind: "import", spec: node.moduleSpecifier.text, line: lineOf(node, sf) });
     } else if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
       refs.push({ kind: "re-export", spec: node.moduleSpecifier.text, line: lineOf(node, sf) });
-    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+    } else if (ts.isCallExpression(node) && node.expression.kind === SyntaxKind.ImportKeyword) {
       const arg = node.arguments[0];
-      const spec = arg !== undefined && ts.isStringLiteralLike(arg) ? arg.text : "<computed>";
+      const spec = arg !== undefined && ts.isStringLiteralLikeNode(arg) ? arg.text : "<computed>";
       refs.push({ kind: "dynamic import", spec, line: lineOf(node, sf) });
     } else if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "require") {
       const arg = node.arguments[0];
-      const spec = arg !== undefined && ts.isStringLiteralLike(arg) ? arg.text : "<computed>";
+      const spec = arg !== undefined && ts.isStringLiteralLikeNode(arg) ? arg.text : "<computed>";
       refs.push({ kind: "require", spec, line: lineOf(node, sf) });
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(sf);
   return refs;
 }
 
 /** Every `.brand(...)` call expression in the file. */
-function brandCalls(sf: ts.SourceFile): Array<BrandCall> {
+function brandCalls(sf: SourceFile): Array<BrandCall> {
   const calls: Array<BrandCall> = [];
-  const visit = (node: ts.Node): void => {
+  const visit = (node: Node): void => {
     if (
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
       node.expression.name.text === "brand"
     ) {
       const arg = node.arguments[0];
-      const brand = node.arguments.length === 1 && arg !== undefined && ts.isStringLiteralLike(arg) ? arg.text : null;
+      const brand =
+        node.arguments.length === 1 && arg !== undefined && ts.isStringLiteralLikeNode(arg) ? arg.text : null;
       calls.push({ brand, line: lineOf(node, sf) });
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(sf);
   return calls;

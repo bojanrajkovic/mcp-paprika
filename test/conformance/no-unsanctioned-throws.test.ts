@@ -1,8 +1,11 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { sep } from "node:path";
 
-import ts from "typescript";
+import type { Node, SourceFile } from "typescript/ast";
+import * as ts from "typescript/ast/is";
 import { describe, expect, it } from "vitest";
+
+import { parse } from "./parse.js";
 
 /**
  * ADR-0014 conformance — code we own returns `Result` and never throws to signal
@@ -131,9 +134,9 @@ function sourceFiles(): Array<string> {
     .filter((p) => /\.tsx?$/.test(p) && !TEST_SUFFIXES.some((s) => p.endsWith(s)));
 }
 
-function enclosingFnChain(node: ts.Node, sf: ts.SourceFile): Array<string> {
+function enclosingFnChain(node: Node, sf: SourceFile): Array<string> {
   const chain: Array<string> = [];
-  for (let p: ts.Node | undefined = node.parent; p; p = p.parent) {
+  for (let p: Node | undefined = node.parent; p; p = p.parent) {
     if (ts.isFunctionDeclaration(p) && p.name) chain.push(p.name.text);
     else if (ts.isMethodDeclaration(p)) chain.push(p.name.getText(sf));
     else if (ts.isArrowFunction(p) || ts.isFunctionExpression(p)) {
@@ -146,9 +149,9 @@ function enclosingFnChain(node: ts.Node, sf: ts.SourceFile): Array<string> {
 }
 
 function throwSites(file: string): Array<ThrowSite> {
-  const sf = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
+  const sf = parse(file);
   const sites: Array<ThrowSite> = [];
-  const visit = (node: ts.Node): void => {
+  const visit = (node: Node): void => {
     if (ts.isThrowStatement(node)) {
       const chain = enclosingFnChain(node, sf);
       const expr = node.expression;
@@ -160,7 +163,7 @@ function throwSites(file: string): Array<ThrowSite> {
         thrownType: ts.isNewExpression(expr) && ts.isIdentifier(expr.expression) ? expr.expression.text : null,
       });
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(sf);
   return sites;
