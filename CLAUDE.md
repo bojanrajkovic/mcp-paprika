@@ -24,17 +24,17 @@ Most of these directories have their own `CLAUDE.md`. Read it before you change 
 | `src/utils/`     | Configuration, logging, dates, and retries                                             |
 | `test/`          | Test helpers, fixtures, and checks that scan the whole source tree                     |
 
-| Topic                                     | Document                                                                                                         |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| How the server works                      | [`docs/architecture.md`](docs/architecture.md)                                                                   |
-| Why it works that way                     | [`docs/adr/`](docs/adr/)                                                                                         |
-| Paprika's undocumented API                | [`docs/wire-format.md`](docs/wire-format.md)                                                                     |
-| Settings                                  | [`docs/configuration.md`](docs/configuration.md)                                                                 |
-| HTTP and OAuth setup                      | [`docs/http-transport.md`](docs/http-transport.md), [`docs/oauth-configuration.md`](docs/oauth-configuration.md) |
-| Traces and metrics                        | [`docs/telemetry.md`](docs/telemetry.md)                                                                         |
-| The tools                                 | [`docs/tools/`](docs/tools/)                                                                                     |
-| How the widgets look, and who they're for | [`DESIGN.md`](DESIGN.md), [`PRODUCT.md`](PRODUCT.md)                                                             |
-| Releasing                                 | [`docs/releasing.md`](docs/releasing.md)                                                                         |
+| Topic                                     | Document                                             |
+| ----------------------------------------- | ---------------------------------------------------- |
+| How the server works                      | [`docs/architecture.md`](docs/architecture.md)       |
+| Why it works that way                     | [`docs/adr/`](docs/adr/)                             |
+| Paprika's undocumented API                | [`docs/wire-format.md`](docs/wire-format.md)         |
+| Settings                                  | [`docs/configuration.md`](docs/configuration.md)     |
+| Running the server over HTTP              | [`docs/deployment.md`](docs/deployment.md)           |
+| Traces and metrics                        | [`docs/telemetry.md`](docs/telemetry.md)             |
+| The tools                                 | [`docs/tools/`](docs/tools/)                         |
+| How the widgets look, and who they're for | [`DESIGN.md`](DESIGN.md), [`PRODUCT.md`](PRODUCT.md) |
+| Releasing                                 | [`docs/releasing.md`](docs/releasing.md)             |
 
 ## Requirements
 

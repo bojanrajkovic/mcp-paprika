@@ -3,8 +3,8 @@ import sharp from "sharp";
 /**
  * Connector branding — the identity `mcp-paprika` presents to MCP hosts.
  *
- * Host rendering of this metadata is uneven (see `docs/http-transport.md`
- * "Connector appearance"); the fields exist on three different surfaces:
+ * Hosts differ in how much of this metadata they show. The fields are in
+ * three places:
  *
  * - `title` / `websiteUrl` ride in `serverInfo` (the MCP `Implementation`),
  *   which a host reads only *after* the client connects.

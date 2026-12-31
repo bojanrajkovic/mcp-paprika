@@ -243,7 +243,7 @@ export const paprikaConfigSchema = z
     // Transport selection. `stdio` (default) keeps the current behavior for all
     // existing CLI clients (Claude Code, Claude Desktop, Cursor, mcp-cli). `http`
     // exposes Streamable HTTP for Claude Mobile and other HTTP-based MCP
-    // clients. See docs/http-transport.md for the security implications.
+    // clients. See docs/deployment.md for how to set it up.
     transport: z.enum(["stdio", "http"]).default("stdio"),
     http: z
       .object({
@@ -251,10 +251,9 @@ export const paprikaConfigSchema = z
         host: z.string().min(1).default("0.0.0.0"),
         // DNS rebinding protection: when either list is non-empty the SDK
         // transport enforces exact-match validation of the request Host /
-        // Origin header on /mcp. Both default to empty (no restriction) to
-        // preserve the reverse-proxy-friendly default the HTTP transport
-        // assumes — operators putting the server on the public internet
-        // without a proxy should set these. See docs/http-transport.md.
+        // Origin header on /mcp. Both default to empty, which accepts any value,
+        // because a reverse proxy usually checks these headers. Set them if the
+        // server is on the public internet without a proxy.
         allowedHosts: listField.default([]),
         allowedOrigins: listField.default([]),
         // Pre-drain delay on SIGTERM: after shutdown begins, /healthz reports

@@ -10,7 +10,7 @@ resources:
   - 40-service.yaml
   # Ingress is NOT included — it's too environment-specific.
   # See 50-ingress.example.tailscale-funnel.yaml for a Tailscale Funnel example.
-  # Secret is applied separately — see k8s/README.md.
+  # Secret is applied separately — see docs/deployment.md.
   # Don't add secret.yaml here; it's gitignored.
 
 labels:

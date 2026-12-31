@@ -32,10 +32,7 @@ RUN if [ -n "$VERSION" ]; then pnpm pkg set version="$VERSION"; fi
 
 RUN pnpm build
 
-# Pre-create the runtime data directory tree here, in a stage that can chown.
-# We copy this tree into the runtime stage with `--chown=nonroot:nonroot` so
-# the first writes by `env-paths` (DiskCache, vector index) don't fail when a
-# bind-mounted volume is root-owned by default.
+# Create the data directories here, because the runtime image has no shell.
 RUN mkdir -p /opt/data/config /opt/data/cache
 
 
@@ -67,10 +64,9 @@ COPY --link --from=builder /app/dist ./dist
 COPY --link --from=builder /app/package.json ./package.json
 COPY --link scripts/healthcheck.mjs ./scripts/healthcheck.mjs
 
-# `/data` is the documented mount point. Pre-create the XDG sub-dirs with
-# nonroot ownership so the disk cache and vector index can write on the
-# first run even when `/data` is bind-mounted from a fresh host directory.
-# Without this, Docker volumes are root-owned and `:nonroot` cannot write.
+# Docker copies these directories, with their ownership, into a new named
+# volume, so the server can write to the volume. If you mount a host directory
+# at /data, Docker doesn't change its ownership, so user 65532 must own it.
 COPY --from=builder --chown=nonroot:nonroot /opt/data /data
 
 # env-paths uses XDG_*_HOME when set; distroless has no $HOME so the env
@@ -99,4 +95,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
 # OTLP endpoint is configured) transform application modules. The stdio/npm
 # path can't carry node flags and falls back to a first-import of the same
 # module — see src/telemetry/bootstrap.ts and ADR-0011.
+#
+# Node runs as process 1, without a shell in between, so it receives SIGTERM and
+# can shut down cleanly.
 CMD ["--import", "/app/dist/telemetry/bootstrap.js", "/app/dist/index.js"]
