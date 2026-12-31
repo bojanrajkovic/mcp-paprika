@@ -38,13 +38,14 @@ export const readMenuTool = defineTool(
   },
   [menuStartGuard],
   (ctx: DomainCtx<MenuState, "recipe" | "meal-type">) => {
-    return async (args) => {
+    return async (args, extra) => {
       const query = "uid" in args.lookup ? { uid: args.lookup.uid } : { text: args.lookup.name };
       const outcome = resolveLookup(query, {
         get: (uid) => ctx.state.menus.store.get(uid),
         findByText: (text) => ctx.state.menus.store.findByName(text),
       });
       const resolved = await resolveOrPick(ctx.server.server, outcome, {
+        extra,
         entityNoun: "menu",
         describe: (menu) => ({ uid: menu.uid, label: menu.name }),
         findWith: "list_menus",

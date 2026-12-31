@@ -33,7 +33,7 @@ export const purgeRecipeTool = defineTool(
   [recipeColdStartGuard],
   (ctx: DomainCtx<RecipeState, never, RecipeWrites>) => {
     const log = ctx.infra.log.child({ component: "purge_recipe" });
-    return async (args) => {
+    return async (args, extra) => {
       // Fetch authoritative state from Paprika rather than the local store. A
       // recipe trashed in the Paprika app reaches this server's store only on the
       // next sync cycle (and one trashed before this feature shipped may never
@@ -70,8 +70,10 @@ export const purgeRecipeTool = defineTool(
       }
 
       const stop = await confirmOrCancel(ctx.server.server, {
+        extra,
         message: `Permanently delete "${recipe.name}" from the trash? This cannot be undone.`,
         cancelled: `Cancelled — "${recipe.name}" is still in the trash.`,
+        log,
       });
       if (stop) return stop;
 

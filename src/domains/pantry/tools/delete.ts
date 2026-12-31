@@ -24,7 +24,7 @@ export const deletePantryItemTool = defineTool(
   [pantryStartGuard],
   (ctx: DomainCtx<PantryState, "aisle", PantryWrites>) => {
     const log = ctx.infra.log.child({ component: "delete_pantry_item" });
-    return async (args) => {
+    return async (args, extra) => {
       const existing = ctx.state.store.get(args.uid);
 
       if (!existing) {
@@ -32,8 +32,10 @@ export const deletePantryItemTool = defineTool(
       }
 
       const stop = await confirmOrCancel(ctx.server.server, {
+        extra,
         message: `Permanently delete pantry item "${existing.ingredient}"? This cannot be undone (there is no restore).`,
         cancelled: `Cancelled — "${existing.ingredient}" was not deleted.`,
+        log,
       });
       if (stop) return stop;
 

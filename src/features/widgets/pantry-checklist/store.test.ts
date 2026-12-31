@@ -71,4 +71,12 @@ describe("createPantryStore", () => {
     await pantry.clearOutOfStock();
     expect(row("salt")).toBeDefined();
   });
+
+  it("keeps the out-of-stock items and shows an error when it can't read the pantry again", async () => {
+    const { app, pantry, row } = setUp(item("salt", false));
+    app.callServerTool.mockResolvedValueOnce({}).mockResolvedValueOnce({ isError: true });
+    await pantry.clearOutOfStock();
+    expect(row("salt")).toBeDefined();
+    expect(showError).toHaveBeenCalledOnce();
+  });
 });

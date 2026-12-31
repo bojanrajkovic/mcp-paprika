@@ -246,15 +246,17 @@ export const deletePhotoTool = defineTool(
   [recipeColdStartGuard, photoCatalogGuard],
   (ctx: DomainCtx<RecipeState, never, RecipeWrites>) => {
     const log = ctx.infra.log.child({ component: "delete_recipe_photo" });
-    return async (args) => {
+    return async (args, extra) => {
       const existing = ctx.state.photo.store.get(args.photo_uid);
       if (existing === undefined) {
         return toolResult(`No photo found with UID "${args.photo_uid}" (it may not exist or was already deleted).`);
       }
 
       const stop = await confirmOrCancel(ctx.server.server, {
+        extra,
         message: `Delete the photo "${existing.name}" from this recipe? Photos are identified only by opaque UID, so confirm this is the right one.`,
         cancelled: `Cancelled — the photo was not deleted.`,
+        log,
       });
       if (stop) return stop;
 

@@ -18,7 +18,16 @@ describe("move_grocery_items_to_pantry tool", () => {
   beforeEach(kh.setup);
   afterEach(kh.teardown);
 
-  it("declining the confirm cancels without writing", async () => {
+  it.each([
+    { answer: "decline", respond: () => ({ action: "decline" as const }), text: "still on the grocery list" },
+    {
+      answer: "no answer",
+      respond: () => {
+        throw new Error("Request timed out");
+      },
+      text: "nothing was changed",
+    },
+  ])("leaves the item on the grocery list and says why ($answer)", async ({ respond, text }) => {
     const item = makeGroceryItem({
       uid: "ITEM-1" as GroceryItemUid,
       ingredient: "Apples",
@@ -28,13 +37,11 @@ describe("move_grocery_items_to_pantry tool", () => {
     });
     kh.seed({ pantry: [], groceryLists: [WEEKLY_LIST], groceryItems: [item] });
 
-    kh.setElicitResponder(() => ({ action: "decline" }));
+    kh.setElicitResponder(respond);
 
     const result = await kh.callTool("move_grocery_items_to_pantry", { uids: ["ITEM-1"] });
-    const json = getJson<{ items: unknown[] }>(result);
 
-    // A decline returns JSON {items:[]} — the empty success under the declared outputSchema.
-    expect(json.items).toEqual([]);
+    expect(getText(result)).toContain(text);
     expect(result.isError).toBeFalsy();
     expect(result.structuredContent).toEqual({ items: [] });
     expect(kh.client().savePantryItems).not.toHaveBeenCalled();

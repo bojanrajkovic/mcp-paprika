@@ -32,13 +32,14 @@ export const readRecipeTool = defineTool(
   },
   [recipeColdStartGuard],
   (ctx: DomainCtx<RecipeState, never>) => {
-    return async (args) => {
+    return async (args, extra) => {
       const query = "uid" in args.lookup ? { uid: args.lookup.uid } : { text: args.lookup.title };
       const outcome = resolveLookup(query, {
         get: (uid) => ctx.state.recipe.store.get(uid),
         findByText: (text) => ctx.state.recipe.store.findByName(text),
       });
       const resolved = await resolveOrPick(ctx.server.server, outcome, {
+        extra,
         entityNoun: "recipe",
         describe: (recipe) => ({ uid: recipe.uid, label: recipe.name }),
         findWith: "search_recipes",

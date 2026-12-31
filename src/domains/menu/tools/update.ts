@@ -51,7 +51,7 @@ export const updateMenuTool = defineTool(
   [menuStartGuard],
   (ctx: DomainCtx<MenuState, "recipe" | "meal-type", MenuWrites>) => {
     const log = ctx.infra.log.child({ component: "update_menu" });
-    return async (args) => {
+    return async (args, extra) => {
       if (args.name === undefined && args.days === undefined && args.notes === undefined) {
         return errorResult("Nothing to update. Provide at least one of name, days, or notes.");
       }
@@ -65,6 +65,7 @@ export const updateMenuTool = defineTool(
       // Only a single resolved menu can be mutated; a miss / no-match returns prose
       // and an ambiguous name offers a disambiguation PICK, all before the network.
       const resolved = await resolveOrPick(ctx.server.server, outcome, {
+        extra,
         entityNoun: "menu",
         describe: (m) => ({ uid: m.uid, label: m.name }),
         findWith: "list_menus",

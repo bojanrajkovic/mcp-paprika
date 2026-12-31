@@ -1,69 +1,99 @@
-import type { ClientCapabilities, ElicitRequestFormParams, ElicitResult } from "@modelcontextprotocol/sdk/types.js";
+import type { RequestHandlerExtra, RequestOptions } from "@modelcontextprotocol/sdk/shared/protocol.js";
+import type {
+  ClientCapabilities,
+  ElicitRequestFormParams,
+  ElicitResult,
+  ServerNotification,
+  ServerRequest,
+} from "@modelcontextprotocol/sdk/types.js";
+import { SpanKind, trace } from "@opentelemetry/api";
 import type { Logger } from "pino";
 
+import { ATTR_MCP_PAPRIKA_ELICITATION_ACTION } from "../telemetry/instruments.js";
+import { getTracer } from "../telemetry/scope.js";
+import { ATTR_MCP_METHOD_NAME } from "../telemetry/semconv.js";
+import { tracePromise } from "../telemetry/trace-result.js";
+
 /**
- * The slice of the session MCP server the elicitation helpers touch: the
- * client-capability read and the form-mode elicitation call. The per-session
- * base `Server` (`ctx.server.server`) satisfies it structurally, and a test
- * passes a two-method stub — so the helpers depend on exactly this surface,
- * not the whole `McpServer` (the same least-privilege narrowing `DomainCtx`
- * applies to domain state). `elicitInput` is declared with the form param only;
- * the real method accepts the wider form|url union, which is assignable here.
+ * The part of the session's MCP server that these functions use. `ctx.server.server`
+ * satisfies it.
  */
 export interface ElicitationServer {
   getClientCapabilities(): ClientCapabilities | undefined;
-  elicitInput(params: ElicitRequestFormParams): Promise<ElicitResult>;
+  elicitInput(
+    params: ElicitRequestFormParams,
+    options: Pick<RequestOptions, "relatedRequestId" | "signal">,
+  ): Promise<ElicitResult>;
 }
 
 /**
- * Whether the connected client advertised FORM-mode elicitation. Mirrors the
- * exact guard the SDK's `elicitInput` makes before it throws. `true` doesn't
- * guarantee that the client receives the prompt. Over HTTP, the server sends
- * prompts on the GET stream. If the client hasn't opened that stream, the
- * transport drops the prompt, and the call waits for the SDK's 60-second timeout.
- * The capability comes from the per-session server, so under HTTP it describes
- * *this* session's client (ADR-0001), not a process-wide value.
+ * Returns whether this session's client can show a form. The SDK's `elicitInput` makes the
+ * same check, and throws if the client can't.
  */
 export function supportsForm(server: ElicitationServer): boolean {
   return server.getClientCapabilities()?.elicitation?.form !== undefined;
 }
 
-/** The outcome of a {@link confirmGate}: act, abort, or the gate never ran. */
-export type ConfirmOutcome = "proceed" | "declined" | "unsupported";
+/**
+ * The request ID and abort signal of the tool call that asks a question. A tool handler's
+ * second argument satisfies this type.
+ */
+export type ToolCallExtra = Pick<RequestHandlerExtra<ServerRequest, ServerNotification>, "requestId" | "signal">;
 
 /**
- * Ask the human to confirm a high-cost act before it happens (ADR-0012).
- * Returns `proceed` on accept, `declined` on decline/cancel (the user said no —
- * a normal outcome the caller renders as "Cancelled", never an error), and
- * `unsupported` when the client cannot be asked OR the request errors.
+ * Sends a question to the client and returns the answer. The promise rejects if the request
+ * fails, times out, or is cancelled.
  *
- * The capability is checked before issuing the request, and any throw — an
- * unsupported client slipping past the check, a transport failure, the SDK's
- * own response-validation error — is caught and mapped to `unsupported`, so a
- * raw SDK throw never crosses into the neverthrow core (ADR-0010). Both
- * non-answer paths collapse to `unsupported` by design: the gate is fail-open
- * (ADR-0012), so a caller treats `unsupported` the same as `proceed`, with the
- * host's own tool-approval prompt as the backstop. A pure confirm carries no
- * fields, so the requested schema is an empty object and only `action` is read.
+ * With `relatedRequestId`, the HTTP transport sends the question in the response to the tool
+ * call. Without it, the transport sends the question on the client's GET stream, and drops the
+ * question if that stream isn't open. `signal` cancels the question when the client cancels the
+ * tool call.
+ */
+function ask(
+  server: ElicitationServer,
+  extra: ToolCallExtra,
+  message: string,
+  requestedSchema: ElicitRequestFormParams["requestedSchema"],
+): Promise<ElicitResult> {
+  const span = { kind: SpanKind.CLIENT, attributes: { [ATTR_MCP_METHOD_NAME]: "elicitation/create" } };
+  return tracePromise(getTracer(), "elicitation/create", span, async () => {
+    const result = await server.elicitInput(
+      { message, requestedSchema },
+      { relatedRequestId: extra.requestId, signal: extra.signal },
+    );
+    trace.getActiveSpan()?.setAttribute(ATTR_MCP_PAPRIKA_ELICITATION_ACTION, result.action);
+    return result;
+  });
+}
+
+/**
+ * The result of a {@link confirmGate} call. `unanswered` means that the server asked but
+ * didn't get an answer. `unsupported` means that the client can't show questions.
+ */
+export type ConfirmOutcome = "proceed" | "declined" | "unanswered" | "unsupported";
+
+/**
+ * Asks the user to confirm an action (ADR-0012). The caller should go ahead only if this
+ * returns `proceed` or `unsupported`.
+ *
+ * Returns `unanswered` if the request fails, if the SDK's 60-second timeout expires, or if the
+ * client cancels the tool call.
  */
 export async function confirmGate(
   server: ElicitationServer,
-  opts: { readonly message: string; readonly log?: Logger },
+  opts: { readonly extra: ToolCallExtra; readonly message: string; readonly log: Logger },
 ): Promise<ConfirmOutcome> {
   if (!supportsForm(server)) return "unsupported";
   try {
-    const result = await server.elicitInput({
-      message: opts.message,
-      requestedSchema: { type: "object", properties: {} },
-    });
+    const result = await ask(server, opts.extra, opts.message, { type: "object", properties: {} });
     return result.action === "accept" ? "proceed" : "declined";
   } catch (err) {
-    opts.log?.debug({ err }, "confirm elicitation failed; proceeding fail-open");
-    return "unsupported";
+    opts.log.warn({ err }, "confirmation request failed or timed out, so the action didn't run");
+    return "unanswered";
   }
 }
 
-/** The outcome of a {@link pickOne}: the chosen item, abort, or the gate never ran. */
+/** The result of a {@link pickOne} call: the chosen item, or the reason that it didn't return one. */
 export type PickOutcome<T> = { readonly chosen: T } | "declined" | "unsupported";
 
 /**
@@ -82,6 +112,7 @@ export type PickOutcome<T> = { readonly chosen: T } | "declined" | "unsupported"
 export async function pickOne<T>(
   server: ElicitationServer,
   opts: {
+    readonly extra: ToolCallExtra;
     readonly message: string;
     readonly candidates: ReadonlyArray<T>;
     readonly describe: (item: T) => { readonly uid: string; readonly label: string };
@@ -91,19 +122,16 @@ export async function pickOne<T>(
   if (opts.candidates.length === 0 || !supportsForm(server)) return "unsupported";
   const described = opts.candidates.map((item) => ({ item, ...opts.describe(item) }));
   try {
-    const result = await server.elicitInput({
-      message: opts.message,
-      requestedSchema: {
-        type: "object",
-        properties: {
-          choice: {
-            type: "string",
-            enum: described.map((d) => d.uid),
-            enumNames: described.map((d) => d.label),
-          },
+    const result = await ask(server, opts.extra, opts.message, {
+      type: "object",
+      properties: {
+        choice: {
+          type: "string",
+          enum: described.map((d) => d.uid),
+          enumNames: described.map((d) => d.label),
         },
-        required: ["choice"],
       },
+      required: ["choice"],
     });
     if (result.action !== "accept") return "declined";
     const hit = described.find((d) => d.uid === result.content?.["choice"]);

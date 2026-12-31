@@ -105,7 +105,7 @@ export const addMenuItemsTool = defineTool(
   [menuStartGuard],
   (ctx: DomainCtx<MenuState, "recipe" | "meal-type", MenuWrites>) => {
     const log = ctx.infra.log.child({ component: "add_menu_items" });
-    return async (args) => {
+    return async (args, extra) => {
       // Resolve the parent menu (single): a miss / no-match returns prose, and an
       // ambiguous name offers a disambiguation PICK, all before any network touch.
       const query = "uid" in args.menu ? { uid: args.menu.uid } : { text: args.menu.name };
@@ -114,6 +114,7 @@ export const addMenuItemsTool = defineTool(
         findByText: (text) => ctx.state.menus.store.findByName(text),
       });
       const resolvedMenu = await resolveOrPick(ctx.server.server, outcome, {
+        extra,
         entityNoun: "menu",
         describe: (m) => ({ uid: m.uid, label: m.name }),
         findWith: "list_menus",

@@ -45,7 +45,7 @@ export const deleteAisleTool = defineTool(
   [groceryStartGuard, pantrySyncedGuard],
   (ctx: DomainCtx<GroceryState, "aisle" | "pantry">) => {
     const log = ctx.infra.log.child({ component: "delete_aisle" });
-    return async (args) => {
+    return async (args, extra) => {
       const existing = ctx.deps.aisle.get(args.uid);
       if (existing === undefined) {
         return toolResult(`No aisle found with UID "${args.uid}" (see list_aisles; the catalog may still be syncing).`);
@@ -68,8 +68,10 @@ export const deleteAisleTool = defineTool(
       }
 
       const stop = await confirmOrCancel(ctx.server.server, {
+        extra,
         message: `Delete the aisle "${existing.name}"? Deletion is permanent (re-adding an item with the same aisle name recreates it).`,
         cancelled: `Cancelled — aisle "${existing.name}" was not deleted.`,
+        log,
       });
       if (stop) return stop;
 

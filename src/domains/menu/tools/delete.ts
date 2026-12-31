@@ -38,7 +38,7 @@ export const deleteMenuTool = defineTool(
   [menuStartGuard],
   (ctx: DomainCtx<MenuState, "recipe" | "meal-type", MenuWrites>) => {
     const log = ctx.infra.log.child({ component: "delete_menu" });
-    return async (args) => {
+    return async (args, extra) => {
       const query = "uid" in args.lookup ? { uid: args.lookup.uid } : { text: args.lookup.name };
       const outcome = resolveLookup(query, {
         get: (uid) => ctx.state.menus.store.get(uid),
@@ -46,6 +46,7 @@ export const deleteMenuTool = defineTool(
       });
 
       const resolved = await resolveOrPick(ctx.server.server, outcome, {
+        extra,
         entityNoun: "menu",
         describe: (m) => ({ uid: m.uid, label: m.name }),
         findWith: "list_menus",
@@ -56,8 +57,10 @@ export const deleteMenuTool = defineTool(
       const items = ctx.state.items.store.getByMenuUid(existing.uid);
 
       const stop = await confirmOrCancel(ctx.server.server, {
+        extra,
         message: `Delete menu "${existing.name}" and its ${items.length.toString()} planned recipe(s)? This is permanent.`,
         cancelled: `Cancelled — "${existing.name}" was not deleted.`,
+        log,
       });
       if (stop) return stop;
 
