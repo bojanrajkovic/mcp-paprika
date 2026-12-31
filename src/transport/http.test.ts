@@ -707,7 +707,7 @@ function makeOAuthConfig(): PaprikaConfig {
       // rate-limit window; with trustProxy=false the limiter would collapse
       // everyone into one bucket and the rate-limit tests would interfere.
       trustProxy: true,
-      allowlist: { emails: ["user@example.com"], subs: [] },
+      allowlist: { emails: ["user@example.com"], subs: ["alice", "mallory"] },
       redirectAllowlist: ["https://claude.ai"],
     },
   });
@@ -973,6 +973,11 @@ describe("HTTP transport — OAuth mounted", () => {
       expect((await post(token, { jsonrpc: "2.0", method: "notifications/initialized" }, sessionId)).status).toBe(202);
       return sessionId;
     }
+
+    it("rejects the token of someone who isn't on the allowlist", async () => {
+      const token = await seedToken("bob");
+      expect((await post(token, { jsonrpc: "2.0", id: 1, method: "tools/list" })).status).toBe(401);
+    });
 
     it("serves a live session to the subject that opened it", async () => {
       const owner = await seedToken("alice");

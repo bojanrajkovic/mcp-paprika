@@ -116,7 +116,8 @@ export async function buildAuthContext(
   const jwks = createJwksFor(discovery);
 
   const clientStore = new DiskClientRegistrationStore(cache, resolved.publicUrl, authLog, MAX_REGISTERED_CLIENTS);
-  const tokenStore = new TokenStore(cache);
+  const allowlist = { emails: new Set(resolved.allowlist.emails), subs: new Set(resolved.allowlist.subs) };
+  const tokenStore = new TokenStore(cache, allowlist, undefined, authLog);
   const requestStore = new AuthRequestStore();
   const codeStore = new AuthCodeStore();
   const pendingStore = new PendingAuthorizationStore();

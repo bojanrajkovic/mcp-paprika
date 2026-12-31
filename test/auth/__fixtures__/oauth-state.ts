@@ -1,4 +1,4 @@
-import type { VerifiedIdentity } from "../../../src/auth/allowlist.js";
+import type { AllowlistInput, VerifiedIdentity } from "../../../src/auth/allowlist.js";
 import type { AuthCodeState, AuthRequestState } from "../../../src/auth/types.js";
 
 import { nowSeconds } from "../../../src/auth/tokens.js";
@@ -17,6 +17,9 @@ export function makeVerifiedIdentity(overrides?: Partial<VerifiedIdentity>): Ver
     ...overrides,
   };
 }
+
+/** An allowlist that includes the person from {@link makeVerifiedIdentity}. */
+export const ALLOWLIST: AllowlistInput = { emails: new Set(["user@example.com"]), subs: new Set() };
 
 /**
  * Defaults shared by AuthRequestState and AuthCodeState test factories.
