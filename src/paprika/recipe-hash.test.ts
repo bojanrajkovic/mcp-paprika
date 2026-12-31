@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import type { Recipe } from "../domains/recipe/types.js";
 
 import { RECIPE_HASH_FIXTURES } from "../../test/paprika/__fixtures__/recipe-hashes.js";
-import { RecipeStoredSchema } from "../domains/recipe/types.js";
+import { RecipeSchema, RecipeStoredSchema } from "../domains/recipe/types.js";
 import { computeRecipeHash } from "./recipe-hash.js";
 
 const parse = (raw: Record<string, unknown>): Recipe => RecipeStoredSchema.parse(raw);
@@ -19,6 +21,26 @@ describe("computeRecipeHash", () => {
         expect(computeRecipeHash(parse(fixture.recipe))).toBe(fixture.expectedHash);
       });
     }
+  });
+
+  it("matches the hashes that the Paprika app sent when it created, edited, and trashed a recipe", () => {
+    const har = JSON.parse(
+      readFileSync(new URL("../../docs/wire-captures/writes.har.json", import.meta.url), "utf8"),
+    ) as { log: { entries: Array<{ request: { method: string; url: string; postData?: { text: string } } }> } };
+    const writes = har.log.entries
+      .filter(({ request }) => request.method === "POST" && request.url.includes("/sync/recipe/"))
+      // The write that uploads a photo is an array: the recipe, then the photo's bytes.
+      .map(({ request }) => [JSON.parse(request.postData!.text)].flat()[0] as Record<string, unknown>)
+      // A permanent delete repeats the stored hash, so there's nothing to compute.
+      .filter((write) => write["deleted"] !== true);
+
+    let previous = "";
+    for (const write of writes) {
+      const recipe = RecipeSchema.parse({ photo_url: null, on_grocery_list: false, ...write });
+      expect(computeRecipeHash({ ...recipe, hash: previous })).toBe(recipe.hash);
+      previous = recipe.hash;
+    }
+    expect(writes.map((write) => write["in_trash"])).toEqual([false, false, false, false, true]);
   });
 
   const base = (): Recipe =>
@@ -58,12 +80,6 @@ describe("computeRecipeHash", () => {
     expect(computeRecipeHash(base())).toMatch(/^[0-9A-F]{64}$/);
   });
 
-  it("ignores the recipe's own hash field", () => {
-    const a = computeRecipeHash({ ...base(), hash: "" });
-    const b = computeRecipeHash({ ...base(), hash: "DEADBEEF".repeat(8) });
-    expect(a).toBe(b);
-  });
-
   it("is independent of category insertion order (canonicalized by sort)", () => {
     const cats = ["F3830F75-CAT", "81ED2F6A-CAT", "8adefad1-cat", "Zebra-CAT", "apple-cat"];
     const forward = computeRecipeHash(parse({ ...base(), categories: cats }));
@@ -71,12 +87,11 @@ describe("computeRecipeHash", () => {
     expect(forward).toBe(reversed);
   });
 
-  it("is trash-independent (inTrash / deleted do not affect the hash)", () => {
-    const live = computeRecipeHash(base());
-    const trashed = computeRecipeHash({ ...base(), inTrash: true });
-    const deleted = computeRecipeHash({ ...base(), inTrash: true, deleted: true });
-    expect(trashed).toBe(live);
-    expect(deleted).toBe(live);
+  it("returns a new hash for a restored recipe that an older version of this server trashed", () => {
+    // Older versions left the trash state out of the hash, so a recipe had the same hash
+    // before and after a restore.
+    const trashed = { ...base(), hash: computeRecipeHash(base()), inTrash: true };
+    expect(computeRecipeHash({ ...trashed, inTrash: false })).not.toBe(trashed.hash);
   });
 
   it("distinguishes null from empty-string for nullable fields (no coercion)", () => {
