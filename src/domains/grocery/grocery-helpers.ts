@@ -8,9 +8,9 @@ import type { GroceryList } from "./grocery-list/types.js";
 import { GroceryItemUidSchema, GroceryListUidSchema } from "./ids.js";
 
 /**
- * The structured-output row for one grocery item (ADR-0019, R1, B1/#321) — the
- * machine-readable counterpart to the list table, and the C2 grocery-checklist
- * widget's per-row feed (#329/#332). `uid` drives the per-item tools
+ * The structured-output row for one grocery item (ADR-0013) — the
+ * machine-readable counterpart to the list table. The
+ * grocery widget renders each row from it. `uid` drives the per-item tools
  * (`mark_grocery_item_purchased` / `update_grocery_item` / `delete_grocery_item` /
  * `move_grocery_items_to_pantry`); `aisle` is the live-catalog display name for
  * grouping (null when unassigned — matching `list_pantry_items`' "" → null

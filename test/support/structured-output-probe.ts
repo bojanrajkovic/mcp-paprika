@@ -14,7 +14,7 @@ import { connectInMemoryMcp } from "./in-memory-mcp.js";
  * `structured` payload, then call it over the real in-memory SDK transport — so the
  * SDK advertises the schema (`toJsonSchema`) and validates the result against it.
  *
- * This is the shared harness behind the R1 structured-output e2es (ADR-0019): they
+ * This is the shared harness behind the structured-output e2es (ADR-0013): they
  * confirm a *production* `outputSchema` is SDK-accepted for a representative payload,
  * coverage the `makeTestServer` unit stub can't reach (it discards the `registerTool`
  * config and never runs `validateToolOutput`). A non-error result means the SDK

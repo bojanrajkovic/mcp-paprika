@@ -13,7 +13,7 @@ import { mealRowSchema, resolveMealTypeName } from "./helpers.js";
 // is search_meal_history's job (it paginates), so this is a fixed cap, not a param.
 const RECENT_LIMIT = 10;
 
-// Structured-output payload (ADR-0019, R1): the per-recipe cooking summary. Each
+// Structured-output payload (ADR-0013): the per-recipe cooking summary. Each
 // recent cook carries its meal `uid` so the model can reschedule/delete that specific
 // entry, and the recipe's own UID is echoed for chaining. The recent-cook entry is
 // the `uid`/`date`/`typeName` slice of the shared `mealRowSchema` — same field names,

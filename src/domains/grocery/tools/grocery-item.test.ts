@@ -52,7 +52,7 @@ describe("add_grocery_items tool", () => {
     expect(item?.quantity).toBe("2 lbs");
   });
 
-  it("carries the new item rows + parent listUid on the structured channel (B1/#321)", async () => {
+  it("carries the new item rows + parent listUid on the structured channel", async () => {
     vi.mocked(kh.client().saveGroceryItems).mockImplementation((items) => okAsync(items));
     kh.seed({
       groceryLists: [WEEKLY_LIST],
@@ -79,7 +79,7 @@ describe("add_grocery_items tool", () => {
     expect(structured.items.every((i) => typeof i.uid === "string" && i.uid.length > 0)).toBe(true);
   });
 
-  it("an unknown listUid is an isError with no structuredContent (B1/#321)", async () => {
+  it("an unknown listUid is an isError with no structuredContent", async () => {
     kh.seed({
       groceryLists: [WEEKLY_LIST],
       groceryItems: [],

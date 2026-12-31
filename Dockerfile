@@ -98,5 +98,5 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
 # which lets the OTel ESM loader hook (registered in the bootstrap when an
 # OTLP endpoint is configured) transform application modules. The stdio/npm
 # path can't carry node flags and falls back to a first-import of the same
-# module — see src/telemetry/bootstrap.ts and ADR-0018.
+# module — see src/telemetry/bootstrap.ts and ADR-0011.
 CMD ["--import", "/app/dist/telemetry/bootstrap.js", "/app/dist/index.js"]

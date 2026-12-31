@@ -1,11 +1,11 @@
 /**
  * Compiles each widget under `src/features/widgets/<name>/` into a `dist/widgets/<name>.html` that
- * the widgets kernel module serves as a `ui://widget/<name>` resource (ADR-0019), plus two shared
- * modules that every widget imports:
+ * the widgets kernel module serves as a `ui://widget/<name>` resource (ADR-0004), plus two shared
+ * modules that every widget imports (ADR-0016):
  *
- * - `vendor-<hash>.js`: the `@modelcontextprotocol/ext-apps` browser runtime (ADR-0025), copied as
+ * - `vendor-<hash>.js`: the `@modelcontextprotocol/ext-apps` browser runtime, copied as
  *   published.
- * - `ui-<hash>.js`: React and the UI libraries in `UI_MODULES` (ADR-0028), bundled here.
+ * - `ui-<hash>.js`: React and the UI libraries in `UI_MODULES`, bundled here.
  *
  * The widget bundles don't include either module. They import both by bare specifier
  * (`EXT_APPS_SPECIFIER` and `UI_SPECIFIER`), and the serving layer fills `WIDGET_VENDOR_SLOT` with

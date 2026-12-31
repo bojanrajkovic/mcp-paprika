@@ -1,6 +1,6 @@
 # Telemetry
 
-mcp-paprika can send traces and metrics to an OpenTelemetry collector. Telemetry is off by default. [ADR-0018](adr/0018-opentelemetry-instrumentation.md) explains the design.
+mcp-paprika can send traces and metrics to an OpenTelemetry collector. Telemetry is off by default. [ADR-0011](adr/0011-opentelemetry.md) explains the design.
 
 ## Turn it on
 
@@ -57,7 +57,7 @@ A few results can be misleading:
 
 For each connection, the server records one span, writes one log line, and increments one counter. These identify the client app and the features that it supports, but not the person. The log line has the full list of features.
 
-Clients don't report whether they show `structuredContent` to the model. You can find out only by testing each client ([ADR-0024](adr/0024-client-connection-fingerprint.md)).
+Clients don't report whether they show `structuredContent` to the model. You can find out only by testing each client ([ADR-0015](adr/0015-client-details.md)).
 
 ## Try it locally
 

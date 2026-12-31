@@ -22,13 +22,13 @@ export const WIDGET_INJECT_SLOT = "<!-- __widget-inject__ -->";
  * serving layer replaces it with the `<script type="importmap">` that resolves
  * that bare specifier — to the self-hosted vendor URL under the HTTP transport, to
  * an inline `data:` URL under stdio, and to the fake-host shim module under the dev
- * preview (ADR-0025). An import map MUST precede the first module import, so this
+ * preview (ADR-0016). An import map MUST precede the first module import, so this
  * slot sits ahead of the widget script.
  */
 export const WIDGET_VENDOR_SLOT = "<!-- __widget-vendor__ -->";
 
 /**
- * The bare specifier every widget bundle imports and the served import map resolves (ADR-0025). It is
+ * The bare specifier every widget bundle imports and the served import map resolves (ADR-0016). It is
  * a build↔serve contract that MUST be byte-identical on both sides — the build emits `import … from`
  * this exact string (Rolldown `external`) and the import map keys on it — so it lives here, the one
  * module both `scripts/build-widgets.ts` and `artifacts.ts` already import, rather than duplicated.
@@ -36,7 +36,7 @@ export const WIDGET_VENDOR_SLOT = "<!-- __widget-vendor__ -->";
 export const EXT_APPS_SPECIFIER = "@modelcontextprotocol/ext-apps";
 
 /**
- * The bare specifier of the shared UI module (ADR-0028). The build rewrites each import of React or
+ * The bare specifier of the shared UI module (ADR-0018). The build rewrites each import of React or
  * a UI library to this specifier, and the served import map resolves it.
  */
 export const UI_SPECIFIER = "widget-ui";

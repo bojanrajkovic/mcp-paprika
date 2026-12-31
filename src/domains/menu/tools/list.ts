@@ -9,7 +9,7 @@ import { MenuUidSchema } from "../ids.js";
 import { menuDaySpan } from "../menu-helpers.js";
 import { menuStartGuard } from "./guards.js";
 
-// Structured-output payload (ADR-0019, R1): a menu row per saved menu, carrying the
+// Structured-output payload (ADR-0013): a menu row per saved menu, carrying the
 // `uid` read_menu / schedule_menu / delete_menu consume plus the item count and span.
 export const listMenusOutputSchema = z.object({
   items: z.array(

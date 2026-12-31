@@ -22,7 +22,7 @@ describe("list_meal_types tool", () => {
     expect(items).toEqual([]);
   });
 
-  it("emits structured rows with uid, name, and originalType (R1)", async () => {
+  it("emits structured rows with uid, name, and originalType", async () => {
     kh.seed({
       mealTypes: [
         makeMealType({ uid: "mt-dinner" as MealTypeUid, name: "Dinner", orderFlag: 2, originalType: 2 }),

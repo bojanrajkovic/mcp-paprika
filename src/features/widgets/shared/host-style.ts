@@ -1,4 +1,4 @@
-// The import map resolves this import at runtime to the shared vendor file (ADR-0025). Each helper
+// The import map resolves this import at runtime to the shared vendor file (ADR-0016). Each helper
 // does nothing if the host didn't send the styles it applies.
 import { applyHostFonts, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps";
 

@@ -96,7 +96,7 @@ describe("list_categories tool", () => {
     expect(payload.items.some((i) => i.uid === "cat-uid-1")).toBe(true);
   });
 
-  it("emits structured category rows carrying uid, recipeCount, and parentUid (R1)", async () => {
+  it("emits structured category rows carrying uid, recipeCount, and parentUid", async () => {
     const parent = makeCategory({ uid: "p-1" as CategoryUid, name: "Baking", parentUid: null });
     const child = makeCategory({ uid: "c-1" as CategoryUid, name: "Cakes", parentUid: "p-1" });
     kh.seed({ recipes: [makeRecipe({ categories: [child.uid] })], categories: [parent, child] });

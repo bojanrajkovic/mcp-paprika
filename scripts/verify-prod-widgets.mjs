@@ -1,5 +1,5 @@
 // Verify that widgets still build-and-serve with PRODUCTION-only dependencies —
-// run in CI after `pnpm build` then `pnpm prune --prod` (ADR-0019 C1, risk g).
+// run in CI after `pnpm build` then `pnpm prune --prod` (ADR-0016).
 //
 // The build tools (such as Vite), the UI libraries (React and others), and the apps SDK
 // (@modelcontextprotocol/ext-apps) are devDependencies, used only at build time. The server reads
@@ -19,7 +19,7 @@ function fail(message) {
   process.exit(1);
 }
 
-// 1. The build produced at least one widget that EXTERNALIZES the ext-apps runtime (ADR-0025): each
+// 1. The build produced at least one widget that EXTERNALIZES the ext-apps runtime (ADR-0016): each
 //    widget keeps a bare import for the serving layer's import map to resolve and must NOT inline the
 //    runtime. The build also emits exactly one content-hashed file per shared module (ext-apps, and
 //    React with the UI libraries), each with brotli and gzip copies.

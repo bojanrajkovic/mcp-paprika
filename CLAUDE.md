@@ -39,7 +39,7 @@ Most of these directories have their own `CLAUDE.md`. Read it before you change 
 ## Requirements
 
 - **Never write to stdout or use `console`.** Under stdio, the server sends its MCP messages over stdout, so stray output breaks the connection. Use `ctx.log`. Only `src/index.ts`, `src/transport/stdio.ts`, and `src/telemetry/bootstrap.ts` may write to stderr directly, because they can run without a logger.
-- **Return a neverthrow `Result` instead of throwing.** A test enforces this, and [ADR-0014](docs/adr/0014-neverthrow-core-foreign-boundaries.md) lists the exceptions.
+- **Return a neverthrow `Result` instead of throwing.** A test enforces this, and [ADR-0010](docs/adr/0010-results-instead-of-throws.md) lists the exceptions.
 - **Don't bypass the git hooks.**
 
 ## Making a change
@@ -60,7 +60,7 @@ An agent calls the tools on behalf of someone who isn't a developer. Design each
 - Make each error say what to do next.
 - Follow this server's own patterns, even when general MCP advice differs. An agent learns from the other tools on the same server.
 
-[ADR-0008](docs/adr/0008-tool-surface-command-language.md) covers names and wording.
+[ADR-0006](docs/adr/0006-tool-names.md) covers names and wording.
 
 ## Docs
 

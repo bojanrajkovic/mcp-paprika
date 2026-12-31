@@ -417,7 +417,7 @@ export async function startHttp(config: PaprikaConfig, opts: StartHttpOptions = 
   hono.route("/", buildFaviconRouter());
 
   // The shared widget vendor module (externalized ext-apps runtime), unauthenticated and
-  // immutable-cached — the widget iframe fetches it once across all widgets (ADR-0025). Mounted
+  // immutable-cached — the widget iframe fetches it once across all widgets (ADR-0016). Mounted
   // before the /mcp bearer guard (favicon-style) so the iframe reaches it with no bearer token.
   // See src/transport/widget-vendor.ts.
   hono.route("/", await buildWidgetVendorRouter(rootLog.child({ component: "widget-vendor" })));

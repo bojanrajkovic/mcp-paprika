@@ -1,6 +1,6 @@
 /**
- * The recipe/category list tools' structured output validated through the REAL SDK
- * (ADR-0019, A3 #319).
+ * Validates the structured output of the recipe and category list tools through the real SDK
+ * (ADR-0013).
  *
  * Uses {@link callStructuredProbe} to validate each production schema over the real
  * in-memory transport, fed by the real `recipeToRow` producer. Closes the gap the meal
@@ -30,7 +30,7 @@ const recipeRows = [
   ),
 ];
 
-describe("recipe/category list structured output validates through the SDK (R1, #319)", () => {
+describe("recipe/category list structured output validates through the SDK", () => {
   it("listRecipesOutputSchema accepts the rows recipeToRow produces (array<string> categories)", async () => {
     const result = await callStructuredProbe(listRecipesOutputSchema, {
       context: { source: "list" },

@@ -46,7 +46,7 @@ import { errorTypeName, startOperation } from "../telemetry/trace-result.js";
  * until a tool declares one.
  *
  * `ui` is OPTIONAL and names the `ui://widget/{name}` resource a host renders for
- * this tool's result (ADR-0019). Like `outputSchema` it is plain data threaded
+ * this tool's result (ADR-0004). Like `outputSchema` it is plain data threaded
  * through the one `registerTool` seam — not a generic — and most tools omit it.
  * When set, the seam maps it onto the SDK config's `_meta` (the nested
  * `_meta.ui.resourceUri` the apps surface reads, plus the legacy flat key); when
@@ -404,8 +404,8 @@ export function defineTool<
       // Map the spec to the SDK's registerTool config explicitly: `name` is the
       // positional argument, not a config key. This is the single seam that threads
       // a spec field the SDK config accepts under a different shape than `ToolSpec`
-      // names it — `outputSchema` (A1) and the `ui` → `_meta` UI-resource mapping
-      // (C1, ADR-0019). The SDK advertises `outputSchema` in tools/list and
+      // names it — `outputSchema` and the `ui` → `_meta` UI-resource mapping
+      // (ADR-0004). The SDK advertises `outputSchema` in tools/list and
       // validates a tool's `structuredContent` against it; the `_meta` rides into
       // the advertisement so a host fetches and renders the named `ui://` widget.
       // Both keys are `&&`-elided: `spec.outputSchema` (a Zod schema) and `spec.ui`

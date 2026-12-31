@@ -9,10 +9,10 @@
  * spec→config mapping in `register`: every `ToolSpec` field must land in the
  * advertised tool, `name` must come from the positional argument (it is dropped
  * from the config object), and a declared `outputSchema` rides into the
- * advertisement (A1 #306) while a tool that omits it advertises none (the
+ * advertisement while a tool that omits it advertises none (the
  * `&&`-elision must not leak an empty key). A declared `ui` rides into the
  * advertisement's `_meta` as both the nested `ui.resourceUri` and the legacy flat
- * key (C1 #324, ADR-0019), while a tool that omits it advertises no `_meta`.
+ * key (ADR-0004), while a tool that omits it advertises no `_meta`.
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -276,7 +276,7 @@ describe("defineTool — advertised tools/list surface", () => {
 });
 
 /**
- * The structured-output × precondition-gate contract (ADR-0019; kernel normalization #356).
+ * The structured-output × precondition-gate contract (ADR-0013).
  *
  * Once a tool declares an `outputSchema`, the SDK's `validateToolOutput` runs on every
  * result it considers NON-error and requires a schema-valid `structuredContent` — but

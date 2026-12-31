@@ -57,7 +57,7 @@ describe("category write tools", () => {
       expect(getText(result).toLowerCase()).toContain("try again");
     });
 
-    it("carries structuredContent with the new category's uid + parent FK (B1/#321)", async () => {
+    it("carries structuredContent with the new category's uid + parent FK", async () => {
       const parent = makeCategory({ uid: "p" as CategoryUid, name: "Cuisines" });
       kh.seed({ recipes: [makeRecipe()], categories: [parent] });
       vi.mocked(kh.client().saveCategory).mockImplementation((c) => okAsync(c));
@@ -69,7 +69,7 @@ describe("category write tools", () => {
       expect(result.structuredContent).toEqual({ uid: posted?.uid, name: "Thai", parentUid: "p" });
     });
 
-    it("an unknown parentUid is an isError with no structuredContent (B1/#321)", async () => {
+    it("an unknown parentUid is an isError with no structuredContent", async () => {
       kh.seed({ recipes: [makeRecipe()], categories: [] });
 
       const result = await kh.callTool("create_category", { name: "Thai", parentUid: "nope" });

@@ -1,6 +1,6 @@
 # OAuth Authorization
 
-Only the HTTP transport uses this directory. The server has two roles. It's the authorization server for MCP clients, which register with it and receive tokens from it. It's also a client of the identity provider that the operator chooses. The server signs people in through that provider and then checks each person against an allowlist. [ADR-0002](../../docs/adr/0002-oauth21-oidc-delegation.md) explains the design.
+Only the HTTP transport uses this directory. The server has two roles. It's the authorization server for MCP clients, which register with it and receive tokens from it. It's also a client of the identity provider that the operator chooses. The server signs people in through that provider and then checks each person against an allowlist. [ADR-0002](../../docs/adr/0002-oauth-server-with-oidc-login.md) explains the design.
 
 ## Security requirements
 

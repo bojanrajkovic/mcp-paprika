@@ -102,7 +102,7 @@ export function makeTestServer(): {
 } {
   const handlers = new Map<string, (args: Record<string, unknown>) => Promise<CallToolResult>>();
   const resourceHandlers = new Map<string, ResourceEntry>();
-  // Drives the elicitation gate (ADR-0020): unset → no client capability → the gate is
+  // Drives the elicitation gate (ADR-0012): unset → no client capability → the gate is
   // unsupported → fail-open (a confirm proceeds, a PICK falls back to prose). A test sets
   // a responder via setElicitResponder to exercise the accept / decline paths.
   let elicitResponder: ElicitResponder | undefined;
@@ -122,7 +122,7 @@ export function makeTestServer(): {
         read: (uri, variables) => readCallback(uri, variables, {}),
       });
     },
-    // The base Server slice the elicitation helpers (ADR-0020) read off `ctx.server.server`.
+    // The base Server slice the elicitation helpers (ADR-0012) read off `ctx.server.server`.
     server: {
       getClientCapabilities: () => (elicitResponder ? FORM_CAPABLE : undefined),
       elicitInput: async (params: ElicitRequestFormParams) => {

@@ -195,7 +195,7 @@ describe("search_meal_history tool", () => {
     expect(page2.offset).toBe(1);
   });
 
-  it("emits structured rows plus the total/offset pagination cursor (R1)", async () => {
+  it("emits structured rows plus the total/offset pagination cursor", async () => {
     seedAll();
     const result = await kh.callTool("search_meal_history", { recipe_uid: PASTA_UID });
     expect(result.isError).toBeFalsy();

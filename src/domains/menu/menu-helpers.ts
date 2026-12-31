@@ -14,11 +14,11 @@ import { recipeRowSchema } from "../recipe/recipe-helpers.js";
 import { MenuItemUidSchema, MenuUidSchema } from "./ids.js";
 
 /**
- * The structured-output row for one menu item (ADR-0019, R1, B1/#321) — the
- * machine-readable counterpart to the day-by-day text, and the C3 meal-plan board
- * feed (#335). `uid` drives `update_menu_item` / `delete_menu_item`; `recipeUid` chains
- * to `read_recipe` (null for a freeform item); `typeUid` is the raw FK and `typeName`
- * its resolved label (null when the type is dangling — the raw+resolved split A3 uses).
+ * The structured-output row for one menu item (ADR-0013) — the
+ * machine-readable counterpart to the day-by-day text. The menu
+ * widget renders each row from it. `uid` drives `update_menu_item` /
+ * `delete_menu_item`; `recipeUid` chains to `read_recipe` (null for a freeform item); `typeUid` is the raw FK and `typeName`
+ * its resolved label (null when the type is dangling).
  *
  * `recipe` is the per-item recipe metadata denormalized from the recipe store at read
  * time (rating, times, cover-photo URI — the same `recipeRowSchema` recipe-browse rows

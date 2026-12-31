@@ -110,7 +110,7 @@ describe("list_recipes tool", () => {
     expect(payload.offset).toBe(5);
   });
 
-  it("emits structured recipe rows with uid, category names, and the pagination cursor (R1)", async () => {
+  it("emits structured recipe rows with uid, category names, and the pagination cursor", async () => {
     const cat = makeCategory({ name: "Dessert" });
     kh.seed({
       categories: [cat],

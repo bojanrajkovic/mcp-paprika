@@ -37,7 +37,7 @@ import {
  * substitution: instead of the real ext-apps runtime, the vendor slot gets an
  * `<script type="importmap">` resolving `@modelcontextprotocol/ext-apps` to a
  * `data:` URL of the FAKE-host shim module ({@link PREVIEW_SHIM_MODULE}), so the
- * widget's `import { App }` binds to the shim (ADR-0025). Without it the widget
+ * widget's `import { App }` binds to the shim (ADR-0016). Without it the widget
  * would import a runtime that `postMessage`s a host that isn't there and hang on
  * "Connecting…".
  *

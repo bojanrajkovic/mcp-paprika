@@ -69,7 +69,7 @@ jobs:
 
       # ...then drop devDependencies and check that the widget runtime path doesn't import them.
       # Without this check, a stray vite/react/ext-apps import would first crash in the prod
-      # container (ADR-0019, risk g). --ignore-scripts: the `prepare` lifecycle (lefthook install)
+      # container (ADR-0016). --ignore-scripts: the `prepare` lifecycle (lefthook install)
       # would fail once lefthook itself is pruned.
       - name: Prune to production dependencies
         run: pnpm prune --prod --ignore-scripts

@@ -17,10 +17,12 @@ export interface ElicitationServer {
 
 /**
  * Whether the connected client advertised FORM-mode elicitation. Mirrors the
- * exact guard the SDK's `elicitInput` makes before it throws, so a positive
- * answer here means the call below will reach the client rather than throw at
- * the boundary. Read off the per-session server, so under HTTP it reflects the
- * capability of *this* session's client (ADR-0001), not a process-wide value.
+ * exact guard the SDK's `elicitInput` makes before it throws. `true` doesn't
+ * guarantee that the client receives the prompt. Over HTTP, the server sends
+ * prompts on the GET stream. If the client hasn't opened that stream, the
+ * transport drops the prompt, and the call waits for the SDK's 60-second timeout.
+ * The capability comes from the per-session server, so under HTTP it describes
+ * *this* session's client (ADR-0001), not a process-wide value.
  */
 export function supportsForm(server: ElicitationServer): boolean {
   return server.getClientCapabilities()?.elicitation?.form !== undefined;
@@ -30,7 +32,7 @@ export function supportsForm(server: ElicitationServer): boolean {
 export type ConfirmOutcome = "proceed" | "declined" | "unsupported";
 
 /**
- * Ask the human to confirm a high-cost act before it happens (ADR-0020 R3).
+ * Ask the human to confirm a high-cost act before it happens (ADR-0012).
  * Returns `proceed` on accept, `declined` on decline/cancel (the user said no —
  * a normal outcome the caller renders as "Cancelled", never an error), and
  * `unsupported` when the client cannot be asked OR the request errors.
@@ -38,9 +40,9 @@ export type ConfirmOutcome = "proceed" | "declined" | "unsupported";
  * The capability is checked before issuing the request, and any throw — an
  * unsupported client slipping past the check, a transport failure, the SDK's
  * own response-validation error — is caught and mapped to `unsupported`, so a
- * raw SDK throw never crosses into the neverthrow core (ADR-0014). Both
+ * raw SDK throw never crosses into the neverthrow core (ADR-0010). Both
  * non-answer paths collapse to `unsupported` by design: the gate is fail-open
- * (ADR-0020), so a caller treats `unsupported` the same as `proceed`, with the
+ * (ADR-0012), so a caller treats `unsupported` the same as `proceed`, with the
  * host's own tool-approval prompt as the backstop. A pure confirm carries no
  * fields, so the requested schema is an empty object and only `action` is read.
  */
@@ -65,8 +67,8 @@ export async function confirmGate(
 export type PickOutcome<T> = { readonly chosen: T } | "declined" | "unsupported";
 
 /**
- * Ask the human to pick one of several matches (ADR-0020 R3 — the short-PICK
- * the fuzzy-lookup `text_many` path becomes). Returns the `chosen` item on
+ * Ask the human to pick one of several matches (ADR-0012). `resolveOrPick`
+ * calls this for a `text_many` lookup. Returns the `chosen` item on
  * accept, `declined` on decline/cancel, and `unsupported` when the client
  * cannot be asked, the request errors, or the returned choice is off-list — so
  * the caller falls back to its disambiguation prose in every non-pick case.

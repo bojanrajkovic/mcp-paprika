@@ -51,7 +51,7 @@ function makeTestConfig(): PaprikaConfig {
  * and asserts the live mock post-setup — `vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(…))`
  * then `expect(kh.client().saveRecipe).toHaveBeenCalledOnce()` — with no per-test injection.
  * Every auto-stub returns `okAsync(undefined)` (the client surface is Result-native —
- * ADR-0014 — so consumers chain `.match`/`.andThen`/`.orElse` on the return); methods
+ * ADR-0010 — so consumers chain `.match`/`.andThen`/`.orElse` on the return); methods
  * whose ok-VALUE a tool consumes (e.g. `saveRecipe`) must be given one by the test.
  * `overrides` win over a stub.
  */
@@ -204,7 +204,7 @@ export interface KernelHarness<State = unknown, Writes = unknown> {
   readonly callToolJson: <T = Record<string, unknown>>(name: string, args: Record<string, unknown>) => Promise<T>;
   readonly callResourceList: (name: string) => Promise<unknown>;
   readonly callResource: (name: string, uid: string, uri?: string) => Promise<unknown>;
-  /** Drive the elicitation gate (ADR-0020): set an accept/decline responder, or unset to fail-open. */
+  /** Drive the elicitation gate (ADR-0012): set an accept/decline responder, or unset to fail-open. */
   readonly setElicitResponder: (responder?: ElicitResponder) => void;
   readonly seed: (data: SeedData) => void;
   /** The root module's `state`, typed via the `State` generic (e.g. `useKernelHarness<RecipeState>("recipe")`). */

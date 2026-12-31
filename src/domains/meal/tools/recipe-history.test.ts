@@ -64,7 +64,7 @@ describe("read_recipe_history tool", () => {
     expect(dates).toContain(ymd(-20));
   });
 
-  it("emits a structured summary with per-cook meal UIDs (R1)", async () => {
+  it("emits a structured summary with per-cook meal UIDs", async () => {
     seed([
       makeMeal({ uid: "cook-recent" as MealUid, recipeUid: CAKE_UID, date: wireDay(-3), typeUid: DINNER_UID, type: 2 }),
       makeMeal({ uid: "cook-old" as MealUid, recipeUid: CAKE_UID, date: wireDay(-20), typeUid: LUNCH_UID, type: 1 }),

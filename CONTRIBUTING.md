@@ -44,7 +44,7 @@ Some files are generated. Don't edit them by hand:
 The linter, the formatter, and the compiler enforce most of the style. These points are easy to miss:
 
 - **Use the `.js` extension in relative imports,** even though the file is `.ts`.
-- **Return errors as neverthrow `Result` values instead of throwing.** Handle them with `.match()` and `.andThen()`, not `.isOk()` or `.isErr()`. When a library throws, catch the error where you call it. [ADR-0014](docs/adr/0014-neverthrow-core-foreign-boundaries.md) lists the places that may throw.
+- **Return errors as neverthrow `Result` values instead of throwing.** Handle them with `.match()` and `.andThen()`, not `.isOk()` or `.isErr()`. When a library throws, catch the error where you call it. [ADR-0010](docs/adr/0010-results-instead-of-throws.md) lists the places that may throw.
 - **Log with `ctx.log`, never `console`.** Under stdio, stray output breaks the connection to the client.
 - **Check input with Zod where it enters the server.**
 - **In Markdown, keep file patterns out of bold text.** The formatter corrupts a line that has a pattern such as `**/*.ts` in bold.

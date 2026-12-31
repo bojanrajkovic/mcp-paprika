@@ -8,7 +8,7 @@ import { integer, structuredResult } from "../../../shared/tools.js";
 import { CategoryUidSchema } from "../ids.js";
 import { categoryStartGuard } from "./guards.js";
 
-// Structured-output payload (ADR-0019, R1): a flat array of category rows. The text
+// Structured-output payload (ADR-0013): a flat array of category rows. The text
 // renders the parent/child tree; the structured channel carries each `parentUid`
 // (and `uid`) so the model can rebuild the hierarchy or drive category ops itself.
 export const listCategoriesOutputSchema = z.object({

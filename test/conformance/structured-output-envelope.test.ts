@@ -6,7 +6,7 @@ import { RecipeUidSchema } from "../../src/domains/recipe/ids.js";
 import { structuredResult, toolResult } from "../../src/shared/tools.js";
 
 /**
- * ADR-0019 structured-output conformance — the channel is *expressible* (the
+ * ADR-0013 structured-output conformance — the channel is *expressible* (the
  * envelope parses against a declared `outputSchema`) and the rollout is *complete*
  * (the frontier below pins the exact schema-bearing set).
  *
@@ -26,12 +26,12 @@ import { structuredResult, toolResult } from "../../src/shared/tools.js";
  * sliding by.
  */
 
-describe("ADR-0019: structured-output envelope and rollout", () => {
+describe("ADR-0013: structured-output envelope and rollout", () => {
   it("structuredResult carries the payload on BOTH channels — structuredContent and JSON text", () => {
     // A representative list-read payload: rows wrapped under a record key (the
     // SDK's structuredContent is a record, never a bare top-level array), each
     // carrying a branded UID (a compile-time brand, plain string at runtime —
-    // ADR-0007) plus the human-facing field.
+    // ADR-0005) plus the human-facing field.
     const outputSchema = z.object({
       items: z.array(z.object({ uid: RecipeUidSchema, name: z.string() })),
     });
@@ -61,31 +61,13 @@ describe("ADR-0019: structured-output envelope and rollout", () => {
     expect(result.structuredContent).toEqual({ items: [{ uid: "r1", name: "Pasta" }] });
   });
 
-  it("exactly the rolled-out R1 tools declare an outputSchema (the conformance frontier)", async () => {
+  it("only the listed tools declare an outputSchema", async () => {
     const withSchema = (await collectToolSpecs())
       .filter((s) => s.outputSchema !== undefined)
       .map((s) => s.name)
       .sort();
-    // A3 #318 — the meal reads (first adopters). A3 #319 — the recipe/grocery/menu list
-    // tools. A3 #320 — the catalogs, pantry list, and discover. B1 #321 — the uid-or-text
-    // reads (read_recipe/read_grocery_list/read_menu/read_pantry_item) + the create/echo
-    // tools that surface a new UID. R1 #367 — the last two unsafe creators
-    // (add_pantry_items / add_recipe_to_grocery_list), which surfaced new UIDs only in
-    // text. R1 #399 — the meal creators/mover that mint new entity UIDs (log_cooked_meal,
-    // move_grocery_items_to_pantry, plan_meals, schedule_menu). R1 — the recipe write-acks
-    // that echo a resolvable recipe (categorize_recipe, favorite_recipe/unfavorite_recipe,
-    // pin_recipe/unpin_recipe, rate_recipe, restore_recipe, trash_recipe, update_recipe).
-    // R1 — the grocery/pantry/meal write-acks that echo a resolvable entity
-    // (mark_grocery_item_purchased, mark_pantry_item_out_of_stock, reschedule_meal,
-    // restock_pantry_item, update_grocery_item, update_meal, update_pantry_item).
-    // R1 — the menu and catalog write-acks that echo their whole container
-    // (move_menu_item, update_menu, update_menu_item echo the parent menu; update_aisle,
-    // update_category, update_meal_type echo the full reordered catalog list).
-    // R1 — the photo tools, beside their image content block (generate_recipe_photo,
-    // upload_recipe_photo echo the recipe + new photo UID, or the recipe + pending
-    // generation token on a preview). The step-anchored cooking read (cook_recipe)
-    // validates and echoes a model-authored parse for the cooking widget. Add each
-    // later batch's tool names as they land.
+    // A tool declares a schema when its result includes an item that a later call could use.
+    // Add a new tool of that kind to this list.
     expect(withSchema).toEqual([
       "add_grocery_items",
       "add_menu_items",

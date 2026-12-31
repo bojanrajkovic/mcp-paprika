@@ -177,7 +177,7 @@ describe("create_recipe tool", () => {
     expect(kh.client().saveRecipe).not.toHaveBeenCalled();
   });
 
-  it("carries structuredContent with the new recipe's machine fields (B1/#321)", async () => {
+  it("carries structuredContent with the new recipe's machine fields", async () => {
     const savedRecipe = makeRecipe({ name: "Soup" });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(savedRecipe));
     kh.seed({ recipes: [makeRecipe()] });
@@ -192,7 +192,7 @@ describe("create_recipe tool", () => {
     expect(result.structuredContent).toMatchObject({ uid: savedRecipe.uid, name: savedRecipe.name });
   });
 
-  it("a saveRecipe failure is an isError result with no structuredContent (B1/#321)", async () => {
+  it("a saveRecipe failure is an isError result with no structuredContent", async () => {
     vi.mocked(kh.client().saveRecipe).mockReturnValue(errAsync(new Error("Network error")));
     kh.seed({ recipes: [makeRecipe()] });
 

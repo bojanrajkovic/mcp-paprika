@@ -82,7 +82,7 @@ describe("add_menu_items tool", () => {
     expect(kh.state().items.store.getByMenuUid("m-1" as MenuUid)).toHaveLength(2);
   });
 
-  it("carries the new item rows + parent menuUid on the structured channel (B1/#321)", async () => {
+  it("carries the new item rows + parent menuUid on the structured channel", async () => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Holiday", days: 2 });
     seedBase(kh, { menus: [menu] });
     vi.mocked(kh.client().saveMenuItems).mockImplementation((items: ReadonlyArray<MenuItem>) => okAsync([...items]));
@@ -108,7 +108,7 @@ describe("add_menu_items tool", () => {
     expect(structured.items.every((i) => typeof i.uid === "string" && i.uid.length > 0)).toBe(true);
   });
 
-  it("an invalid item (unknown recipe_uid) is an isError with no structuredContent (B1/#321)", async () => {
+  it("an invalid item (unknown recipe_uid) is an isError with no structuredContent", async () => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Holiday", days: 1 });
     seedBase(kh, { menus: [menu] });
 

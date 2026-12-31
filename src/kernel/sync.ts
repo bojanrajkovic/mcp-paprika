@@ -16,7 +16,7 @@ import { errorTypeName, traceResultAsync } from "../telemetry/trace-result.js";
  * Sync tier — three buckets the driver runs in order each cycle: reference → core →
  * additive. Tiers scope abort-blast-radius, NOT data ordering: nothing reads a sibling
  * store during reconcile (every catalog name resolves at read time), so a tier only
- * decides which reconciles a failure may take down. See docs/adr/0010-reference-sync-tier.md.
+ * decides which reconciles a failure may take down. See docs/adr/0008-sync-tiers.md.
  *
  * - `reference` (the lookup catalogs: aisle, category, meal-type) runs FIRST, each
  *   best-effort: an `err` is logged and the cycle continues, degrading to the

@@ -136,7 +136,7 @@ reaches the process directly, with no shell wrapper to swallow it.
 
 ## Widget preview (development)
 
-Widgets (ADR-0019) are served to a real MCP host as `ui://widget/{name}` resources
+Widgets (ADR-0004) are served to a real MCP host as `ui://widget/{name}` resources
 and rendered in a sandboxed iframe. To iterate on a widget's UI without a host,
 set `MCP_WIDGET_PREVIEW=true` and open the built widget in a browser:
 
@@ -148,7 +148,7 @@ The route is **off by default and absent in production** — it is mounted only 
 the flag is set, before the auth block, so it is unauthenticated and exists purely
 for local development. It serves the same HTML the `ui://` resource does, but
 resolves the widget's ext-apps import to a fake host shim module instead of the
-real vendor (ADR-0025): the shim parses the payload into a per-page mini-store,
+real vendor (ADR-0016): the shim parses the payload into a per-page mini-store,
 feeds it to the widget's `ontoolresult` so you see it render, and answers the
 widget's own `callServerTool` calls from that store. A mark, clear, add, or
 move-to-pantry mutates the store in place, so the widget's own re-read reflects
@@ -171,7 +171,7 @@ startup and exits without credentials. Its index at `http://127.0.0.1:8899/`
 ## Widget vendor runtime
 
 The shared ext-apps browser runtime is externalized, not inlined per widget
-(ADR-0025). The HTTP transport serves it at:
+(ADR-0016). The HTTP transport serves it at:
 
 ```
 GET /widgets/vendor-<hash>.js

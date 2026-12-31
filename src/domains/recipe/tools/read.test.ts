@@ -82,7 +82,7 @@ describe("read_recipe tool", () => {
     expect(text.toLowerCase()).toContain("try again");
   });
 
-  it("carries structuredContent with the recipe's machine fields (B1/#321)", async () => {
+  it("carries structuredContent with the recipe's machine fields", async () => {
     const category = makeCategory({ name: "Dessert" });
     const recipe = makeRecipe({
       name: "Chocolate Cake",
@@ -105,14 +105,14 @@ describe("read_recipe tool", () => {
     });
   });
 
-  it("a not-found result carries no structuredContent (errorResult, B1/#321)", async () => {
+  it("a not-found result carries no structuredContent (errorResult)", async () => {
     kh.seed({ recipes: [makeRecipe()] });
     const result = await kh.callTool("read_recipe", { lookup: { uid: "nonexistent-uid" } });
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toBeUndefined();
   });
 
-  it("structured photoUrl coalesces the imported image_url when no Paprika photo is set (B1/#321)", async () => {
+  it("structured photoUrl coalesces the imported image_url when no Paprika photo is set", async () => {
     // Imported/web recipes commonly carry imageUrl with photoUrl still null; a card
     // rendering from photoUrl alone would drop the photo.
     const recipe = makeRecipe({ name: "Imported", imageUrl: "https://site/hero.jpg", photoUrl: null });

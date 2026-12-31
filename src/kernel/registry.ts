@@ -161,8 +161,8 @@ export interface DomainCtx<State, Deps extends DomainId, Writes = Record<never, 
  * `resources` is parallel to `tools`: each entry is a `defineResource` {@link ResourceDef}
  * the kernel registers via `resource.register(ctx)`, reading its own data via
  * `ctx.state` and any shared data via `ctx.deps.<id>` contracts. Resources are
- * read-only (the recipe photo proxy and the widgets feature — both `ui://`; ADR-0026
- * removed the `paprika://` content resources), so they never touch `ctx.writes` and
+ * read-only (the recipe photo proxy and the widgets feature — both `ui://`; ADR-0004
+ * explains why there are no others), so they never touch `ctx.writes` and
  * most modules supply none.
  */
 export interface ModuleParts<Id extends DomainId, Deps extends DomainId, State, Writes = Record<never, never>> {

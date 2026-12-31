@@ -132,7 +132,7 @@ export function structuredResult<S extends Record<string, unknown>>(
  * by the validator's generic schema error. That keeps "found nothing" (a real empty
  * success — `toolResult(text, { items: [] })`) distinct from "your input was wrong /
  * I am not ready" (this), which the model must not parse as data. Pure construction,
- * no throw (ADR-0019; the contract is pinned in `src/kernel/tool.e2e.test.ts`).
+ * no throw (ADR-0013; the contract is pinned in `src/kernel/tool.e2e.test.ts`).
  */
 export function errorResult(text: string): ErrorResult {
   return { content: [{ type: "text" as const, text }], isError: true as const };
@@ -142,10 +142,11 @@ export function errorResult(text: string): ErrorResult {
  * Run a {@link confirmGate} as a destructive-tool guard. Returns the cancel
  * `CallToolResult` to return as-is when the user DECLINES the confirm, or
  * `undefined` to proceed — both on accept and, fail-open, when the client cannot
- * be elicited (ADR-0020). Keeps a gated handler to two lines at the point of the
+ * be elicited (ADR-0012). Keeps a gated handler to two lines at the point of the
  * irreversible act: `const stop = await confirmOrCancel(ctx.server.server, {…}); if (stop) return stop;`.
  * The `message` names the entity (and, for a bulk act, the count); `cancelled`
  * is the plain acknowledgement that nothing was changed (never an `isError`).
+ * ADR-0012 lists the kinds of action that need a prompt.
  */
 export async function confirmOrCancel(
   server: ElicitationServer,
@@ -156,8 +157,7 @@ export async function confirmOrCancel(
 }
 
 /**
- * A result carrying the human text PLUS a JPEG image content block (ADR-0019 R2 —
- * image content blocks). MCP's `content` array holds multiple blocks, so the person
+ * A result carrying the human text PLUS a JPEG image content block (ADR-0013). MCP's `content` array holds multiple blocks, so the person
  * sees the rendered image inline — e.g. the thumbnail just attached to or generated for
  * a recipe — instead of confirming a photo landed from prose alone. The bytes are
  * inlined as base64; callers pass a small normalized JPEG thumbnail (the full image
@@ -202,7 +202,7 @@ export function imageResult(text: string, jpeg: Buffer, structuredContent?: Reco
  * copy is current, so a recipe's tools pass `selfHealing: false` and the
  * message stops promising a repair the diff cannot deliver.
  *
- * A schema-bearing write tool (B1/#321) passes `structuredContent` — built from the
+ * A schema-bearing write tool passes `structuredContent` — built from the
  * just-saved entity, which is in hand even when the local flush failed — so this
  * degraded branch stays a valid NON-error success under a declared `outputSchema`.
  * The SDK requires `structuredContent` on every non-error result, and the write did
@@ -317,7 +317,7 @@ export function resolveLookup<T, U extends string>(
 
 /**
  * Default ceiling on a `text_many` PICK: above it an enum is an unusable picker,
- * so the disambiguation prose is shown instead of an elicitation (ADR-0020).
+ * so the disambiguation prose is shown instead of an elicitation (ADR-0012).
  */
 const PICK_CAP = 8;
 
@@ -328,9 +328,9 @@ const PICK_CAP = 8;
  * `{ entity }`. Every non-happy arm leaves the SUCCESS channel as an
  * `errorResult` (isError, no `structuredContent`): `uid_miss` / `text_none`
  * return a not-found message carrying the `findWith` remediation hint — the
- * discovery verb that resolves the miss (ADR-0008) — so a schema-bearing caller
- * (B1/#321) stays valid and the model never parses a "not found" as data.
- * `text_many` first offers a rung-3 disambiguation PICK (ADR-0020) when the match
+ * discovery verb that resolves the miss (ADR-0006) — so a schema-bearing caller
+ * stays valid and the model never parses a "not found" as data.
+ * `text_many` first offers a disambiguation PICK (ADR-0012) when the match
  * set fits under `cap`, proceeding with the chosen entity on accept; a decline,
  * an un-elicitable client, or an over-cap set fall back to an `isError`
  * disambiguation list the caller can re-query from. `describe` maps an entity to
@@ -351,9 +351,9 @@ export async function resolveOrPick<T>(
   if (outcome.kind === "uid_hit" || outcome.kind === "text_one") return { entity: outcome.entity };
 
   // Every non-happy arm leaves the SUCCESS channel as an errorResult (isError, no
-  // structuredContent), so a schema-bearing caller (B1/#321) stays valid and the
+  // structuredContent), so a schema-bearing caller stays valid and the
   // model never parses a "not found" as data. `findWith` names the discovery verb
-  // that resolves the miss (ADR-0008); the seam owns the sentence so the wording
+  // that resolves the miss (ADR-0006); the seam owns the sentence so the wording
   // stays uniform across tools.
   const findHint = config.findWith
     ? ` Use ${config.findWith} to find it.`

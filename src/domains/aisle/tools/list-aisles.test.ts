@@ -54,7 +54,7 @@ describe("list_aisles tool", () => {
     expect(items[0]).toEqual({ uid: aisle.uid, name: "Bakery" });
   });
 
-  it("emits structured rows with uid and name (R1)", async () => {
+  it("emits structured rows with uid and name", async () => {
     kh.seed({
       aisles: [makeAisle({ uid: "a-produce" as AisleUid, name: "Produce", orderFlag: 0 })],
     });

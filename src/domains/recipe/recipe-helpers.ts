@@ -26,7 +26,7 @@ export function recipePhotoResourceUri(recipe: Recipe): string | null {
 }
 
 /**
- * The structured-output row for one recipe (ADR-0019, R1) — the machine-readable
+ * The structured-output row for one recipe (ADR-0013) — the machine-readable
  * counterpart to the list/search text, shared by `list_recipes` and `search_recipes`.
  * The `uid` is what the model's follow-ups (`read_recipe`, `rate_recipe`,
  * `add_recipe_to_grocery_list`, …) consume; the rest are the selection fields the
@@ -87,7 +87,7 @@ export const browseContextSchema = z.object({
 export type BrowseContext = z.infer<typeof browseContextSchema>;
 
 /**
- * `search_recipes`' structured-output payload (ADR-0019, R1): the matched recipe rows (capped at
+ * `search_recipes`' structured-output payload (ADR-0013): the matched recipe rows (capped at
  * `limit`) plus `total`, the full match count before the cap — so the model can tell its results
  * were truncated. `context` carries the source + query term for the recipe-browse widget's header;
  * the widget respects search ordering (no client re-sort).
@@ -101,7 +101,7 @@ export const searchRecipesOutputSchema = z.object({
 export type RecipeSearchStructured = z.infer<typeof searchRecipesOutputSchema>;
 
 /**
- * `list_recipes`' structured-output payload (ADR-0019, R1): the page of recipe rows plus the
+ * `list_recipes`' structured-output payload (ADR-0013): the page of recipe rows plus the
  * pagination cursor — `total` is the full library size, `offset` the page start. `context`
  * identifies the source for the recipe-browse widget (this is the only browse tool that offers a
  * client-side rating/alpha re-sort).
@@ -116,14 +116,12 @@ export const listRecipesOutputSchema = z.object({
 export type RecipeListStructured = z.infer<typeof listRecipesOutputSchema>;
 
 /**
- * The structured-output payload for `read_recipe` / `create_recipe` (ADR-0019, R1,
- * B1/#321). Unlike the lean {@link recipeRowSchema} list row, the single-recipe read
- * carries the full body (ingredients/directions/etc.) and `photoUrl`: its demonstrated
- * downstream consumer is the step-anchored cooking widget (#337, "layered on
- * read_recipe") and the recipe-card read-action (#336), both of which render from this
- * payload. `categoryUids` is the raw FK that drives `categorize_recipe`; `categories`
- * is the resolved-name view the text also shows (the raw+resolved split A3 uses for
- * meal-type). The full prose still renders in the text block — this is the machine view.
+ * The structured-output payload for `read_recipe` / `create_recipe` (ADR-0013).
+ * Unlike the lean {@link recipeRowSchema} list row, the single-recipe read
+ * carries the full body (ingredients/directions/etc.) and `photoUrl`. The cooking
+ * widget and the recipe views in the other widgets render from this payload.
+ * `categoryUids` drives `categorize_recipe`, and `categories` has the same categories
+ * as names.
  */
 export const recipeReadOutputSchema = z.object({
   uid: RecipeUidSchema,
