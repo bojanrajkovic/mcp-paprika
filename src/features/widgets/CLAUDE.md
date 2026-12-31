@@ -3,7 +3,7 @@
 The widgets are React apps that a chat client shows in a sandboxed iframe. This module serves them as `ui://widget/{name}`. A tool shows its result in a widget by setting `ui.resourceUri`.
 
 - [Architecture](../../../docs/architecture.md): how a widget gets its data
-- [ADR-0019](../../../docs/adr/0019-mcp-app-widget-surface.md), [ADR-0025](../../../docs/adr/0025-externalize-widget-vendor-runtime.md), and [ADR-0028](../../../docs/adr/0028-react-widgets-and-shared-ui-module.md): the design decisions
+- [ADR-0004](../../../docs/adr/0004-tools-and-widgets.md), [ADR-0016](../../../docs/adr/0016-shared-widget-files.md), and [ADR-0018](../../../docs/adr/0018-react-widgets.md): the design decisions
 - [`DESIGN.md`](../../../DESIGN.md): colors, type, and components
 
 Run `pnpm build:widgets` before you start the server. Without the built files, it logs a warning and serves no widgets. `pnpm dev:widgets` rebuilds the widgets on every change and skips minification.

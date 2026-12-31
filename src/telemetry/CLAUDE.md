@@ -1,6 +1,6 @@
 # Telemetry
 
-This directory starts OpenTelemetry and holds the shared metric definitions and span helpers. The code that does the work records its own spans. [`docs/telemetry.md`](../../docs/telemetry.md) explains how to turn telemetry on, and [ADR-0018](../../docs/adr/0018-opentelemetry-instrumentation.md) explains the design.
+This directory starts OpenTelemetry and holds the shared metric definitions and span helpers. The code that does the work records its own spans. [`docs/telemetry.md`](../../docs/telemetry.md) explains how to turn telemetry on, and [ADR-0011](../../docs/adr/0011-opentelemetry.md) explains the design.
 
 ## Startup
 
@@ -18,4 +18,4 @@ This directory starts OpenTelemetry and holds the shared metric definitions and 
 ## Behavior
 
 - **Recording must never change what the code does.** Wrappers return results and throw errors exactly as they received them.
-- **Read a client's capabilities from its raw `initialize` message.** The SDK drops the ones it doesn't know yet ([ADR-0024](../../docs/adr/0024-client-connection-fingerprint.md)).
+- **Read a client's capabilities from its raw `initialize` message.** The SDK drops the ones it doesn't know yet ([ADR-0015](../../docs/adr/0015-client-details.md)).

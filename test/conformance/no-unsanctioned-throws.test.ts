@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { parse } from "./parse.js";
 
 /**
- * ADR-0014 conformance — code we own returns `Result` and never throws to signal
+ * ADR-0010 conformance — code we own returns `Result` and never throws to signal
  * a predictable outcome. This walks every `src` source file (AST, so comments
  * don't count) for `throw` statements and fails any that is neither a recognized
  * form nor an entry on the ratcheting allowlist below.
@@ -17,7 +17,7 @@ import { parse } from "./parse.js";
  * and is now EMPTY: every recognized form (#1–#5) has a recognizer, and every
  * remaining `throw` in `src/` is one of them. A new entry requires a tracked
  * issue naming the phase that removes it — and should be treated as a real
- * architectural question, not a quiet addition (ADR-0014).
+ * architectural question, not a quiet addition (ADR-0010).
  */
 
 // Recognized forms #1 + #2 + #4: the helper bodies whose `throw` IS the
@@ -54,8 +54,7 @@ const OAUTH_PROTOCOL_TYPES: ReadonlySet<string> = new Set([
 // NetworkRetryableError) is retried, an unmatched throw (PaprikaAPIError,
 // TokenExpiredError, an auth rejection) escapes the retry loop — so EVERY
 // outcome inside the governed closure speaks in throws; the owned edge converts
-// to `Result` immediately outside it (ADR-0014: "the wrapper's internals may
-// still use throw-based control flow where a library demands it"). Pinned to
+// to `Result` immediately outside it (ADR-0010). Pinned to
 // (file, innerFn, outerFn): the throw's nearest function AND the function that
 // encloses it must both match, so a future unrelated `execute`/`attempt` added
 // elsewhere in these files can't silently sanction its own throws.
@@ -67,8 +66,8 @@ const COCKATIEL_GOVERNED: ReadonlyArray<readonly [file: string, innerFn: string,
   ["src/features/photography.ts", "execute", "generate"],
 ];
 
-// Throw-transparent instrumentation passthroughs (ADR-0018, sanctioned in
-// ADR-0014's Decision): the telemetry wrappers at the tool/resource
+// Throw-transparent instrumentation passthroughs (ADR-0011, allowed by
+// ADR-0010): the telemetry wrappers at the tool/resource
 // chokepoints catch a protocol throw ONLY to end their span, then rethrow the
 // SAME value for the SDK's Protocol layer to render. The throw they re-emit
 // is already a recognized crossing (resourceNotFound's McpError on the
@@ -189,7 +188,7 @@ const isRecognized = (s: ThrowSite): boolean =>
   isInstrumentationRethrow(s) ||
   isBoot(s);
 
-describe("ADR-0014: owned code throws only in recognized forms", () => {
+describe("ADR-0010: owned code throws only in recognized forms", () => {
   const allSites = sourceFiles().flatMap(throwSites);
   const pendingFiles = new Set(PENDING.map(([file]) => file));
 
@@ -199,7 +198,7 @@ describe("ADR-0014: owned code throws only in recognized forms", () => {
       .map(
         (s) =>
           `${s.file}:${s.line} (in ${s.enclosingFn}) — return a Result, use a recognized form ` +
-          `(assertNever / resourceNotFound), or add a tracked allowlist entry (ADR-0014)`,
+          `(assertNever / resourceNotFound), or add a tracked allowlist entry (ADR-0010)`,
       );
     expect(violations).toEqual([]);
   });

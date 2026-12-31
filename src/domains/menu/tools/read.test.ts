@@ -46,7 +46,7 @@ describe("list_menus tool", () => {
     expect(json.items[0]).toEqual({ uid: "m-1", name: "Holiday", itemCount: 2, days: 3 });
   });
 
-  it("emits structured menu rows with uid, item count, and day span (R1)", async () => {
+  it("emits structured menu rows with uid, item count, and day span", async () => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Holiday", days: 3 });
     const items = [makeMenuItem({ menuUid: "m-1", day: 1 }), makeMenuItem({ menuUid: "m-1", day: 2 })];
     kh.seed({ menus: [menu], menuItems: items, mealTypes: [BREAKFAST, DINNER] });
@@ -94,7 +94,7 @@ describe("read_menu tool", () => {
     expect(text.toLowerCase()).toContain("not yet synced");
   });
 
-  it("renders clean day lines; menuitem+recipe UIDs ride structuredContent (B1/#321)", async () => {
+  it("renders clean day lines; menuitem+recipe UIDs ride structuredContent", async () => {
     const menu = makeMenu({ uid: "m-10" as MenuUid, name: "Dinner Week", days: 2 });
     const item = makeMenuItem({
       uid: "mi-10" as MenuItemUid,
@@ -152,7 +152,7 @@ describe("read_menu tool", () => {
     expect(structured.items[0]?.recipe).toMatchObject({ uid: "r-1", rating: 4, totalTime: "3 hr" });
   });
 
-  it("a not-found read carries no structuredContent (errorResult, B1/#321)", async () => {
+  it("a not-found read carries no structuredContent (errorResult)", async () => {
     kh.seed({ menus: [makeMenu({ uid: "m-x" as MenuUid })], menuItems: [], mealTypes: [BREAKFAST, DINNER] });
     const result = await kh.callTool("read_menu", { lookup: { uid: "missing" } });
     expect(result.isError).toBe(true);

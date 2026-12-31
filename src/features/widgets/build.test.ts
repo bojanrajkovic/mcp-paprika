@@ -9,7 +9,7 @@ import { useTempDir } from "../../../test/support/disk-caches.js";
 
 /**
  * Builds the real widgets into a temp directory. The tests check each widget's `<name>.html`, the
- * shared `vendor-<hash>.js` (ADR-0025) and `ui-<hash>.js` (ADR-0028), and the compressed copies.
+ * shared `vendor-<hash>.js` and `ui-<hash>.js` (ADR-0016), and the compressed copies.
  */
 describe("buildWidgets", () => {
   const tmp = useTempDir("mcp-paprika-widgets-");

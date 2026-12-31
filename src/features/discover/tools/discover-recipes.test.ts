@@ -292,7 +292,7 @@ describe("discover_recipes tool", () => {
     });
   });
 
-  describe("structured output (R1)", () => {
+  describe("structured output", () => {
     it("emits the shared recipe row plus a similarity score", async () => {
       const mockVs = makeMockVectorStore([{ uid: "recipe-1", score: 0.92, recipeName: "Cake" }]);
       injectVectorStore(kh, mockVs);

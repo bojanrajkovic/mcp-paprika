@@ -13,7 +13,7 @@ import { categoryStartGuard } from "./guards.js";
 import { buildCategoryRows, listCategoriesOutputSchema } from "./list-categories.js";
 
 /**
- * Structured-output payload for `create_category` (ADR-0019, R1, B1/#321). No
+ * Structured-output payload for `create_category` (ADR-0013). No
  * `read_category` tool exists, so this schema is create-only — it surfaces the new
  * category UID (and its parent FK) on the structured channel.
  */

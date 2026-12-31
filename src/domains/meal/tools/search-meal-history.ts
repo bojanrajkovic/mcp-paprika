@@ -42,7 +42,7 @@ export const searchMealHistoryInputSchema = z
   })
   .strict();
 
-// Structured-output payload (ADR-0019, R1): the shared `{ items }` wrapper extended
+// Structured-output payload (ADR-0013): the shared `{ items }` wrapper extended
 // with the pagination cursor the model needs to page — `total` is the full match
 // count (pre-pagination), `offset` the page start. A zero-match search emits
 // `{ items: [], total: 0, offset }` (a valid empty success); a bad filter or an

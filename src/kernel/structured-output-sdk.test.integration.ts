@@ -19,12 +19,11 @@ import { buildKernel } from "./registry.js";
 import "./modules.generated.js";
 
 /**
- * The GENERAL structured-output × SDK conformance gate (ADR-0019, #357).
+ * The GENERAL structured-output × SDK conformance gate (ADR-0013).
  *
  * The per-domain `*-structured-output.e2e.test.ts` files validate a few schemas with
  * representative (rich) payloads; this gate covers the whole registered surface at
- * once and auto-extends to every future adopter (A2 #313, B1 #321, …) with no per-batch
- * bookkeeping. It builds the REAL kernel (`buildKernel` + `registerAll`, the production
+ * once, including tools added later. It builds the REAL kernel (`buildKernel` + `registerAll`, the production
  * composition path) against MSW-backed empty endpoints, reads the advertised surface
  * over the in-memory transport, and asserts:
  *   (A) every tool that declares an `outputSchema` advertises it in `tools/list` —
@@ -92,13 +91,13 @@ async function buildRegisteredMcp() {
   return connectInMemoryMcp(mcpServer);
 }
 
-describe("structured output: every schema validates through the SDK (full surface, #357)", () => {
+describe("structured output: every schema validates through the SDK (full surface)", () => {
   it("every schema-bearing tool advertises its outputSchema in tools/list (toJsonSchema serializes)", async () => {
     const schemaBearing = (await collectToolSpecs())
       .filter((s) => s.outputSchema !== undefined)
       .map((s) => s.name)
       .sort();
-    expect(schemaBearing.length).toBeGreaterThan(0); // sanity: the rollout is underway
+    expect(schemaBearing.length).toBeGreaterThan(0); // sanity: the tool list loaded
 
     const mcp = await buildRegisteredMcp();
     try {

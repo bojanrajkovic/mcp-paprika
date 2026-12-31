@@ -9,7 +9,7 @@ import { structuredResult } from "../../../shared/tools.js";
 import { AisleUidSchema } from "../ids.js";
 import { aisleStartGuard } from "./guards.js";
 
-// Structured-output payload (ADR-0019, R1): one row per aisle — the `uid` pantry and
+// Structured-output payload (ADR-0013): one row per aisle — the `uid` pantry and
 // grocery item writes consume, plus the name.
 export const listAislesOutputSchema = z.object({
   items: z.array(z.object({ uid: AisleUidSchema, name: z.string() })),

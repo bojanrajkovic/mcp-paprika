@@ -216,7 +216,7 @@ export const uploadPhotoTool = defineTool(
 
       return (await ctx.writes.attachPhotoToRecipe(recipe, thumbnail, full)).match(
         // Return the normalized thumbnail (already in memory) as an image block so the
-        // person can confirm the right photo attached (ADR-0019 R2), and the recipe +
+        // person can confirm the right photo attached (ADR-0013), and the recipe +
         // new photo UIDs over structuredContent so the model can chain on them.
         (photo) =>
           imageResult(`Attached photo ${photo.name} to "${recipe.name}" (photo UID: ${photo.uid}).`, thumbnail, {

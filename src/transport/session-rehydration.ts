@@ -95,7 +95,7 @@ export interface Rehydration {
  * initialize; after a restart, a request for that id rebuilds the session by driving
  * a synthetic `initialize` + `notifications/initialized` through `@hono/mcp`'s own
  * code path, so the transport assigns the id and the server restores the client's
- * capabilities. See docs/adr/0027-session-rehydration.md.
+ * capabilities. See docs/adr/0017-session-rebuild.md.
  */
 export function buildRehydration(deps: RehydrationDeps): Rehydration {
   const { kernel, store, sessions, endSession, log } = deps;

@@ -2,7 +2,7 @@
  * The server's structured-output types that the widgets use. If you rename a server output field, every
  * widget that uses it fails to compile.
  *
- * Re-export with `export type` only (ADR-0025). The build then erases this module, so the widget bundles
+ * Re-export with `export type` only (ADR-0016). The build then erases this module, so the widget bundles
  * don't include zod, the kernel, or other server code.
  *
  * Re-export only from files that import nothing but zod and the branded-ID files. The tool files

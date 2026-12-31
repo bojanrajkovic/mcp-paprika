@@ -29,7 +29,7 @@ export const discoverRecipesInputSchema = {
     ),
 };
 
-// Structured-output payload (ADR-0019, R1): each hit is a recipe row (shared with
+// Structured-output payload (ADR-0013): each hit is a recipe row (shared with
 // list_recipes / search_recipes) plus its similarity `score`. A query that matches
 // nothing is a valid empty success; "not configured" / not-yet-synced / search
 // failure are errorResults (the tool can't fulfil the request).

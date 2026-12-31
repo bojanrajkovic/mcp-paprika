@@ -16,7 +16,7 @@ declare module "../../kernel/registry.js" {
  * The widgets module's state: the built widget HTML, keyed by name, loaded ONCE
  * at construction (see {@link loadWidgetArtifacts}). A FEATURE module — it owns
  * no Paprika entity, so there is no store/cache pair and no `syncs[]`; it serves
- * the `ui://widget/{name}` resource (ADR-0019) and the app-only
+ * the `ui://widget/{name}` resource (ADR-0004) and the app-only
  * `record_widget_timing` telemetry sink. A missing build degrades to an
  * empty map rather than failing boot, so the stdio transport and a fresh
  * `pnpm dev` are unaffected.
@@ -27,7 +27,7 @@ export interface WidgetsState {
   /**
    * How a served widget resolves its externalized ext-apps runtime — the import map injected into
    * the vendor slot, plus the CSP allowlist (HTTP only). Resolved once from the transport's public
-   * URL (`config.oauth.publicUrl` ⇒ HTTP self-host, else stdio `data:` URL — ADR-0025). `null` when
+   * URL (`config.oauth.publicUrl` ⇒ HTTP self-host, else stdio `data:` URL — ADR-0016). `null` when
    * no vendor file was built (degrades with the rest of the widget surface).
    */
   readonly vendor: VendorImportMap | null;

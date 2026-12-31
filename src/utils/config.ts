@@ -267,7 +267,7 @@ export const paprikaConfigSchema = z
         shutdownDrainMs: durationField.prefault("5s"),
         // Dev-only widget preview. When true, GET /widget-preview renders a built
         // widget in a plain browser with a fake host shim driven by ?payload=, so
-        // widget UI can be iterated without a real MCP host (ADR-0019). Default
+        // widget UI can be iterated without a real MCP host (ADR-0004). Default
         // OFF: the route is absent in production and unauthenticated, and ?payload=
         // is untrusted (read client-side by the shim, never reflected by the
         // server). HTTP transport only. See src/transport/widget-preview.ts.

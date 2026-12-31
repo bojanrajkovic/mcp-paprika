@@ -24,7 +24,7 @@ import {
 import { GroceryListUidSchema } from "../ids.js";
 import { groceryStartGuard } from "./guards.js";
 
-// Structured-output payload (ADR-0019, R1): a row per grocery list, carrying the
+// Structured-output payload (ADR-0013): a row per grocery list, carrying the
 // `uid` read_grocery_list / rename / delete consume plus its item count.
 export const listGroceryListsOutputSchema = z.object({
   items: z.array(

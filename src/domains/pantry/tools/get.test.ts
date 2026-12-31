@@ -83,7 +83,7 @@ describe("read_pantry_item tool", () => {
     expect(text.toLowerCase()).toContain("not yet synced");
   });
 
-  it("carries structuredContent with the item's machine fields (B1/#321)", async () => {
+  it("carries structuredContent with the item's machine fields", async () => {
     const item = makePantryItem({ ingredient: "Olive Oil", quantity: "1 bottle", inStock: true });
     kh.seed({ pantry: [item] });
 
@@ -98,7 +98,7 @@ describe("read_pantry_item tool", () => {
     });
   });
 
-  it("a not-found result carries no structuredContent (errorResult, B1/#321)", async () => {
+  it("a not-found result carries no structuredContent (errorResult)", async () => {
     kh.seed({ pantry: [makePantryItem()] });
     const result = await kh.callTool("read_pantry_item", { lookup: { uid: "nope" } });
     expect(result.isError).toBe(true);

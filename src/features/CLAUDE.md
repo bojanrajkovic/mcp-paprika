@@ -1,6 +1,6 @@
 # Features
 
-Each directory here is a kernel module for a feature that uses the domains' data. `discover/` adds semantic search, `photo-gen/` generates recipe photos, and `widgets/` serves the interactive views and has [its own guide](widgets/CLAUDE.md). [`docs/architecture.md`](../../docs/architecture.md) describes how search and photos work, and [ADR-0003](../../docs/adr/0003-vendored-json-vector-index.md) explains why we wrote our own search index.
+Each directory here is a kernel module for a feature that uses the domains' data. `discover/` adds semantic search, `photo-gen/` generates recipe photos, and `widgets/` serves the interactive views and has [its own guide](widgets/CLAUDE.md). [`docs/architecture.md`](../../docs/architecture.md) describes how search and photos work, and [ADR-0003](../../docs/adr/0003-own-vector-index.md) explains why we wrote our own search index.
 
 ## Sharp edges
 

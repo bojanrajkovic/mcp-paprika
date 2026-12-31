@@ -70,7 +70,7 @@ export const addMenuItemsInputSchema = z.object({
 });
 
 /**
- * Structured-output payload for `add_menu_items` (ADR-0019 R1, B1/#321): the parent
+ * Structured-output payload for `add_menu_items` (ADR-0013): the parent
  * menu UID plus a row per newly-added item (the new child UIDs the model chains on,
  * distinguished from the menu's pre-existing items). Shares {@link menuItemRowSchema}
  * with `read_menu`.

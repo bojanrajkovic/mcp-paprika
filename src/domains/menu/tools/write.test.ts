@@ -45,7 +45,7 @@ describe("create_menu tool", () => {
     expect(kh.state().menus.store.getAll()).toHaveLength(1);
   });
 
-  it("carries structuredContent for the new (empty) menu (B1/#321)", async () => {
+  it("carries structuredContent for the new (empty) menu", async () => {
     kh.seed({ menus: [], menuItems: [], mealTypes: [DINNER_TYPE] });
     vi.mocked(kh.client().saveMenus).mockReturnValue(
       okAsync([makeMenu({ uid: "m-new" as MenuUid, name: "Holiday", days: 1, notes: "" })]),
@@ -57,7 +57,7 @@ describe("create_menu tool", () => {
     expect(result.structuredContent).toMatchObject({ uid: "m-new", name: "Holiday", days: 1, items: [] });
   });
 
-  it("a duplicate name is an isError with no structuredContent (B1/#321)", async () => {
+  it("a duplicate name is an isError with no structuredContent", async () => {
     const existing = makeMenu({ uid: "m-dup" as MenuUid, name: "Thanksgiving" });
     kh.seed({ menus: [existing], menuItems: [], mealTypes: [DINNER_TYPE] });
 

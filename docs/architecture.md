@@ -22,11 +22,11 @@ The server runs over stdio or over HTTP. Both use the same modules, so both offe
 | **Authentication** | None, because the client already runs as the user                                  | OAuth, with an allowlist of people                                  |
 | **Startup**        | Connects to the client first, because clients time out when a server starts slowly | Logs in to Paprika first and waits a few seconds for the first sync |
 
-The [kernel](../src/kernel/CLAUDE.md) builds the server from modules, one for each group of Paprika entities and one for each larger feature. A module can use only its own data and the functions that other modules expose to it. Using anything else is a TypeScript error ([ADR-0009](adr/0009-domain-isolated-tool-modules-kernel.md)).
+The [kernel](../src/kernel/CLAUDE.md) builds the server from modules, one for each group of Paprika entities and one for each larger feature. A module can use only its own data and the functions that other modules expose to it. Using anything else is a TypeScript error ([ADR-0007](adr/0007-module-kernel.md)).
 
 ### HTTP sessions
 
-A session belongs to the person who opened it. The server also saves a small record of each session, so that clients can keep working after a restart. If a request includes the ID of a session that isn't running, the server rebuilds the session from its record and keeps the same ID ([ADR-0027](adr/0027-session-rehydration.md)). The server responds with a 404 when:
+A session belongs to the person who opened it. The server also saves a small record of each session, so that clients can keep working after a restart. If a request includes the ID of a session that isn't running, the server rebuilds the session from its record and keeps the same ID ([ADR-0017](adr/0017-session-rebuild.md)). The server responds with a 404 when:
 
 - the session has no saved record
 - the session belongs to someone else
@@ -38,23 +38,23 @@ Tools read from in-memory stores, so a read never waits for Paprika. All HTTP se
 
 - **Recipes sync by hash.** Paprika lists each recipe's ID and content hash, and the server downloads only the recipes whose hash changed. If Paprika's rate limit stops a sync, the server keeps the recipes that it already has and tries again soon.
 - **Everything else is replaced as a whole list.** Paprika leaves deleted items out of these lists, so the server deletes its copy of any item that's missing.
-- **A failed sync doesn't stop the server.** Tools keep using the data that they have, and the next sync tries again. [ADR-0010](adr/0010-reference-sync-tier.md) explains which failures end a sync early.
+- **A failed sync doesn't stop the server.** Tools keep using the data that they have, and the next sync tries again. [ADR-0008](adr/0008-sync-tiers.md) explains which failures end a sync early.
 
 A write goes to Paprika first. After Paprika accepts it, the server updates its own copy. For a short time, Paprika's lists can still show the old version, so the server marks the item as pending, and sync doesn't overwrite it. The [entity guide](../src/entity/CLAUDE.md) describes when the server clears that mark.
 
 ## Identifiers
 
-Paprika's IDs (UIDs) come in several formats, so the server treats each one as text and checks only that it isn't empty. Each entity has its own ID type in TypeScript, so passing a meal's ID where a recipe's ID belongs is a compile error ([ADR-0007](adr/0007-uid-branding-compile-time-only.md)).
+Paprika's IDs (UIDs) come in several formats, so the server treats each one as text and checks only that it isn't empty. Each entity has its own ID type in TypeScript, so passing a meal's ID where a recipe's ID belongs is a compile error ([ADR-0005](adr/0005-typed-uids.md)).
 
 When an item doesn't refer to another entity, most fields are `null`. The exception is an item without an aisle, which has an empty string, the constant `NO_AISLE_UID`. Some references, such as a photo's recipe, are never empty, because Paprika always sends them.
 
 ## Tool results
 
-A tool that returns data sends the same JSON twice, once as text and once as `structuredContent`, which is the typed field that widgets read. Some clients show the model only the text, and the server can't tell which ones ([ADR-0023](adr/0023-json-or-widget-tool-results.md)). The photo tools return a caption as their text instead, sometimes with the image.
+A tool that returns data sends the same JSON twice, once as text and once as `structuredContent`, which is the typed field that widgets read. Some clients show the model only the text, and the server can't tell which ones ([ADR-0013](adr/0013-same-json-twice.md)). The photo tools return a caption as their text instead, sometimes with the image.
 
 An empty result is a success. For bad input, the tool returns an error that says what to do next. If Paprika accepts a write but the local save fails, the tool reports success with a warning, because an error would make the agent write again.
 
-Before a delete that's hard to undo, a tool asks the person to confirm. When a search matches a few items, the tool asks which one they meant. Not every client can show these questions. In a client that can't, the delete goes ahead and the search returns the list of matches ([ADR-0020](adr/0020-fail-open-elicitation-gates.md)).
+Before a delete that's hard to undo, a tool asks the person to confirm. When a search matches a few items, the tool asks which one they meant. Not every client can show these questions. In a client that can't, the delete goes ahead and the search returns the list of matches ([ADR-0012](adr/0012-confirmation-prompts.md)).
 
 ## Search and photos
 
@@ -84,8 +84,8 @@ sequenceDiagram
   S-->>W: updated row, through the client
 ```
 
-- **Widgets share their libraries.** React and the MCP runtime are in two separate files. Over HTTP, a client downloads each file once and reuses it for every widget. Over stdio, each widget contains its own copy ([ADR-0025](adr/0025-externalize-widget-vendor-runtime.md)).
+- **Widgets share their libraries.** React and the MCP runtime are in two separate files. Over HTTP, a client downloads each file once and reuses it for every widget. Over stdio, each widget contains its own copy ([ADR-0016](adr/0016-shared-widget-files.md)).
 - **Photos come through the server.** An uploaded photo has no public URL, and the iframe can't load outside images. Widgets read `ui://recipe/{uid}/photo` instead.
-- **The model writes the cooking view.** Paprika doesn't record which step uses which ingredient, so the model works that out and passes it to `cook_recipe`. The server checks only that each step refers to ingredients and earlier steps that exist ([ADR-0022](adr/0022-model-sourced-widget-feed.md)).
+- **The model writes the cooking view.** Paprika doesn't record which step uses which ingredient, so the model works that out and passes it to `cook_recipe`. The server checks only that each step refers to ingredients and earlier steps that exist ([ADR-0014](adr/0014-cooking-view.md)).
 
 [`DESIGN.md`](../DESIGN.md) describes how the widgets look.

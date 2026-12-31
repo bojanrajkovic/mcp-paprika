@@ -4,7 +4,7 @@
  *
  * Browser tier: excluded from node-side tsconfigs, typechecked by `tsconfig.widgets.json`.
  * `document` is stubbed via `vi.stubGlobal`, and `@modelcontextprotocol/ext-apps` is mocked (the
- * helpers are now real value imports the import map resolves at runtime — ADR-0025), so neither the
+ * helpers are now real value imports the import map resolves at runtime — ADR-0016), so neither the
  * DOM nor the real ext-apps runtime is needed.
  */
 import { applyHostFonts, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps";

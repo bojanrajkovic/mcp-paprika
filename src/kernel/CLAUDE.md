@@ -2,7 +2,7 @@
 
 The kernel builds the domain and feature modules in dependency order, runs their sync functions, and registers their tools and resources. Each tool can use only its own module's `state` and `writes`, the contracts of the modules it depends on (`deps`), and process-wide services (`infra`). Using a module that you didn't declare as a dependency is a compile error.
 
-[ADR-0009](../../docs/adr/0009-domain-isolated-tool-modules-kernel.md) explains why we wrote our own kernel. The doc comments in `registry.ts`, `tool.ts`, and `resource.ts` describe the API.
+[ADR-0007](../../docs/adr/0007-module-kernel.md) explains why we wrote our own kernel. The doc comments in `registry.ts`, `tool.ts`, and `resource.ts` describe the API.
 
 ## Modules
 
@@ -26,7 +26,7 @@ flowchart LR
   C -->|"a sync function fails"| X["cycle stops:<br/>no flush, no changes reported"]
 ```
 
-- **When a sync function fails, it returns an `err` instead of throwing.** A failure in the reference or additive tier is logged, and the cycle continues. A failure in the core tier stops the cycle ([ADR-0010](../../docs/adr/0010-reference-sync-tier.md)).
+- **When a sync function fails, it returns an `err` instead of throwing.** A failure in the reference or additive tier is logged, and the cycle continues. A failure in the core tier stops the cycle ([ADR-0008](../../docs/adr/0008-sync-tiers.md)).
 - **Recipes sync first in the core tier,** so that a later failure can't leave the recipe tools waiting for a first sync.
 - **A sync function must flush its cache before it returns `PartialSyncError`,** because the kernel skips its own flush when a cycle stops early.
 - **`syncOnce` runs one cycle at a time.** The background loop relies on this, because its first cycle can start while the startup cycle is still running.

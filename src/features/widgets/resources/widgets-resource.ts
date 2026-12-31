@@ -18,7 +18,7 @@ const traceparentPropagator = new W3CTraceContextPropagator();
 
 /**
  * `ui://widget/{name}` — serve a prebuilt, self-contained widget HTML for a host
- * to render in a sandboxed iframe (ADR-0019). A widget-bearing tool references
+ * to render in a sandboxed iframe (ADR-0004). A widget-bearing tool references
  * its view by this exact URI through `ToolSpec.ui.resourceUri`; the host fetches
  * it here and feeds the tool's result in.
  *
@@ -32,7 +32,7 @@ export const widgetsResource = defineResource<WidgetsState, never>(
     primary: {
       name: "widgets",
       uriTemplate: "ui://widget/{name}",
-      description: "Interactive widget views, rendered by hosts that support the MCP apps surface (ADR-0019)",
+      description: "Interactive widget views, rendered by hosts that support the MCP apps surface",
     },
   },
   (ctx) => ({
@@ -69,7 +69,7 @@ export const widgetsResource = defineResource<WidgetsState, never>(
       // Function replacement (not a string), so a `$` in injectScript is never read as a `String.replace`
       // substitution pattern ($&, $1, …) — the same guard `widget-preview.ts` documents at its inject site.
       const withCaps = html.replace(WIDGET_INJECT_SLOT, () => `<script>${injectScript}</script>`);
-      // Resolve the externalized ext-apps runtime (ADR-0025): inject the import map (vendor URL over
+      // Resolve the externalized ext-apps runtime (ADR-0016): inject the import map (vendor URL over
       // HTTP, inline `data:` URL over stdio) and, over HTTP, allowlist the vendor's origin for the
       // host's iframe CSP via `_meta.ui.csp` on this content item (`csp` is RESOURCE meta, not tool
       // meta — McpUiToolMeta.csp is `never`). No vendor (degraded build) → empty slot, no `_meta`.

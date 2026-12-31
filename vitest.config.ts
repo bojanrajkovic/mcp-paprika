@@ -3,12 +3,15 @@ import { configDefaults, defineConfig } from "vitest/config";
 
 import { widgetViteConfig } from "./scripts/widget-vite.js";
 
-// The suite is split into five projects by file-suffix tier (ADR-0013). A plain `pnpm test` runs
-// all of them, and `--project <name>` runs one tier. The `unit` project owns both pure-unit and the
+// The suite is split into five projects by file name, so that a run shows which kind of test failed.
+// A plain `pnpm test` runs all five projects, and `--project <name>` runs one. Vitest silently skips a
+// test file that doesn't match any project, such as an e2e or external test under `test/`, or a
+// `*.test.tsx` file without `.browser`. The `unit` project owns both pure-unit and the
 // harness-driven module-integration tests (both `*.test.ts`), plus property tests; it must exclude
 // the e2e/external files, which also end in `.test.ts`. Integration (`*.test.integration.ts`) is
 // naturally excluded — it does not end in `.test.ts`. The `browser` project renders widgets in
-// Chromium (`*.browser.test.tsx`).
+// Chromium (`*.browser.test.tsx`), because a simulated DOM doesn't lay out the page or handle focus and
+// swipes as a real browser does.
 export default defineConfig({
   test: {
     projects: [

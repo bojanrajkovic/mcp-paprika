@@ -41,7 +41,7 @@ export interface FakeExtApp {
 /**
  * Returns a controllable fake ext-apps `App` instance (the surface `host-bridge.ts` calls) with
  * helpers to fire bridge notifications. The ext-apps style helpers are now real value imports
- * (ADR-0025), so a test asserting them mocks `@modelcontextprotocol/ext-apps` directly (see
+ * (ADR-0016), so a test asserting them mocks `@modelcontextprotocol/ext-apps` directly (see
  * `host-style.test.ts`) rather than installing a `globalThis.ExtApps` fake here.
  *
  * Usage in a widget browser test:

@@ -53,7 +53,7 @@ describe("list_grocery_lists tool", () => {
     expect(costcoItem.itemCount).toBe(1);
   });
 
-  it("emits structured grocery-list rows with uid and item count (R1)", async () => {
+  it("emits structured grocery-list rows with uid and item count", async () => {
     const listA = makeGroceryList({ name: "Weekly" });
     const item1 = makeGroceryItem({ listUid: listA.uid });
     kh.seed({ groceryLists: [listA], groceryItems: [item1] });
@@ -118,7 +118,7 @@ describe("read_grocery_list tool", () => {
     expect(ingredients).toContain("Milk");
   });
 
-  it("carries each item's UID on the structured channel; the text table stays clean (B1/#321)", async () => {
+  it("carries each item's UID on the structured channel; the text table stays clean", async () => {
     const list = makeGroceryList({ name: "Weekly Shopping" });
     const item1 = makeGroceryItem({ listUid: list.uid, ingredient: "Apples" });
     const item2 = makeGroceryItem({ listUid: list.uid, ingredient: "Milk" });
@@ -128,7 +128,7 @@ describe("read_grocery_list tool", () => {
 
     // The per-item UID column is retired from the text (the includeItemUids flag, #353).
     expect(getText(result)).not.toContain("| UID |");
-    // The item UIDs now ride structuredContent — the C2 grocery-checklist feed.
+    // The item UIDs are in structuredContent, which the grocery widget reads.
     const structured = result.structuredContent as {
       uid: string;
       items: ReadonlyArray<{ uid: string; ingredient: string }>;
@@ -205,7 +205,7 @@ describe("read_grocery_list tool", () => {
     expect(structured.items.map((i) => i.ingredient)).toEqual(["Anchovies", "Peas", "Spinach"]);
   });
 
-  it("a not-found read carries no structuredContent (errorResult, B1/#321)", async () => {
+  it("a not-found read carries no structuredContent (errorResult)", async () => {
     kh.seed({ groceryLists: [], groceryItems: [] });
     const result = await kh.callTool("read_grocery_list", { lookup: { uid: "nope" } });
     expect(result.isError).toBe(true);
@@ -352,7 +352,7 @@ describe("create_grocery_list tool", () => {
     expect(text).toContain("Weekly Shopping");
   });
 
-  it("carries structuredContent for the new (empty) list (B1/#321)", async () => {
+  it("carries structuredContent for the new (empty) list", async () => {
     vi.mocked(kh.client().saveGroceryList).mockImplementation((list) => okAsync(list));
     kh.seed({ groceryLists: [], groceryItems: [] });
 
@@ -362,7 +362,7 @@ describe("create_grocery_list tool", () => {
     expect(result.structuredContent).toMatchObject({ name: "Weekly Shopping", items: [] });
   });
 
-  it("a duplicate name is an isError with no structuredContent (B1/#321)", async () => {
+  it("a duplicate name is an isError with no structuredContent", async () => {
     const existing = makeGroceryList({ name: "Weekly Shopping" });
     kh.seed({ groceryLists: [existing], groceryItems: [] });
 
@@ -440,7 +440,7 @@ describe("rename_grocery_list tool", () => {
     expect(kh.client().saveGroceryList).not.toHaveBeenCalled();
   });
 
-  it("carries structuredContent for the renamed list (B1/#321)", async () => {
+  it("carries structuredContent for the renamed list", async () => {
     const list = makeGroceryList({ name: "Weekly Shopping" });
     vi.mocked(kh.client().saveGroceryList).mockImplementation((l) => okAsync(l));
     kh.seed({ groceryLists: [list], groceryItems: [] });
@@ -451,7 +451,7 @@ describe("rename_grocery_list tool", () => {
     expect(result.structuredContent).toMatchObject({ uid: list.uid, name: "Costco Run" });
   });
 
-  it("a conflicting rename is an isError with no structuredContent (B1/#321)", async () => {
+  it("a conflicting rename is an isError with no structuredContent", async () => {
     const listA = makeGroceryList({ name: "Weekly Shopping" });
     const listB = makeGroceryList({ name: "Costco Run" });
     kh.seed({ groceryLists: [listA, listB], groceryItems: [] });

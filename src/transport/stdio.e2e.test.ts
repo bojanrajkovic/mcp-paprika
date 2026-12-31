@@ -149,15 +149,13 @@ describe("MCP Server end-to-end round-trip", () => {
     expect(typeof (firstContent as { type: string; text: string }).text).toBe("string");
   });
 
-  it("registers no paprika:// content resources (tools + widgets surface, ADR-0026)", async () => {
+  it("registers no paprika:// content resources (tools + widgets surface, ADR-0004)", async () => {
     const result = (await client.listResources()) as ListResourcesResult;
 
     expect(result.resources).toBeDefined();
     expect(Array.isArray(result.resources)).toBe(true);
 
-    // The paprika:// content-resource scheme was removed (ADR-0026): the surface is
-    // tools (for the model) plus ui:// widgets, with no user-attached resource. No
-    // registered resource carries the paprika:// scheme.
+    // The server registers only tools and `ui://` resources (ADR-0004).
     const paprikaResource = result.resources.find((r) => r.uri.startsWith("paprika://"));
     expect(paprikaResource).toBeUndefined();
   });

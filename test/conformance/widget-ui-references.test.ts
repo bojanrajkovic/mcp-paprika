@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { collectToolSpecs } from "../../scripts/tool-specs.js";
 
 /**
- * ADR-0019 C1 cross-check (risk c): a tool's `ui.resourceUri` is a plain string,
+ * ADR-0004 cross-check: a tool's `ui.resourceUri` is a plain string,
  * so a typo compiles, registers, and only silently fails in a host — the widget
  * never renders, with no error anywhere on the server. This pins every declared
  * `ui` against a real widget SOURCE dir: `ui://widget/{name}` must have a
@@ -16,7 +16,7 @@ import { collectToolSpecs } from "../../scripts/tool-specs.js";
 const WIDGETS_SRC = resolve(dirname(fileURLToPath(import.meta.url)), "../../src/features/widgets");
 const UI_WIDGET_URI = /^ui:\/\/widget\/([a-z0-9-]+)$/;
 
-describe("ADR-0019 C1: every tool ui.resourceUri points at a real widget", () => {
+describe("ADR-0004: every tool ui.resourceUri points at a real widget", () => {
   it("each declared ui references a buildable widget source dir", async () => {
     const specs = await collectToolSpecs();
     const offenders: string[] = [];

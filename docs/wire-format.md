@@ -39,7 +39,7 @@ Paprika accepts more UID formats than it lets clients create:
 | 64 hex digits                               | Built-in aisles, meal types, and the default grocery list | No                |
 | `<uuid>-<number>-<hex>`                     | Imported and shared recipes, and some categories          | No                |
 
-We can still update an item whose UID is in one of the last two formats. We create uppercase UUIDs, as the app does, and treat every UID as plain text ([ADR-0007](adr/0007-uid-branding-compile-time-only.md)).
+We can still update an item whose UID is in one of the last two formats. We create uppercase UUIDs, as the app does, and treat every UID as plain text ([ADR-0005](adr/0005-typed-uids.md)).
 
 ## Deleting
 

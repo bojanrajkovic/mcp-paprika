@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { REDACT_PATHS } from "../../src/utils/log.js";
 
 /**
- * ADR-0018 conformance — the custom telemetry namespace stays disciplined.
+ * ADR-0011 conformance — the custom telemetry namespace stays disciplined.
  *
  * Telemetry attributes travel further than logs (a collector, a dashboard, a
  * third-party backend), so the bar is STRICTER than `REDACT_PATHS`-censored
@@ -52,7 +52,7 @@ const SENSITIVE_SEGMENTS: ReadonlySet<string> = new Set([
   "client_id",
 ]);
 
-describe("ADR-0018: custom telemetry names are well-formed and never identity-bearing", () => {
+describe("ADR-0011: custom telemetry names are well-formed and never identity-bearing", () => {
   const names = new Map<string, string>(); // name → first file seen
   for (const file of sourceFiles()) {
     const text = readFileSync(file, "utf8");

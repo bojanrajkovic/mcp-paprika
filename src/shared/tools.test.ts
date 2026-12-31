@@ -55,7 +55,7 @@ describe("shared helper functions", () => {
     });
   });
 
-  describe("imageResult carries a text block plus a JPEG image content block (R2)", () => {
+  describe("imageResult carries a text block plus a JPEG image content block", () => {
     it("inlines the bytes as base64 with mimeType image/jpeg, no isError", () => {
       const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0x01]);
       const result = imageResult("attached", jpeg);
@@ -192,7 +192,7 @@ describe("formatLookupOutcome (no elicitation → isError + findWith hint for ev
   });
 });
 
-describe("resolveOrPick (text_many → disambiguation PICK, ADR-0020; non-happy → isError)", () => {
+describe("resolveOrPick (text_many → disambiguation PICK, ADR-0012; non-happy → isError)", () => {
   const alpha: ToyEntity = { id: "A", label: "Alpha" };
   const beta: ToyEntity = { id: "B", label: "Alphabet" };
   // No findWith → the generic remediation fallback.
@@ -255,7 +255,7 @@ describe("resolveOrPick (text_many → disambiguation PICK, ADR-0020; non-happy 
   });
 });
 
-describe("confirmOrCancel (destructive-tool confirm gate, ADR-0020)", () => {
+describe("confirmOrCancel (destructive-tool confirm gate, ADR-0012)", () => {
   const opts = { message: "Permanently delete X?", cancelled: "Cancelled — X was not deleted." };
 
   it("returns the plain cancel result (not isError) when the user declines", async () => {
@@ -303,7 +303,7 @@ describe("commitFailure", () => {
     expect(text).not.toContain("next sync.");
   });
 
-  it("carries structuredContent on the degraded branch when a schema-bearing caller passes it (B1/#321)", () => {
+  it("carries structuredContent on the degraded branch when a schema-bearing caller passes it", () => {
     const payload = { uid: "L1", name: "Weekly" };
     const result = commitFailure("grocery list", err({ message: "disk full" }), { structuredContent: payload });
     // result is TypedCallToolResult<O> | undefined — narrow to the success branch for the assertion

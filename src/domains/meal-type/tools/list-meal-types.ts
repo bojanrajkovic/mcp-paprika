@@ -9,7 +9,7 @@ import { integer, structuredResult } from "../../../shared/tools.js";
 import { MealTypeUidSchema } from "../ids.js";
 import { mealTypeStartGuard } from "./guards.js";
 
-// Structured-output payload (ADR-0019, R1): one row per meal type, carrying the `uid`
+// Structured-output payload (ADR-0013): one row per meal type, carrying the `uid`
 // (the `type: { uid }` spec / update_meal_type / delete_meal_type consume) and
 // `originalType` — the built-in index usable as `type: { builtin: N }`, or null for a
 // custom type. The calendar-export schedule stays text-only (display, not actionable).

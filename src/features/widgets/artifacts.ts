@@ -96,8 +96,8 @@ export async function loadInlineImports(dir: string): Promise<SharedImports | nu
 }
 
 /**
- * The import map and CSP value that a served widget needs to load the shared modules (ADR-0025,
- * ADR-0028).
+ * The import map and CSP value that a served widget needs to load the shared modules
+ * (ADR-0016).
  */
 export interface VendorImportMap {
   /** The full `<script type="importmap">…</script>` for the vendor slot. */

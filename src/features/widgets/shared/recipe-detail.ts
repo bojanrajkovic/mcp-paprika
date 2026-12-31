@@ -5,7 +5,7 @@ import type { RecipeReadStructured } from "./server-types.js";
  * pulls it from a `read_recipe` structured result. Shared by the meal-week-planner and the
  * recipe-browse widget: both tap a recipe and read it inline, consuming the same
  * `read_recipe` payload ({@link RecipeReadStructured}). The slice is a `Pick` of the server's
- * own output type (B1), so a rename of one of these fields breaks the consuming widget at
+ * own output type, so a rename of one of these fields breaks the consuming widget at
  * compile time.
  */
 export type RecipeDetailData = Pick<

@@ -2,8 +2,9 @@
 // Both scripts/generate-tool-reference.ts (writes the file) and the tool-reference
 // tests (assert no drift / freshness) import from here, so the generator and its
 // guards read the surface the SAME way. NO kernel boot, NO McpServer, NO SDK
-// internals: each tool is `defineTool(spec, …)` data, so importing a tool module
-// and reading `.spec` is the whole job.
+// internals: each tool is `defineTool(spec, …)` data, so the scripts only import
+// a tool module and read `.spec`. A tool file must import its `module.ts` with
+// `import type`, because a normal import would register the module here.
 
 import { readdir } from "node:fs/promises";
 import { join, sep } from "node:path";

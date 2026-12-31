@@ -55,7 +55,7 @@ describe("list_pantry_items tool", () => {
     expect(payload.items).toHaveLength(0);
   });
 
-  it("emits structured rows; absent quantity/aisle normalize to null (R1)", async () => {
+  it("emits structured rows; absent quantity/aisle normalize to null", async () => {
     kh.seed({
       pantry: [
         makePantryItem({

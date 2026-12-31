@@ -28,7 +28,7 @@ describe("search_recipes tool", () => {
   beforeEach(kh.setup);
   afterEach(kh.teardown);
 
-  it("emits structured recipe rows plus the total match count (R1)", async () => {
+  it("emits structured recipe rows plus the total match count", async () => {
     kh.seed({ recipes: [makeRecipe({ name: "Tomato Soup" }), makeRecipe({ name: "Tomato Pasta" })] });
     const result = await kh.callTool("search_recipes", { query: "tomato", limit: 1 });
     expect(result.isError).toBeFalsy();

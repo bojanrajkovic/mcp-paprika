@@ -147,7 +147,7 @@ export async function buildGroceryItems(
 }
 
 /**
- * Structured-output payload for `add_grocery_items` (ADR-0019 R1, B1/#321): the parent
+ * Structured-output payload for `add_grocery_items` (ADR-0013): the parent
  * list UID plus a row per newly-added item (the new child UIDs the model chains on,
  * distinguished from the list's pre-existing items). Shares {@link groceryItemRowSchema}
  * with `read_grocery_list`.

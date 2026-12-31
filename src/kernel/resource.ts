@@ -22,7 +22,7 @@ export interface ResourceTemplateSpec {
  * A resource's registration metadata, **as data** — the resource-side sibling of
  * {@link import("./tool.js").ToolSpec}. Readable without booting the kernel, so the
  * doc generator can grow a resources section the same way it reads tool specs
- * (ADR-0011).
+ * (ADR-0009).
  *
  * Most resources are a single listable template: just `primary`. The photo
  * resource is the exception — two URI templates (a bare `…/photo` and a catch-all
@@ -78,7 +78,7 @@ export interface ResourceDef<State, Deps extends DomainId> {
  * returned handlers, exactly like a tool factory's per-registration setup.
  *
  * The `list` binds to the `primary` template; `aliases` register the same traced
- * read with no `list`. `tracedResourceRead` is throw-transparent (ADR-0014 form
+ * read with no `list`. `tracedResourceRead` is throw-transparent (ADR-0010 form
  * #1): `resourceNotFound`'s `McpError` crosses it unchanged for the SDK to render.
  */
 export function defineResource<State, Deps extends DomainId>(

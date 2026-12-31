@@ -5,7 +5,7 @@ import { loadVendorBytes, widgetsDir } from "../features/widgets/artifacts.js";
 
 /**
  * Serves the content-hashed modules that every widget shares, which are the ext-apps runtime
- * (ADR-0025) and React with the UI libraries (ADR-0028). Under the HTTP transport, a widget's
+ * and React with the UI libraries (ADR-0016). Under the HTTP transport, a widget's
  * import map points to `GET /widgets/<file>`, and the client caches each file across widgets and
  * sessions.
  *

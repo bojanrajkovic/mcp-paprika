@@ -25,7 +25,7 @@ const breakfast = makeMealType({
 const dinner = makeMealType({ uid: "dinner-uid" as MealTypeUid, name: "Dinner", orderFlag: 2, originalType: 2 });
 
 describe("menu-helpers", () => {
-  it("menuToReadStructured carries each item's menuitem + recipe UID + resolved type name (B1/#321)", () => {
+  it("menuToReadStructured carries each item's menuitem + recipe UID + resolved type name", () => {
     const menu = makeMenu({ uid: "m-8" as MenuUid, name: "Plan", days: 1, notes: "" });
     const item = makeMenuItem({
       uid: "mi-8" as MenuItemUid,
@@ -67,7 +67,7 @@ describe("menu-helpers", () => {
     expect(out?.recipe).toMatchObject({ uid: "r-1", rating: 4, totalTime: "3 hr" });
   });
 
-  it("menuToReadStructured carries recipeUid: null for freeform and typeName: null for a dangling type (B1/#321)", () => {
+  it("menuToReadStructured carries recipeUid: null for freeform and typeName: null for a dangling type", () => {
     const menu = makeMenu({ uid: "m-9" as MenuUid, days: 1 });
     const freeform = makeMenuItem({
       uid: "mi-9" as MenuItemUid,
@@ -81,7 +81,7 @@ describe("menu-helpers", () => {
     expect(row).toMatchObject({ uid: "mi-9", recipeUid: null, typeUid: "ghost-type", typeName: null, recipe: null });
   });
 
-  it("menuToReadStructured emits rows in display order — day, meal-type orderFlag, item orderFlag (B1/#321)", () => {
+  it("menuToReadStructured emits rows in display order — day, meal-type orderFlag, item orderFlag", () => {
     const menu = makeMenu({ uid: "m-ord" as MenuUid, days: 2 });
     // Input deliberately scrambled vs. display order (the store hands items in insertion/sync order).
     const d2dinner = makeMenuItem({

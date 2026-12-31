@@ -1,10 +1,10 @@
 /**
- * The #320 list/discover schemas' structured output validated through the REAL SDK
- * (ADR-0019, A3 #320).
+ * Validates the structured output of the list and discover schemas through the real SDK
+ * (ADR-0013).
  *
  * Uses {@link callStructuredProbe} to validate each production schema over the real
- * in-memory transport. Focuses on the shapes #320 introduces that the meal/recipe-list
- * e2es don't already prove: `listMealTypesOutputSchema`'s `z.number().int().nullable()`
+ * in-memory transport. Covers the shapes that the meal and recipe-list
+ * e2e tests don't: `listMealTypesOutputSchema`'s `z.number().int().nullable()`
  * (the built-in index) and `discoverRecipesOutputSchema`'s `recipeRowSchema.extend({ score })`
  * (the shared recipe row plus a number). The pantry/aisle schemas are branded-uid +
  * nullable-string + int — shape-classes the earlier e2es already cover.
@@ -20,7 +20,7 @@ import { listPantryItemsOutputSchema } from "../../../domains/pantry/pantry-help
 import { recipeToRow } from "../../../domains/recipe/recipe-helpers.js";
 import { discoverRecipesOutputSchema } from "./discover-recipes.js";
 
-describe("#320 catalog/discover structured output validates through the SDK (R1)", () => {
+describe("catalog/discover structured output validates through the SDK", () => {
   it("listMealTypesOutputSchema accepts a set and a null originalType (nullable int)", async () => {
     const result = await callStructuredProbe(listMealTypesOutputSchema, {
       items: [

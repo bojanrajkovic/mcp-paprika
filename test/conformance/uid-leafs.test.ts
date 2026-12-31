@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { parse } from "./parse.js";
 
 /**
- * ADR-0016 conformance — every domain declares its UID brands in its own
+ * ADR-0005 conformance — every domain declares its UID brands in its own
  * `src/domains/<domain>/ids.ts` leaf, and the leaf imports nothing but zod.
  *
  * The leaf-purity rule is what makes distributed brands safe: brands are
@@ -21,14 +21,14 @@ import { parse } from "./parse.js";
  * declared inline in a `types.ts` would bypass purity entirely, and it also
  * guards these assertions against glob rot if the leafs ever move again.
  *
- * Like the ADR-0014 throw gate, recognition is syntactic (AST, so comments
+ * Like the ADR-0010 throw gate, recognition is syntactic (AST, so comments
  * don't count): a determined evasion — aliasing `.brand` through a variable —
  * defeats it, and is review's problem, not this gate's.
  */
 
 const LEAF = /^src\/domains\/[^/]+\/ids\.ts$/;
 
-// Every `.ts` under src/, as forward-slash paths — the ADR-0014 gate's walk,
+// Every `.ts` under src/, as forward-slash paths — the ADR-0010 gate's walk,
 // normalized so path comparisons hold across platforms. Unlike that gate, the
 // containment assertion here deliberately KEEPS colocated test files: a test
 // minting its own `.brand()` would duplicate a brand just as silently as
@@ -98,7 +98,7 @@ function brandCalls(sf: SourceFile): Array<BrandCall> {
   return calls;
 }
 
-describe("ADR-0016: per-domain UID leafs are pure, owned, and exhaustive", () => {
+describe("ADR-0005: per-domain UID leafs are pure, owned, and exhaustive", () => {
   const files = sourceFiles();
   const leafs = files.filter((f) => LEAF.test(f));
 
@@ -113,7 +113,7 @@ describe("ADR-0016: per-domain UID leafs are pure, owned, and exhaustive", () =>
         .map(
           (r) =>
             `${file}:${r.line} — ${r.kind} of "${r.spec}"; a UID leaf imports nothing but zod. ` +
-            `FK consumers import the owning domain's leaf, never the reverse (ADR-0016)`,
+            `FK consumers import the owning domain's leaf, never the reverse (ADR-0005)`,
         ),
     );
     expect(violations).toEqual([]);
@@ -127,7 +127,7 @@ describe("ADR-0016: per-domain UID leafs are pure, owned, and exhaustive", () =>
         if (call.brand === null) {
           violations.push(
             `${file}:${call.line} — .brand(...) must take a single string literal ` +
-              `so ownership stays syntactically checkable (ADR-0016)`,
+              `so ownership stays syntactically checkable (ADR-0005)`,
           );
           continue;
         }
@@ -141,7 +141,7 @@ describe("ADR-0016: per-domain UID leafs are pure, owned, and exhaustive", () =>
         violations.push(
           `brand "${brand}" is declared in ${[...where].sort().join(" and ")} — ` +
             `two leafs sharing a brand make their UID kinds silently cross-assignable; ` +
-            `one domain owns each brand (ADR-0016)`,
+            `one domain owns each brand (ADR-0005)`,
         );
       }
     }
@@ -155,7 +155,7 @@ describe("ADR-0016: per-domain UID leafs are pure, owned, and exhaustive", () =>
         brandCalls(parse(file)).map(
           (call) =>
             `${file}:${call.line} — .brand(...) outside a UID leaf; declare the brand in the ` +
-            `owning domain's src/domains/<domain>/ids.ts (ADR-0016)`,
+            `owning domain's src/domains/<domain>/ids.ts (ADR-0005)`,
         ),
       );
     expect(violations).toEqual([]);
