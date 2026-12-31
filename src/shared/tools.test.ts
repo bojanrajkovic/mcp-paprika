@@ -1,5 +1,6 @@
 import type { ClientCapabilities, ElicitRequestFormParams, ElicitResult } from "@modelcontextprotocol/sdk/types.js";
 import { err, ok } from "neverthrow";
+import pino from "pino";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -20,17 +21,19 @@ import {
   uidOrTextLookupSchema,
 } from "./tools.js";
 
+const extra = { requestId: 7, signal: new AbortController().signal };
+
 /**
  * A stub {@link ElicitationServer}: a responder marks the client form-capable and
  * answers the pick; omitting it models a client that never advertised elicitation
- * (so the gate is unsupported and the lookup falls back to prose).
+ * (so the lookup returns the list of matches without asking).
  */
 function elicitServer(respond?: (params: ElicitRequestFormParams) => ElicitResult): ElicitationServer {
   return {
     getClientCapabilities: () =>
       respond ? ({ elicitation: { form: {} } } as unknown as ClientCapabilities) : undefined,
     elicitInput: (params) =>
-      respond ? Promise.resolve(respond(params)) : Promise.reject(new Error("unreachable: no responder")),
+      respond ? Promise.resolve(params).then(respond) : Promise.reject(new Error("unreachable: no responder")),
   };
 }
 
@@ -151,6 +154,7 @@ describe("resolveLookup", () => {
 describe("formatLookupOutcome (no elicitation → isError + findWith hint for every non-happy arm)", () => {
   const entity: ToyEntity = { id: "A", label: "Alpha" };
   const config = {
+    extra,
     entityNoun: "recipe",
     describe: (e: ToyEntity) => ({ uid: e.id, label: e.label }),
     renderOne: (e: ToyEntity) => `# ${e.label}`,
@@ -196,7 +200,7 @@ describe("resolveOrPick (text_many → disambiguation PICK, ADR-0012; non-happy 
   const alpha: ToyEntity = { id: "A", label: "Alpha" };
   const beta: ToyEntity = { id: "B", label: "Alphabet" };
   // No findWith → the generic remediation fallback.
-  const config = { entityNoun: "recipe", describe: (e: ToyEntity) => ({ uid: e.id, label: e.label }) };
+  const config = { extra, entityNoun: "recipe", describe: (e: ToyEntity) => ({ uid: e.id, label: e.label }) };
   const many: LookupOutcome<ToyEntity> = { kind: "text_many", text: "Alpha", matches: [alpha, beta] };
 
   it("the happy arms pass straight through as { entity }", async () => {
@@ -255,8 +259,13 @@ describe("resolveOrPick (text_many → disambiguation PICK, ADR-0012; non-happy 
   });
 });
 
-describe("confirmOrCancel (destructive-tool confirm gate, ADR-0012)", () => {
-  const opts = { message: "Permanently delete X?", cancelled: "Cancelled — X was not deleted." };
+describe("confirmOrCancel (ADR-0012)", () => {
+  const opts = {
+    extra,
+    message: "Permanently delete X?",
+    cancelled: "Cancelled — X was not deleted.",
+    log: pino({ enabled: false }),
+  };
 
   it("returns the plain cancel result (not isError) when the user declines", async () => {
     const stop = await confirmOrCancel(
@@ -276,7 +285,18 @@ describe("confirmOrCancel (destructive-tool confirm gate, ADR-0012)", () => {
     ).toBeUndefined();
   });
 
-  it("returns undefined (fail-open) when the client cannot be elicited", async () => {
+  it("returns a normal result that says nothing was changed when nobody answers", async () => {
+    const stop = await confirmOrCancel(
+      elicitServer(() => {
+        throw new Error("Request timed out");
+      }),
+      opts,
+    );
+    expect(stop ? getText(stop) : "").toContain("nothing was changed");
+    expect(stop?.isError).toBeUndefined();
+  });
+
+  it("returns undefined (proceed) when the client can't show questions", async () => {
     expect(await confirmOrCancel(elicitServer(), opts)).toBeUndefined();
   });
 });

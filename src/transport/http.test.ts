@@ -115,8 +115,7 @@ function paprikaMockHandlers() {
 // Initialize MSW server with both Paprika and OIDC stub handlers as permanent handlers.
 // This ensures they survive resetHandlers() between tests and are available for the
 // nested OAuth describe's beforeAll, which runs before the first test's outer beforeEach.
-// Note: msw's lifecycle hooks are wired by the composable; variable is used indirectly.
-void useMswServer([...paprikaMockHandlers(), ...oidcStub.handlers], {
+const msw = useMswServer([...paprikaMockHandlers(), ...oidcStub.handlers], {
   onUnhandledFrame: failLoudOnUpstream,
   onReset: () => oidcStub.resetOverrides(),
 });
@@ -198,14 +197,17 @@ async function postJsonRpc(
   };
 }
 
-async function initializeSession(handle: HttpTransportHandle): Promise<string> {
+async function initializeSession(
+  handle: HttpTransportHandle,
+  capabilities: Record<string, unknown> = {},
+): Promise<string> {
   const init = await postJsonRpc(handle, {
     jsonrpc: "2.0",
     id: 1,
     method: "initialize",
     params: {
       protocolVersion: "2025-06-18",
-      capabilities: {},
+      capabilities,
       clientInfo: { name: "vitest", version: "0" },
     },
   });
@@ -429,6 +431,57 @@ describe("HTTP transport (Streamable HTTP)", () => {
         await handle.shutdown();
       }
     });
+  });
+
+  describe("a tool that asks for confirmation", () => {
+    it("sends the question in the response to the tool call, so a client without a GET stream can answer", async () => {
+      const pantryItem = {
+        uid: "PANTRY-1",
+        ingredient: "Flour",
+        aisle: "Baking",
+        aisle_uid: "AISLE-1",
+        quantity: "",
+        expiration_date: null,
+        has_expiration: false,
+        in_stock: true,
+        purchase_date: null,
+        notes: null,
+        deleted: false,
+      };
+      msw.use(http.get(`${PAPRIKA_API_BASE}/pantry/`, () => HttpResponse.json({ result: [pantryItem] })));
+      const handle = await startHttp(makeConfig());
+      try {
+        const sessionId = await initializeSession(handle, { elicitation: { form: {} } });
+        const post = (body: Record<string, unknown>) =>
+          fetch(`http://127.0.0.1:${handle.port.toString()}/mcp`, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              accept: "application/json, text/event-stream",
+              "mcp-session-id": sessionId,
+            },
+            body: JSON.stringify({ jsonrpc: "2.0", ...body }),
+          });
+
+        const call = await post({
+          id: 2,
+          method: "tools/call",
+          params: { name: "delete_pantry_item", arguments: { uid: "PANTRY-1" } },
+        });
+        let received = "";
+        for await (const chunk of call.body!.pipeThrough(new TextDecoderStream())) {
+          received += chunk;
+          if (!chunk.includes("elicitation/create")) continue;
+          const { id } = parseSseFrame(chunk) as { id: number };
+          await post({ id, result: { action: "decline" } });
+        }
+
+        expect(received).toContain("elicitation/create");
+        expect(received).toContain("was not deleted");
+      } finally {
+        await handle.shutdown();
+      }
+    }, 5_000);
   });
 
   describe("non-initialize request without session id returns 400", () => {

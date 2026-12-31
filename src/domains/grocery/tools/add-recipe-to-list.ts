@@ -66,7 +66,7 @@ export const addRecipeToGroceryListTool = defineTool(
   [groceryStartGuard, recipeSyncedGuard],
   (ctx: DomainCtx<GroceryState, "aisle" | "pantry" | "recipe", GroceryWrites>) => {
     const log = ctx.infra.log.child({ component: "add_recipe_to_grocery_list" });
-    return async (args) => {
+    return async (args, extra) => {
       // Resolve the recipe (uid-or-title) through the recipe contract.
       const query = "uid" in args.recipe ? { uid: args.recipe.uid } : { text: args.recipe.title };
       const outcome = resolveLookup(query, {
@@ -74,6 +74,7 @@ export const addRecipeToGroceryListTool = defineTool(
         findByText: (text) => ctx.deps.recipe.findByName(text),
       });
       const resolved = await resolveOrPick(ctx.server.server, outcome, {
+        extra,
         entityNoun: "recipe",
         describe: (r) => ({ uid: r.uid, label: r.name }),
         findWith: "search_recipes",

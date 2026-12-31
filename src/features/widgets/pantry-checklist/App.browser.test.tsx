@@ -73,6 +73,8 @@ describe("PantryChecklistApp", () => {
     await expect.element(page.getByText("Remove 1?")).toBeVisible();
     expect(app.callServerTool).not.toHaveBeenCalled();
 
+    const inStock = PANTRY.items.filter((row) => row.inStock);
+    app.callServerTool.mockResolvedValueOnce({}).mockResolvedValueOnce({ structuredContent: { items: inStock } });
     await page.getByRole("button", { name: "Clear", exact: true }).click();
     await expect.element(drawer).not.toBeInTheDocument();
   });

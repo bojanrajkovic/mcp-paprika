@@ -520,7 +520,7 @@ export const deleteMealTool = defineTool(
   [mealStartGuard],
   (ctx: DomainCtx<MealState, "recipe" | "meal-type", MealWrites>) => {
     const log = ctx.infra.log.child({ component: "delete_meal" });
-    return async (args) => {
+    return async (args, extra) => {
       const uid = args.uid;
       const existing = ctx.state.store.get(uid);
 
@@ -529,8 +529,10 @@ export const deleteMealTool = defineTool(
       }
 
       const stop = await confirmOrCancel(ctx.server.server, {
+        extra,
         message: `Delete the meal "${existing.name}" on ${existing.date}? This is permanent.`,
         cancelled: `Cancelled — the meal was not deleted.`,
+        log,
       });
       if (stop) return stop;
 

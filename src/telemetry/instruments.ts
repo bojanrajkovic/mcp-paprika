@@ -32,6 +32,8 @@ export const mcpServerOperationDuration: () => Histogram = lazy(() =>
 
 /** Which transport served a session/operation — custom-prefixed; shared by both transports' recordings. */
 export const ATTR_MCP_PAPRIKA_TRANSPORT = "mcp_paprika.transport";
+/** The user's answer to a question: accept, decline, or cancel. */
+export const ATTR_MCP_PAPRIKA_ELICITATION_ACTION = "mcp_paprika.elicitation.action";
 /** How an HTTP session-adopt attempt ended (`AdoptOutcome` in src/transport/session-rehydration.ts). */
 export const ATTR_MCP_PAPRIKA_SESSION_ADOPT_OUTCOME = "mcp_paprika.session.adopt.outcome";
 

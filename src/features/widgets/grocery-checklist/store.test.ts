@@ -204,7 +204,7 @@ describe("createGroceryStore", () => {
     expect(rows()).toHaveLength(1);
   });
 
-  it("removes the purchased items when it can't read the list again", async () => {
+  it("keeps the purchased items and shows an error when it can't read the list again", async () => {
     const { app, grocery, rows } = setUp(item("eggs", true), item("milk"));
     app.callServerTool.mockResolvedValueOnce({}).mockResolvedValueOnce({ isError: true });
     await grocery.movePurchasedToPantry();
@@ -212,6 +212,7 @@ describe("createGroceryStore", () => {
       name: "move_grocery_items_to_pantry",
       arguments: { uids: ["eggs"] },
     });
-    expect(rows().map((row) => row.uid)).toEqual(["milk"]);
+    expect(rows().map((row) => row.uid)).toEqual(["eggs", "milk"]);
+    expect(showError).toHaveBeenCalledOnce();
   });
 });

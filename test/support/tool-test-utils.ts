@@ -14,6 +14,7 @@ import type { Logger } from "pino";
 import { vi } from "vitest";
 
 import type { Notifier } from "../../src/server/notifier.js";
+import type { ToolCallExtra } from "../../src/shared/elicit.js";
 
 /** A client's answer to a form elicitation; capable iff a responder is present. */
 export type ElicitResponder = (params: ElicitRequestFormParams) => ElicitResult | Promise<ElicitResult>;
@@ -86,6 +87,8 @@ export function makeStubNotifier(): {
   };
 }
 
+type ToolHandler = (args: Record<string, unknown>, extra: ToolCallExtra) => Promise<CallToolResult>;
+
 /**
  * Stubs McpServer to capture registered tool and resource handlers for direct invocation in tests.
  *
@@ -100,15 +103,14 @@ export function makeTestServer(): {
   callResource: (name: string, uid: string, uri?: string) => Promise<unknown>;
   setElicitResponder: (responder?: ElicitResponder) => void;
 } {
-  const handlers = new Map<string, (args: Record<string, unknown>) => Promise<CallToolResult>>();
+  const handlers = new Map<string, ToolHandler>();
   const resourceHandlers = new Map<string, ResourceEntry>();
-  // Drives the elicitation gate (ADR-0012): unset → no client capability → the gate is
-  // unsupported → fail-open (a confirm proceeds, a PICK falls back to prose). A test sets
-  // a responder via setElicitResponder to exercise the accept / decline paths.
+  // Without a responder, the stub client can't show questions (ADR-0012). A tool then goes ahead
+  // with its action, or returns the list of matches for an ambiguous name.
   let elicitResponder: ElicitResponder | undefined;
 
   const server = {
-    registerTool(name: string, _config: unknown, handler: (args: Record<string, unknown>) => Promise<CallToolResult>) {
+    registerTool(name: string, _config: unknown, handler: ToolHandler) {
       handlers.set(name, handler);
     },
     registerResource(
@@ -137,7 +139,7 @@ export function makeTestServer(): {
     callTool: (name, args) => {
       const handler = handlers.get(name);
       if (!handler) throw new Error(`Tool not registered: ${name}`);
-      return handler(args);
+      return handler(args, { requestId: 1, signal: new AbortController().signal });
     },
     callResourceList: (name) => {
       const entry = resourceHandlers.get(name);

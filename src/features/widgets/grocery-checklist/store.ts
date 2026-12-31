@@ -206,11 +206,9 @@ export function createGroceryStore(app: App) {
     // The assistant can open another list during these calls.
     if (current.phase !== "ready" || current.uid !== list.uid) return;
 
-    const fresh = parseList(read.structuredContent) ?? {
-      ...current,
-      items: current.items.filter((row) => !row.purchased),
-    };
-    show(fresh, fresh.items.length === 0);
+    const fresh = parseList(read.structuredContent);
+    if (fresh === null) showError("Couldn’t refresh the list, so it may be out of date.");
+    else show(fresh, fresh.items.length === 0);
   }
 
   const clearPurchased = () =>

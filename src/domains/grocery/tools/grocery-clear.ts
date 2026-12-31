@@ -22,7 +22,7 @@ export const clearPurchasedTool = defineTool(
   [groceryStartGuard],
   (ctx: DomainCtx<GroceryState, "aisle" | "pantry", GroceryWrites>) => {
     const log = ctx.infra.log.child({ component: "clear_purchased_grocery_items" });
-    return async (args) => {
+    return async (args, extra) => {
       const list = ctx.state.lists.store.get(args.listUid);
       if (!list) {
         return errorResult(
@@ -36,6 +36,7 @@ export const clearPurchasedTool = defineTool(
       }
 
       const stop = await confirmOrCancel(ctx.server.server, {
+        extra,
         message: `Remove the ${purchased.length.toString()} purchased item(s) from "${list.name}"? This is permanent.`,
         cancelled: `Cancelled — "${list.name}" was not cleared.`,
         log,
@@ -74,7 +75,7 @@ export const clearGroceryListTool = defineTool(
   [groceryStartGuard],
   (ctx: DomainCtx<GroceryState, "aisle" | "pantry", GroceryWrites>) => {
     const log = ctx.infra.log.child({ component: "clear_grocery_list" });
-    return async (args) => {
+    return async (args, extra) => {
       const list = ctx.state.lists.store.get(args.listUid);
       if (!list) {
         return errorResult(
@@ -88,6 +89,7 @@ export const clearGroceryListTool = defineTool(
       }
 
       const stop = await confirmOrCancel(ctx.server.server, {
+        extra,
         message: `Remove all ${items.length.toString()} item(s) from "${list.name}"? This is permanent.`,
         cancelled: `Cancelled — "${list.name}" was not cleared.`,
         log,

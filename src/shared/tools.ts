@@ -3,7 +3,7 @@ import type { Result } from "neverthrow";
 import type { Logger } from "pino";
 import { z } from "zod";
 
-import type { ElicitationServer } from "./elicit.js";
+import type { ElicitationServer, ToolCallExtra } from "./elicit.js";
 
 import { confirmGate, pickOne } from "./elicit.js";
 
@@ -139,21 +139,40 @@ export function errorResult(text: string): ErrorResult {
 }
 
 /**
- * Run a {@link confirmGate} as a destructive-tool guard. Returns the cancel
- * `CallToolResult` to return as-is when the user DECLINES the confirm, or
- * `undefined` to proceed — both on accept and, fail-open, when the client cannot
- * be elicited (ADR-0012). Keeps a gated handler to two lines at the point of the
- * irreversible act: `const stop = await confirmOrCancel(ctx.server.server, {…}); if (stop) return stop;`.
- * The `message` names the entity (and, for a bulk act, the count); `cancelled`
- * is the plain acknowledgement that nothing was changed (never an `isError`).
- * ADR-0012 lists the kinds of action that need a prompt.
+ * The text that a tool returns when it asks for confirmation and doesn't get an answer. The
+ * client may never have shown the question.
+ */
+export const UNANSWERED =
+  "The server didn't get an answer to the confirmation, so nothing was changed. Ask the user before you try again.";
+
+/**
+ * Calls {@link confirmGate} to ask the user to confirm an action. Returns `undefined` if the
+ * action can go ahead. Otherwise returns the result that the tool should return:
+ *
+ *     const stop = await confirmOrCancel(ctx.server.server, { extra, … });
+ *     if (stop) return stop;
+ *
+ * `message` must include the item's name or the number of items. `cancelled` is the text to
+ * return when the user declines, and must say that nothing was changed. ADR-0012 lists the kinds of action that need a confirmation.
  */
 export async function confirmOrCancel(
   server: ElicitationServer,
-  opts: { readonly message: string; readonly cancelled: string; readonly log?: Logger },
+  opts: {
+    readonly extra: ToolCallExtra;
+    readonly message: string;
+    readonly cancelled: string;
+    readonly log: Logger;
+  },
 ): Promise<CallToolResult | undefined> {
-  const outcome = await confirmGate(server, { message: opts.message, ...(opts.log ? { log: opts.log } : {}) });
-  return outcome === "declined" ? toolResult(opts.cancelled) : undefined;
+  switch (await confirmGate(server, opts)) {
+    case "proceed":
+    case "unsupported":
+      return undefined;
+    case "declined":
+      return toolResult(opts.cancelled);
+    case "unanswered":
+      return toolResult(UNANSWERED);
+  }
 }
 
 /**
@@ -341,6 +360,7 @@ export async function resolveOrPick<T>(
   server: ElicitationServer,
   outcome: LookupOutcome<T>,
   config: {
+    readonly extra: ToolCallExtra;
     readonly entityNoun: string;
     readonly describe: (entity: T) => { readonly uid: string; readonly label: string };
     readonly findWith?: string;
@@ -370,6 +390,7 @@ export async function resolveOrPick<T>(
   }
   if (outcome.matches.length <= (config.cap ?? PICK_CAP)) {
     const picked = await pickOne(server, {
+      extra: config.extra,
       message: `More than one ${config.entityNoun} matches "${outcome.text}". Which one did you mean?`,
       candidates: outcome.matches,
       describe: config.describe,
@@ -405,6 +426,7 @@ export async function formatLookupOutcome<T>(
   server: ElicitationServer,
   outcome: LookupOutcome<T>,
   config: {
+    readonly extra: ToolCallExtra;
     readonly entityNoun: string;
     readonly describe: (entity: T) => { readonly uid: string; readonly label: string };
     readonly renderOne: (entity: T) => string;

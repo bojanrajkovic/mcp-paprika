@@ -85,7 +85,7 @@ export const scheduleMenuTool = defineTool(
   [scheduleMenuStartGuard],
   (ctx: DomainCtx<Record<never, never>, "menu" | "meal" | "recipe" | "meal-type">) => {
     const log = ctx.infra.log.child({ component: "schedule_menu" });
-    return async (args) => {
+    return async (args, extra) => {
       // Resolve the menu (single): a miss / no-match returns prose and an
       // ambiguous name offers a disambiguation PICK, all before any Paprika write.
       const query = "uid" in args.menu ? { uid: args.menu.uid } : { text: args.menu.name };
@@ -95,6 +95,7 @@ export const scheduleMenuTool = defineTool(
       });
 
       const resolved = await resolveOrPick(ctx.server.server, outcome, {
+        extra,
         entityNoun: "menu",
         describe: (m) => ({ uid: m.uid, label: m.name }),
         findWith: "list_menus",

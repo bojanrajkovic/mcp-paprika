@@ -164,8 +164,8 @@ export function createPantryStore(app: App) {
     }
     const read = await callTool(app, "list_pantry_items", {});
     const fresh = parseItems(read.structuredContent);
-    if (fresh !== null) show(fresh);
-    else setItems((items) => items.filter((item) => item.inStock));
+    if (fresh === null) showError("Couldn’t refresh the pantry, so it may be out of date.");
+    else show(fresh);
   }
 
   return { store, receive, markOut, restock, clearOutOfStock };

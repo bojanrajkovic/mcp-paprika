@@ -92,13 +92,14 @@ export const readGroceryListTool = defineTool(
   },
   [groceryStartGuard],
   (ctx: DomainCtx<GroceryState, "aisle" | "pantry">) => {
-    return async (args) => {
+    return async (args, extra) => {
       const query = "uid" in args.lookup ? { uid: args.lookup.uid } : { text: args.lookup.name };
       const outcome = resolveLookup(query, {
         get: (uid) => ctx.state.lists.store.get(uid),
         findByText: (text) => ctx.state.lists.store.findByName(text),
       });
       const resolved = await resolveOrPick(ctx.server.server, outcome, {
+        extra,
         entityNoun: "grocery list",
         describe: (list) => ({ uid: list.uid, label: list.name }),
         findWith: "list_grocery_lists",
@@ -257,7 +258,7 @@ export const deleteGroceryListTool = defineTool(
   [groceryStartGuard],
   (ctx: DomainCtx<GroceryState, "aisle" | "pantry", GroceryWrites>) => {
     const log = ctx.infra.log.child({ component: "delete_grocery_list" });
-    return async (args) => {
+    return async (args, extra) => {
       const existing = ctx.state.lists.store.get(args.uid);
 
       if (!existing) {
@@ -266,6 +267,7 @@ export const deleteGroceryListTool = defineTool(
 
       const itemCount = ctx.state.items.store.getByListUid(args.uid).length;
       const stop = await confirmOrCancel(ctx.server.server, {
+        extra,
         message: `Permanently delete grocery list "${existing.name}" and its ${itemCount.toString()} item(s)? This cannot be undone.`,
         cancelled: `Cancelled — "${existing.name}" was not deleted.`,
         log,

@@ -41,7 +41,7 @@ export const deleteMealTypeTool = defineTool(
   [deleteMealTypeStartGuard],
   (ctx: DomainCtx<Record<never, never>, "menu" | "meal" | "recipe" | "meal-type">) => {
     const log = ctx.infra.log.child({ component: "delete_meal_type" });
-    return async (args) => {
+    return async (args, extra) => {
       const existing = ctx.deps["meal-type"].get(args.uid);
       if (existing === undefined) {
         return toolResult(`No meal type found with UID "${args.uid}" (see list_meal_types for the catalog).`);
@@ -56,8 +56,10 @@ export const deleteMealTypeTool = defineTool(
       }
 
       const stop = await confirmOrCancel(ctx.server.server, {
+        extra,
         message: `Delete the meal type "${existing.name}"? Meals and menu items using it will show no type, and a re-created type is a new identity.`,
         cancelled: `Cancelled — "${existing.name}" was not deleted.`,
+        log,
       });
       if (stop) return stop;
 

@@ -35,13 +35,14 @@ export const getPantryItemTool = defineTool(
   },
   [pantryStartGuard],
   (ctx: DomainCtx<PantryState, "aisle">) => {
-    return async (args) => {
+    return async (args, extra) => {
       const query = "uid" in args.lookup ? { uid: args.lookup.uid } : { text: args.lookup.ingredient };
       const outcome = resolveLookup(query, {
         get: (uid) => ctx.state.store.get(uid),
         findByText: (text) => ctx.state.store.findByIngredient(text),
       });
       const resolved = await resolveOrPick(ctx.server.server, outcome, {
+        extra,
         entityNoun: "pantry item",
         describe: (item) => ({ uid: item.uid, label: item.ingredient }),
         findWith: "list_pantry_items",

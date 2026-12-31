@@ -8,7 +8,7 @@ These helpers are for code that several domains use. A helper that only one doma
 - **Read local image files only through `readLocalImage`.** It reads only from the folders in `PAPRIKA_PHOTO_FILE_ROOTS`. That setting works only under stdio and is empty by default.
 - **Return structured data with `structuredResult`, which also puts the JSON in the text.** Some clients show the model only the text.
 - **In a tool that has an output schema, return `errorResult` when something goes wrong.** Otherwise the SDK replaces your message with a schema error. A precondition returns a plain `toolResult`, because the kernel marks it as an error.
-- **If the client can't show a confirmation prompt, the action goes ahead** ([ADR-0012](../../docs/adr/0012-confirmation-prompts.md)). If the user declines, the tool cancels the action and returns a normal result.
-- **In a tool that has an output schema, call `confirmGate` instead of `confirmOrCancel`.** `confirmOrCancel` returns plain text when the user declines, which doesn't fit the schema.
+- **If the client can't show a confirmation prompt, the action goes ahead** ([ADR-0012](../../docs/adr/0012-confirmation-prompts.md)). If it can, the action goes ahead only when the user accepts. Otherwise, the tool returns a normal result that says why nothing changed.
+- **In a tool that has an output schema, call `confirmGate` instead of `confirmOrCancel`.** When the action stops, `confirmOrCancel` returns only text, but the schema requires structured data.
 - **Don't import `@modelcontextprotocol/ext-apps` here.** It's a development dependency, so the production server would crash. `mcp-app.ts` copies the two constants that we need.
 - **Use `integer()` for whole numbers in a tool's schema, and pass its limits as arguments.** A plain `.int()` publishes huge limits that waste tokens.

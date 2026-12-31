@@ -35,7 +35,7 @@ In Kubernetes, uncomment the endpoint in [`k8s/30-deployment.yaml`](../k8s/30-de
 
 ## What it records
 
-- **Traces** cover incoming requests, tool calls, resource reads, sync cycles, and every outgoing HTTP call. The server skips the request span for health checks and for the long-lived `GET /mcp` stream.
+- **Traces** cover incoming requests, tool calls, questions to the user, resource reads, sync cycles, and every outgoing HTTP call. The server skips the request span for health checks and for the long-lived `GET /mcp` stream.
 - **Metrics** cover the duration of MCP requests, sync results, cache errors, logins, retries, and the cost of generated photos. The OpenTelemetry libraries add metrics for HTTP and Node.js.
 - **Logs** aren't exported. A log line written inside a span includes the span's `trace_id` and `span_id`, so you can find the trace from the log.
 

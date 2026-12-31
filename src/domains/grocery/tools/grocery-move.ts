@@ -7,7 +7,7 @@ import type { GroceryState, GroceryWrites } from "../module.js";
 
 import { defineTool } from "../../../kernel/tool.js";
 import { confirmGate } from "../../../shared/elicit.js";
-import { commitFailure, errorResult, structuredResult, toolResult } from "../../../shared/tools.js";
+import { commitFailure, errorResult, structuredResult, toolResult, UNANSWERED } from "../../../shared/tools.js";
 import { todayWire } from "../../../utils/dates.js";
 import { PantryItemUidSchema } from "../../pantry/ids.js";
 import { addPantryItemsOutputSchema } from "../../pantry/pantry-helpers.js";
@@ -42,7 +42,7 @@ export const moveToPantryTool = defineTool(
   [groceryStartGuard, pantrySyncedGuard],
   (ctx: DomainCtx<GroceryState, "aisle" | "pantry", GroceryWrites>) => {
     const log = ctx.infra.log.child({ component: "move_grocery_items_to_pantry" });
-    return async (args) => {
+    return async (args, extra) => {
       // Step 1: Validate all UIDs exist and deduplicate.
       // uids are already brand-typed by the input schema — no per-element parse.
       const seen = new Set<string>();
@@ -59,17 +59,15 @@ export const moveToPantryTool = defineTool(
         items.push(item);
       }
 
-      // Confirm gate run directly (not via confirmOrCancel) so a decline returns a
-      // valid empty-items success rather than a structuredContent-less toolResult,
-      // which would fail validation under the declared outputSchema. Fail-open on an
-      // un-elicitable / accepting client: proceed.
+      // `confirmOrCancel` returns only text, but this tool's output schema also requires `items`.
       const confirm = await confirmGate(ctx.server.server, {
+        extra,
         message: `Move ${items.length.toString()} item(s) to the pantry? They'll leave the grocery list.`,
         log,
       });
-      if (confirm === "declined") {
-        return structuredResult({ items: [] });
-      }
+      if (confirm === "declined")
+        return toolResult("Cancelled — the items are still on the grocery list.", { items: [] });
+      if (confirm === "unanswered") return toolResult(UNANSWERED, { items: [] });
 
       // Step 2: Build PantryItem objects from GroceryItem fields
       const pantryItems: Array<PantryItem> = items.map((gi) => ({
