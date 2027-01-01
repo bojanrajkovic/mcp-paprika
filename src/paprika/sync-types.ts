@@ -70,7 +70,7 @@ export type AnySyncResult =
   | MenuItemSyncResult;
 
 // Recipe diff classification — recipes are the only diff-and-fetch entity, so
-// the UIDs are `RecipeUid`. Produced by `RecipeDiskCache.diff()`.
+// the UIDs are `RecipeUid`. `diffRecipes` returns this type.
 export type DiffResult = {
   readonly added: ReadonlyArray<RecipeUid>;
   readonly changed: ReadonlyArray<RecipeUid>;

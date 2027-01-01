@@ -116,7 +116,7 @@ export interface DiskCacheOptions<T> {
  * everything needed to build a plain `DiskCache<T>` except the cache root and
  * the logger, which the owning module's `.state` factory supplies. Each Paprika
  * entity's descriptor is in `types.ts`, beside the schema. A cache that needs extra
- * behavior, such as the recipe cache's hash index, subclasses `DiskCache` instead.
+ * behavior subclasses `DiskCache` instead, as `SessionDiskCache` does.
  */
 export interface DiskCacheDescriptor<T> {
   /** Subdirectory name under the cache root — not a full path. */
@@ -128,15 +128,18 @@ export interface DiskCacheDescriptor<T> {
 /** `tryPut`'s outcome: buffered (caller owes a `flush()`), or rejected at the cap. */
 export type TryPutOutcome = { readonly ok: true } | { readonly ok: false; readonly currentCount: number };
 
+// Version 2.1.0 and earlier wrote recipe hashes to `recipes/index.json`, and an upgraded
+// server can still have that file on disk. Parsing it as a recipe would stop the server
+// from starting.
+const isEntityFile = (filename: string): boolean => filename.endsWith(".json") && filename !== "index.json";
+
 export class DiskCache<T> {
   protected readonly _subdir: string;
   protected readonly _parse: (raw: unknown) => T;
   protected readonly _getKey: (item: T) => string;
   protected readonly _pending: Map<string, T> = new Map();
   // In-memory mirror of "what keys have a .json file on disk for this entity."
-  // Populated from readdir at init() and maintained by put()/remove(). For
-  // non-hashed entities this is the complete index — the recipes subclass
-  // additionally tracks a UID → hash map for diffing.
+  // Populated from readdir at init() and maintained by put()/remove().
   protected readonly _knownKeys: Set<string> = new Set();
   protected readonly _mutex: Mutex = new Mutex();
   protected readonly log: Logger;
@@ -158,13 +161,7 @@ export class DiskCache<T> {
       .andThen(() => this._readdirOrEmpty("init"))
       .map((files) => {
         for (const f of files) {
-          // Skip the per-entity index file (only RecipeDiskCache writes one). All
-          // other data files are <key>.json; the recipes index is the lone
-          // non-per-key file living inside an entity subdir.
-          if (f === "index.json") continue;
-          if (f.endsWith(".json")) {
-            this._knownKeys.add(f.slice(0, -5));
-          }
+          if (isEntityFile(f)) this._knownKeys.add(f.slice(0, -5));
         }
         this._initialized = true;
       });
@@ -227,7 +224,7 @@ export class DiskCache<T> {
       // on every POST /register and must see externally-seeded files.
       return this._readdirOrEmpty("getAll").andThen((files) => {
         const reads = files
-          .filter((filename) => filename.endsWith(".json") && filename !== "index.json")
+          .filter(isEntityFile)
           .map((filename) => ({ filename, key: filename.slice(0, -5) }))
           .filter(({ key }) => !result.has(key))
           .map(({ filename, key }) => {
@@ -268,68 +265,52 @@ export class DiskCache<T> {
     });
   }
 
-  remove(key: string): ResultAsync<void, CacheError> {
-    return this._locked("remove", () => this._removeInner(key));
-  }
-
-  /**
-   * Mutex-free buffer write. Subclasses call this from their own `put`
-   * overrides (which already hold the mutex) to extend the put with extra
-   * bookkeeping like a hash map without recursively locking.
-   */
-  protected _putInner(item: T): void {
+  /** The caller must hold the mutex. */
+  private _putInner(item: T): void {
     const key = this._getKey(item);
     this._pending.set(key, item);
     this._knownKeys.add(key);
   }
 
-  /**
-   * Mutex-free remove. Subclasses call this from their own `remove`
-   * overrides. ENOENT on unlink is idempotent — the file already being
-   * gone is the desired end state.
-   */
-  protected _removeInner(key: string): ResultAsync<void, CacheError> {
-    // Remove the item from the buffer first, so that a later flush can't write it back if
-    // the unlink fails.
-    this._pending.delete(key);
+  /** Delete an item and its file. A file that's already gone counts as deleted. */
+  remove(key: string): ResultAsync<void, CacheError> {
+    return this._locked("remove", () => {
+      // Remove the item from the buffer first, so that a later flush can't write it back if
+      // the unlink fails.
+      this._pending.delete(key);
 
-    const filePath = join(this._subdir, `${key}.json`);
-    return ResultAsync.fromPromise(unlink(filePath), cacheError(`remove ${filePath}`))
-      .orElse(enoentOk<void>(undefined))
-      .map(() => {
-        this._knownKeys.delete(key);
-      })
-      .mapErr((error) => this._countError("remove", error));
+      const filePath = join(this._subdir, `${key}.json`);
+      return ResultAsync.fromPromise(unlink(filePath), cacheError(`remove ${filePath}`))
+        .orElse(enoentOk<void>(undefined))
+        .map(() => {
+          this._knownKeys.delete(key);
+        })
+        .mapErr((error) => this._countError("remove", error));
+    });
   }
 
   has(key: string): boolean {
     return this._knownKeys.has(key);
   }
 
+  /** Return the key of every item, including any item whose file `remove` couldn't delete. */
+  keys(): ReadonlyArray<string> {
+    return [...this._knownKeys];
+  }
+
   get size(): number {
     return this._knownKeys.size;
   }
 
-  /**
-   * Template-method hook: write pending entries to disk inside the mutex.
-   * Subclasses override to add post-write work (e.g. recipes writes its
-   * hash index after the data files are durable). Must NOT re-acquire the
-   * mutex — the caller (`flush()`) already holds it.
-   */
-  protected _writePending(): ResultAsync<void, CacheError> {
+  /** The caller must hold the mutex. */
+  private _writePending(): ResultAsync<void, CacheError> {
     if (this._pending.size === 0) return okAsync(undefined);
     const entries = [...this._pending.entries()];
     return ResultAsync.combine(
-      entries.map(([key, item]) =>
-        this._writeFileAtomic(join(this._subdir, `${key}.json`), JSON.stringify(item, null, 2)),
-      ),
+      entries.map(([key, item]) => writeFileAtomic(join(this._subdir, `${key}.json`), JSON.stringify(item, null, 2))),
     ).map(() => {
       this._pending.clear();
     });
-  }
-
-  protected _writeFileAtomic(path: string, contents: string): ResultAsync<void, CacheError> {
-    return writeFileAtomic(path, contents);
   }
 
   /** List the entity subdir, treating a missing directory as empty (cold start). */

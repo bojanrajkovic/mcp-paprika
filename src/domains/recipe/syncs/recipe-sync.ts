@@ -1,17 +1,39 @@
 import { errAsync, okAsync, ResultAsync } from "neverthrow";
 
 import type { SyncContribution } from "../../../kernel/sync.js";
-import type { RecipeSyncResult, SyncError } from "../../../paprika/sync-types.js";
+import type { DiffResult, RecipeSyncResult, SyncError } from "../../../paprika/sync-types.js";
+import type { RecipeUid } from "../ids.js";
 import type { RecipeState } from "../module.js";
-import type { Recipe } from "../types.js";
+import type { Recipe, RecipeEntry } from "../types.js";
 
 import { PartialSyncError } from "../../../paprika/sync-types.js";
 
 /**
+ * Compare Paprika's list with the recipes in memory, and return the UIDs that were added,
+ * changed, or removed. Each list entry includes a hash of the recipe's content, so sync
+ * downloads only the recipes that are new or have a different hash.
+ *
+ * `cachedUids` contains the UID of every recipe in the disk cache. If a recipe's file
+ * couldn't be deleted, its UID is still there after the recipe is removed from memory.
+ */
+export function diffRecipes(
+  entries: ReadonlyArray<RecipeEntry>,
+  local: ReadonlyArray<Recipe>,
+  cachedUids: ReadonlyArray<RecipeUid>,
+): DiffResult {
+  const localHashes = new Map(local.map((r) => [r.uid, r.hash]));
+  const listed = new Set(entries.map((e) => e.uid));
+  return {
+    added: entries.filter((e) => !localHashes.has(e.uid)).map((e) => e.uid),
+    changed: entries.filter((e) => localHashes.has(e.uid) && localHashes.get(e.uid) !== e.hash).map((e) => e.uid),
+    removed: [...new Set([...localHashes.keys(), ...cachedUids])].filter((uid) => !listed.has(uid)),
+  };
+}
+
+/**
  * Recipe sync — the bespoke DIFF-AND-FETCH reconcile. NOT `syncReplaceAllEntity`:
- * recipes are the only entity with real content hashes, so `RecipeDiskCache.diff()`
- * classifies the canonical list against the local uid→hash index and only the
- * added/changed UIDs are fetched. Pending-write filtering (#57) and
+ * recipes are the only entity with real content hashes, so sync
+ * fetches only the recipes that {@link diffRecipes} reports as added or changed. Pending-write filtering (#57) and
  * observation-clearing-by-hash (#92) protect in-flight writes from being rolled
  * back by a concurrent sync cycle. Each fetched recipe lands on its own, so a
  * rate-limited cold start keeps (and flushes) what it got and errs with a
@@ -29,6 +51,7 @@ export function recipesSync(state: RecipeState): SyncContribution<RecipeState, n
     reconcile: (ctx) => {
       const { client, log } = ctx.infra;
       const { store, cache } = ctx.state.recipe;
+      const isPending = (uid: RecipeUid): boolean => store.isPendingUpsert(uid) || store.isPendingDelete(uid);
 
       // 1. Recipe sync path
       log.debug("fetching recipe list");
@@ -36,29 +59,24 @@ export function recipesSync(state: RecipeState): SyncContribution<RecipeState, n
         .listRecipes()
         .andThen((entries) => {
           log.debug({ count: entries.length }, "fetched recipe list");
-          return cache.diff(entries).map((diff) => {
-            log.debug(
-              { added: diff.added.length, changed: diff.changed.length, removed: diff.removed.length },
-              "recipe diff computed",
-            );
+          const diff = diffRecipes(entries, store.getAll(), cache.keys() as ReadonlyArray<RecipeUid>);
+          log.debug(
+            { added: diff.added.length, changed: diff.changed.length, removed: diff.removed.length },
+            "recipe diff computed",
+          );
 
-            // Filter the diff through pending-writes (issue #57). A pending-upsert
-            // means we just wrote this UID and the canonical list reflects pre-write
-            // state; skip add/change/remove for it so sync doesn't roll back or
-            // delete our local copy. A pending-delete means we just trashed this UID
-            // and the canonical list may still have it; skip add/change so sync
-            // doesn't resurrect our just-deleted recipe. We leave diff.removed
-            // alone for pending-deletes: if the server actually no longer lists
-            // the UID, honoring the removal is correct.
-            const filteredRemoved = diff.removed.filter((uid) => !store.isPendingUpsert(uid));
-            const filteredAdded = diff.added.filter(
-              (uid) => !store.isPendingUpsert(uid) && !store.isPendingDelete(uid),
-            );
-            const filteredChanged = diff.changed.filter(
-              (uid) => !store.isPendingUpsert(uid) && !store.isPendingDelete(uid),
-            );
-            return { entries, filteredAdded, filteredChanged, filteredRemoved };
-          });
+          // Filter the diff through pending-writes (issue #57). A pending-upsert
+          // means we just wrote this UID and the canonical list reflects pre-write
+          // state; skip add/change/remove for it so sync doesn't roll back or
+          // delete our local copy. A pending-delete means we just trashed this UID
+          // and the canonical list may still have it; skip add/change so sync
+          // doesn't resurrect our just-deleted recipe. We leave diff.removed
+          // alone for pending-deletes: if the server actually no longer lists
+          // the UID, honoring the removal is correct.
+          const filteredRemoved = diff.removed.filter((uid) => !store.isPendingUpsert(uid));
+          const filteredAdded = diff.added.filter((uid) => !isPending(uid));
+          const filteredChanged = diff.changed.filter((uid) => !isPending(uid));
+          return okAsync({ entries, filteredAdded, filteredChanged, filteredRemoved });
         })
         .andThen((acc) => {
           const uidsToFetch = [...acc.filteredAdded, ...acc.filteredChanged];
@@ -66,20 +84,17 @@ export function recipesSync(state: RecipeState): SyncContribution<RecipeState, n
             return okAsync({ ...acc, fetchedRecipes: [] as Array<Recipe> });
           }
           log.debug({ count: uidsToFetch.length }, "fetching recipes");
-          // Each recipe lands on its own — fetch, cache put, then store set — and the
-          // batch settles without short-circuiting, so one rate-limited fetch can't
-          // discard its siblings (#483). The put→set tie is load-bearing: `cache.put`
-          // eagerly advances the uid→hash index, so a put that landed with its store
-          // set skipped would leave the index current but the store stale — and the
-          // next cycle's diff, trusting the index, would never re-fetch it (Codex P1,
-          // PR #270).
+          // Save each recipe as soon as its fetch finishes, so that the rest are still
+          // saved when one fetch is rate-limited (#483).
           const landings = client.fetchRecipes(uidsToFetch).map((fetch) =>
-            fetch.andThen((recipe) =>
-              cache.put(recipe).map(() => {
+            fetch.andThen((recipe): ResultAsync<Recipe | null, SyncError> => {
+              // The user can change a recipe while it downloads, so check again here.
+              if (isPending(recipe.uid)) return okAsync(null);
+              return cache.put(recipe).map(() => {
                 store.set(recipe);
                 return recipe;
-              }),
-            ),
+              });
+            }),
           );
           return ResultAsync.fromSafePromise(Promise.all(landings)).andThen((settled) => {
             const fetchedRecipes: Array<Recipe> = [];
@@ -87,7 +102,7 @@ export function recipesSync(state: RecipeState): SyncContribution<RecipeState, n
             for (const landing of settled) {
               landing.match(
                 (recipe) => {
-                  fetchedRecipes.push(recipe);
+                  if (recipe !== null) fetchedRecipes.push(recipe);
                 },
                 (error) => {
                   failures.push(error);
@@ -114,20 +129,30 @@ export function recipesSync(state: RecipeState): SyncContribution<RecipeState, n
               );
           });
         })
-        .andThen((acc) =>
-          // Remove deleted recipes, deleting each from the store as ITS cache
-          // remove lands — the same per-UID tie as the puts above: `cache.remove`
-          // drops the uid→hash index entry, so a removed-from-index UID whose
-          // store delete was skipped would never re-enter the diff's removed set.
-          ResultAsync.combine(
-            acc.filteredRemoved.map((uid) =>
-              cache.remove(uid).map(() => {
-                store.delete(uid);
-              }),
-            ),
-          ).map(() => acc),
-        )
-        .map(({ entries, filteredAdded, filteredRemoved, fetchedRecipes }): RecipeSyncResult => {
+        .andThen((acc) => {
+          // Remove the recipes that were deleted in Paprika. If a file can't be deleted, the
+          // recipe's UID is still in the cache, so the next sync tries to delete the file
+          // again. That later attempt doesn't count as another removed recipe.
+          const removedUids: Array<RecipeUid> = [];
+          return ResultAsync.combine(
+            // The user can change a recipe while others download, so check again here.
+            acc.filteredRemoved
+              .filter((uid) => !store.isPendingUpsert(uid))
+              .map((uid) =>
+                cache
+                  .remove(uid)
+                  .orElse((err) => {
+                    log.error({ err, uid }, "couldn't delete a recipe's file; the next sync will try again");
+                    return okAsync(undefined);
+                  })
+                  .map(() => {
+                    if (store.get(uid) !== undefined) removedUids.push(uid);
+                    store.delete(uid);
+                  }),
+              ),
+          ).map(() => ({ ...acc, removedUids }));
+        })
+        .map(({ entries, filteredAdded, removedUids, fetchedRecipes }): RecipeSyncResult => {
           // Observation-based clearing for recipe pending-upserts: clear only when
           // the canonical entry's hash matches our local cache. UID presence alone
           // is insufficient for updates — the UID is already in entries with the
@@ -158,13 +183,13 @@ export function recipesSync(state: RecipeState): SyncContribution<RecipeState, n
           // empty case. A tool-written recipe is pending here, so it's filtered out of this
           // diff and re-embedded via its own commit emit instead — no double-index.
           ctx.infra.indexEvents.emit({ type: "recipe-changed", recipes: [...addedRecipes, ...updatedRecipes] });
-          if (filteredRemoved.length > 0) {
-            ctx.infra.indexEvents.emit({ type: "recipe-removed", uids: filteredRemoved });
+          if (removedUids.length > 0) {
+            ctx.infra.indexEvents.emit({ type: "recipe-removed", uids: removedUids });
           }
 
           return {
             changeType: "recipes",
-            changes: { added: addedRecipes, updated: updatedRecipes, removedUids: filteredRemoved },
+            changes: { added: addedRecipes, updated: updatedRecipes, removedUids },
           };
         });
     },

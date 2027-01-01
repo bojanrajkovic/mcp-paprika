@@ -32,7 +32,7 @@ import type { EntityStore } from "./store.js";
 export const DISK_WRITE_FAILED =
   "disk cache write failed; the change is in memory, and a later save or sync will update the disk";
 
-/** The cache surface the protocol drives — structural, so `DiskCache`, `RecipeDiskCache`, or a test fake all conform. */
+/** The cache methods that a save uses. `DiskCache` and the test fakes both have them. */
 export interface CommitCache<T, E> {
   put(item: T): ResultAsyncType<void, E>;
   remove(key: string): ResultAsyncType<void, E>;

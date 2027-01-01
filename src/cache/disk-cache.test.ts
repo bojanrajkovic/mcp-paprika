@@ -20,8 +20,8 @@ import { categoryDiskDescriptor } from "../domains/recipe/category/types.js";
 
 // A synthetic entity so the generic DiskCache<T> contract is exercised in
 // isolation from any real schema. The real descriptors (category, pantry,
-// grocery*) are round-tripped by the table at the bottom; the bespoke subclasses
-// (RecipeDiskCache, OAuthClientDiskCache) have their own co-located suites.
+// grocery*) are round-tripped by the table at the bottom. OAuthClientDiskCache has its
+// own tests in src/auth.
 interface Widget {
   readonly id: string;
   readonly value: number;
@@ -149,6 +149,21 @@ describe("DiskCache<T> — generic contract", () => {
       (await cache.flush())._unsafeUnwrap();
 
       expect((await cache.get("a"))._unsafeUnwrap()).toBeNull();
+    });
+
+    it("keeps an item that couldn't be written, and writes it at the next flush", async () => {
+      const cache = makeCache(tmp.dir(), widgetDescriptor);
+      (await cache.init())._unsafeUnwrap();
+      await cache.put(makeWidget());
+      const path = join(tmp.dir(), "widgets", "w-1.json");
+      await mkdir(path); // A directory in the file's place makes the write fail.
+
+      expect((await cache.flush()).isErr()).toBe(true);
+      await rmdir(path);
+      (await cache.flush())._unsafeUnwrap();
+
+      expect(JSON.parse(await readFile(path, "utf-8"))).toEqual(makeWidget());
+      expect(await readdir(join(tmp.dir(), "widgets"))).toEqual(["w-1.json"]);
     });
 
     it("has/size reflect the known-keys mirror", async () => {

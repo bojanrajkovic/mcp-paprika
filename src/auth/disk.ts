@@ -11,9 +11,8 @@ import { OAuthClientSchema, OAuthTokenSchema } from "./types.js";
 
 /**
  * The OAuth client cache. Registration is capped through the generic
- * `DiskCache.tryPut`. OAuth clients aren't a Paprika entity, so this subclass lives with the
- * auth module (its sole owner) rather than in `cache/` — the same co-location rule
- * that puts `RecipeDiskCache` in `domains/recipe/disk.ts`.
+ * `DiskCache.tryPut`. Only the auth module uses this subclass, so it's here
+ * instead of in `cache/`.
  */
 export class OAuthClientDiskCache extends DiskCache<OAuthClient> {
   constructor(opts: { readonly subdir: string; readonly log?: Logger }) {
