@@ -1,19 +1,17 @@
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { RecipeState } from "../module.js";
 
 import { makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
 import { rateRecipeInputSchema } from "./rate.js";
 
-describe("rate_recipe tool", () => {
-  const kh = useKernelHarness<RecipeState>("recipe");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
+const it = kernelTest<RecipeState>("recipe");
 
-  it("sets rating and the text JSON carries the updated rating", async () => {
+describe("rate_recipe tool", () => {
+  it("sets rating and the text JSON carries the updated rating", async ({ kh }) => {
     const recipe = makeRecipe({ rating: 0 });
     const updated = makeRecipe({ uid: recipe.uid, rating: 4 });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));
@@ -25,7 +23,7 @@ describe("rate_recipe tool", () => {
     expect(kh.client().saveRecipe).toHaveBeenCalledWith(expect.objectContaining({ rating: 4 }));
   });
 
-  it("carries structuredContent with the rated recipe's machine fields", async () => {
+  it("carries structuredContent with the rated recipe's machine fields", async ({ kh }) => {
     const recipe = makeRecipe({ rating: 0 });
     const updated = makeRecipe({ uid: recipe.uid, rating: 4 });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));
@@ -37,7 +35,7 @@ describe("rate_recipe tool", () => {
     expect(result.structuredContent).toMatchObject({ uid: updated.uid, rating: 4 });
   });
 
-  it("unknown uid is an isError result with no structuredContent and skips saveRecipe", async () => {
+  it("unknown uid is an isError result with no structuredContent and skips saveRecipe", async ({ kh }) => {
     const recipe = makeRecipe();
     kh.seed({ recipes: [recipe] });
 
@@ -51,7 +49,7 @@ describe("rate_recipe tool", () => {
     expect(kh.client().saveRecipe).not.toHaveBeenCalled();
   });
 
-  it("commits the rated recipe to the store (Content entity)", async () => {
+  it("commits the rated recipe to the store (Content entity)", async ({ kh }) => {
     const recipe = makeRecipe({ rating: 0 });
     const updated = makeRecipe({ uid: recipe.uid, rating: 5 });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));
@@ -62,7 +60,7 @@ describe("rate_recipe tool", () => {
     expect(kh.state().recipe.store.get(recipe.uid)?.rating).toBe(5);
   });
 
-  it("calls saveRecipe and notifySync exactly once each", async () => {
+  it("calls saveRecipe and notifySync exactly once each", async ({ kh }) => {
     const recipe = makeRecipe({ rating: 0 });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(makeRecipe({ uid: recipe.uid, rating: 2 })));
     kh.seed({ recipes: [recipe] });
@@ -73,7 +71,7 @@ describe("rate_recipe tool", () => {
     expect(kh.client().notifySync).toHaveBeenCalledOnce();
   });
 
-  it("returns an error and leaves the store untouched when saveRecipe errs", async () => {
+  it("returns an error and leaves the store untouched when saveRecipe errs", async ({ kh }) => {
     const recipe = makeRecipe({ rating: 0 });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(errAsync(new Error("Network error")));
     kh.seed({ recipes: [recipe] });
@@ -88,7 +86,7 @@ describe("rate_recipe tool", () => {
     expect(kh.state().recipe.store.get(recipe.uid)?.rating).toBe(before);
   });
 
-  it("fires the cold-start guard before any API call (empty store)", async () => {
+  it("fires the cold-start guard before any API call (empty store)", async ({ kh }) => {
     // store never seeded — size === 0, hasSynced false
     const text = await kh.callToolText("rate_recipe", { uid: "any-uid", rating: 3 });
 

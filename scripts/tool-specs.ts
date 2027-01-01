@@ -46,8 +46,9 @@ async function toolModulePaths(): Promise<ReadonlyArray<string>> {
  * deterministic. This is the SAME set the kernel registers, because a module's
  * `tools: [...]` lists these exact `ToolDef`s — the drift test pins that equality.
  *
- * In a test file, call this at the top level. Importing every tool can take longer than one test's
- * time limit, and imports at the top level don't count toward it.
+ * Don't call this inside a test, because importing every tool can take longer than a test's time
+ * limit. Use the `it` from `test/support/tool-specs.ts`, which passes the specs to each test as
+ * `specs`.
  */
 export async function collectToolSpecs(): Promise<ReadonlyArray<ToolSpec>> {
   const byName = new Map<string, ToolSpec>();

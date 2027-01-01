@@ -1,5 +1,5 @@
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { AisleUid } from "../../aisle/ids.js";
 import type { AisleState } from "../../aisle/module.js";
@@ -8,15 +8,13 @@ import type { PantryState } from "../module.js";
 
 import { makeAisle } from "../../../../test/domains/aisle/__fixtures__/aisles.js";
 import { makePantryItem } from "../../../../test/domains/pantry/__fixtures__/pantry.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
 
-describe("add_pantry_items tool", () => {
-  const kh = useKernelHarness<PantryState>("pantry");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
+const it = kernelTest<PantryState>("pantry");
 
-  it("single item with defaults creates pantry item with correct field values", async () => {
+describe("add_pantry_items tool", () => {
+  it("single item with defaults creates pantry item with correct field values", async ({ kh }) => {
     kh.seed({ pantry: [], aisles: [] });
     vi.mocked(kh.client().savePantryItems).mockImplementation((items) => okAsync(items));
 
@@ -47,7 +45,7 @@ describe("add_pantry_items tool", () => {
     expect(kh.state().store.get(savedItem?.uid as PantryItemUid)).toBeDefined();
   });
 
-  it("batch of 3 distinct items calls savePantryItems once with all 3", async () => {
+  it("batch of 3 distinct items calls savePantryItems once with all 3", async ({ kh }) => {
     kh.seed({ pantry: [], aisles: [] });
     vi.mocked(kh.client().savePantryItems).mockImplementation((items) => okAsync(items));
 
@@ -68,7 +66,7 @@ describe("add_pantry_items tool", () => {
     expect(kh.client().notifySync).toHaveBeenCalled();
   });
 
-  it("aisle dedup — repeated aisle name calls ensureAisle only once", async () => {
+  it("aisle dedup — repeated aisle name calls ensureAisle only once", async ({ kh }) => {
     const existingAisle = makeAisle({ uid: "AISLE-1" as AisleUid, name: "Produce" });
     kh.seed({ pantry: [], aisles: [existingAisle] });
     vi.mocked(kh.client().savePantryItems).mockImplementation((items) => okAsync(items));
@@ -91,7 +89,7 @@ describe("add_pantry_items tool", () => {
     expect(kh.client().saveAisle).not.toHaveBeenCalled();
   });
 
-  it("existing-pantry duplicate skipped with UID and merge suggestion", async () => {
+  it("existing-pantry duplicate skipped with UID and merge suggestion", async ({ kh }) => {
     const existingItem = makePantryItem({ ingredient: "Butter", uid: "EXISTING-UID" as PantryItemUid });
     kh.seed({ pantry: [existingItem], aisles: [] });
     vi.mocked(kh.client().savePantryItems).mockImplementation((items) => okAsync(items));
@@ -110,7 +108,7 @@ describe("add_pantry_items tool", () => {
     expect(savedItems[0]?.ingredient).toBe("Eggs");
   });
 
-  it("intra-batch duplicate — second occurrence skipped", async () => {
+  it("intra-batch duplicate — second occurrence skipped", async ({ kh }) => {
     kh.seed({ pantry: [], aisles: [] });
     vi.mocked(kh.client().savePantryItems).mockImplementation((items) => okAsync(items));
 
@@ -125,7 +123,7 @@ describe("add_pantry_items tool", () => {
     expect(savedItems).toHaveLength(1);
   });
 
-  it("all duplicates short-circuits without API calls", async () => {
+  it("all duplicates short-circuits without API calls", async ({ kh }) => {
     kh.seed({
       pantry: [makePantryItem({ ingredient: "Butter", uid: "UID-1" as PantryItemUid })],
       aisles: [],
@@ -140,7 +138,7 @@ describe("add_pantry_items tool", () => {
     expect(kh.client().savePantryItems).not.toHaveBeenCalled();
   });
 
-  it("unparseable expirationDate rejects entire batch with item index", async () => {
+  it("unparseable expirationDate rejects entire batch with item index", async ({ kh }) => {
     kh.seed({ pantry: [], aisles: [] });
 
     const result = await kh.callTool("add_pantry_items", {
@@ -154,7 +152,7 @@ describe("add_pantry_items tool", () => {
     expect(kh.client().savePantryItems).not.toHaveBeenCalled();
   });
 
-  it("unparseable purchaseDate rejects entire batch with item index", async () => {
+  it("unparseable purchaseDate rejects entire batch with item index", async ({ kh }) => {
     kh.seed({ pantry: [], aisles: [] });
 
     const result = await kh.callTool("add_pantry_items", {
@@ -167,7 +165,7 @@ describe("add_pantry_items tool", () => {
     expect(kh.client().savePantryItems).not.toHaveBeenCalled();
   });
 
-  it("valid dates normalized to Paprika wire format per item", async () => {
+  it("valid dates normalized to Paprika wire format per item", async ({ kh }) => {
     kh.seed({ pantry: [], aisles: [] });
     vi.mocked(kh.client().savePantryItems).mockImplementation((items) => okAsync(items));
 
@@ -187,7 +185,7 @@ describe("add_pantry_items tool", () => {
     expect(savedItem?.hasExpiration).toBe(true);
   });
 
-  it("cold-start guard blocks call before pantry synced", async () => {
+  it("cold-start guard blocks call before pantry synced", async ({ kh }) => {
     // pantry not seeded → hasSynced === false
     const result = await kh.callTool("add_pantry_items", { items: [{ ingredient: "Butter" }] });
     const text = getText(result);
@@ -196,7 +194,7 @@ describe("add_pantry_items tool", () => {
     expect(kh.client().savePantryItems).not.toHaveBeenCalled();
   });
 
-  it("savePantryItems API error returns error message, store not mutated", async () => {
+  it("savePantryItems API error returns error message, store not mutated", async ({ kh }) => {
     kh.seed({ pantry: [], aisles: [] });
     const { PaprikaAPIError } = await import("../../../paprika/errors.js");
     vi.mocked(kh.client().savePantryItems).mockReturnValue(
@@ -211,7 +209,7 @@ describe("add_pantry_items tool", () => {
     expect(kh.state().store.size).toBe(0);
   });
 
-  it("optional fields flow through correctly", async () => {
+  it("optional fields flow through correctly", async ({ kh }) => {
     const existingAisle = makeAisle({ uid: "AISLE-1" as AisleUid, name: "Produce" });
     kh.seed({ pantry: [], aisles: [existingAisle] });
     vi.mocked(kh.client().savePantryItems).mockImplementation((items) => okAsync(items));
@@ -236,7 +234,7 @@ describe("add_pantry_items tool", () => {
     expect(savedItem?.notes).toBe(null);
   });
 
-  it("mixed duplicates and valid items — correct split in response", async () => {
+  it("mixed duplicates and valid items — correct split in response", async ({ kh }) => {
     kh.seed({
       pantry: [makePantryItem({ ingredient: "Butter", uid: "UID-BT" as PantryItemUid })],
       aisles: [],
@@ -261,7 +259,7 @@ describe("add_pantry_items tool", () => {
     expect(savedItems.map((i) => i.ingredient)).toEqual(["Eggs", "Milk"]);
   });
 
-  it("unknown aisle auto-created and UID threaded through", async () => {
+  it("unknown aisle auto-created and UID threaded through", async ({ kh }) => {
     const newAisle = makeAisle({ name: "Exotic", uid: "AISLE-EX" as AisleUid });
     // aisle store seeded as empty + synced so ensureAisle knows it can create
     kh.seed({ pantry: [], aisles: [] });

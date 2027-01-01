@@ -1,19 +1,17 @@
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { PantryItemUid } from "../ids.js";
 import type { PantryState } from "../module.js";
 
 import { makePantryItem } from "../../../../test/domains/pantry/__fixtures__/pantry.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
 
-describe("clear_out_of_stock_pantry_items tool", () => {
-  const kh = useKernelHarness<PantryState>("pantry");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
+const it = kernelTest<PantryState>("pantry");
 
-  it("clears only out-of-stock items, leaving in-stock items intact", async () => {
+describe("clear_out_of_stock_pantry_items tool", () => {
+  it("clears only out-of-stock items, leaving in-stock items intact", async ({ kh }) => {
     const oos1 = makePantryItem({ uid: "P-OOS-1" as PantryItemUid, ingredient: "Milk", inStock: false });
     const oos2 = makePantryItem({ uid: "P-OOS-2" as PantryItemUid, ingredient: "Eggs", inStock: false });
     const inStock = makePantryItem({ uid: "P-IN-1" as PantryItemUid, ingredient: "Butter", inStock: true });
@@ -45,7 +43,7 @@ describe("clear_out_of_stock_pantry_items tool", () => {
     expect(state.store.get("P-IN-1" as PantryItemUid)).toBeDefined();
   });
 
-  it("declining the confirm cancels without writing", async () => {
+  it("declining the confirm cancels without writing", async ({ kh }) => {
     const oos = makePantryItem({ uid: "P-OOS-1" as PantryItemUid, ingredient: "Milk", inStock: false });
     kh.seed({ pantry: [oos] });
     kh.setElicitResponder(() => ({ action: "decline" }));
@@ -58,7 +56,7 @@ describe("clear_out_of_stock_pantry_items tool", () => {
     expect(kh.client().savePantryItems).not.toHaveBeenCalled();
   });
 
-  it("skips items whose stock status changed while the question was open", async () => {
+  it("skips items whose stock status changed while the question was open", async ({ kh }) => {
     const stays = makePantryItem({ uid: "P-1" as PantryItemUid, inStock: false });
     const restocked = makePantryItem({ uid: "P-2" as PantryItemUid, inStock: false });
     const ranOut = makePantryItem({ uid: "P-3" as PantryItemUid, inStock: true });
@@ -76,7 +74,7 @@ describe("clear_out_of_stock_pantry_items tool", () => {
     expect(kh.client().savePantryItems).toHaveBeenCalledExactlyOnceWith([{ ...stays, deleted: true }]);
   });
 
-  it("returns without saving when every item was restocked while the question was open", async () => {
+  it("returns without saving when every item was restocked while the question was open", async ({ kh }) => {
     const item = makePantryItem({ uid: "P-1" as PantryItemUid, inStock: false });
     kh.seed({ pantry: [item] });
     kh.setElicitResponder(() => {
@@ -91,7 +89,7 @@ describe("clear_out_of_stock_pantry_items tool", () => {
     expect(kh.client().savePantryItems).not.toHaveBeenCalled();
   });
 
-  it("returns informational message when no out-of-stock items, savePantryItems NOT called", async () => {
+  it("returns informational message when no out-of-stock items, savePantryItems NOT called", async ({ kh }) => {
     const inStock = makePantryItem({ uid: "P-IN-1" as PantryItemUid, ingredient: "Butter", inStock: true });
     kh.seed({ pantry: [inStock] });
 
@@ -102,7 +100,7 @@ describe("clear_out_of_stock_pantry_items tool", () => {
     expect(kh.client().savePantryItems).not.toHaveBeenCalled();
   });
 
-  it("returns sync message when pantry not loaded", async () => {
+  it("returns sync message when pantry not loaded", async ({ kh }) => {
     const result = await kh.callTool("clear_out_of_stock_pantry_items", {});
     const text = getText(result);
 
@@ -110,7 +108,7 @@ describe("clear_out_of_stock_pantry_items tool", () => {
     expect(kh.client().savePantryItems).not.toHaveBeenCalled();
   });
 
-  it("returns isError when savePantryItems errs", async () => {
+  it("returns isError when savePantryItems errs", async ({ kh }) => {
     const oos = makePantryItem({ uid: "P-OOS-1" as PantryItemUid, ingredient: "Milk", inStock: false });
     kh.seed({ pantry: [oos] });
     vi.mocked(kh.client().savePantryItems).mockReturnValue(errAsync(new Error("Network error")));

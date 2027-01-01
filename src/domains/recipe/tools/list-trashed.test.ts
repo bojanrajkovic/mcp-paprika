@@ -1,14 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import { makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
+
+const it = kernelTest("recipe");
 
 describe("list_trashed_recipes tool", () => {
-  const kh = useKernelHarness("recipe");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("lists only trashed recipes, sorted by name", async () => {
+  it("lists only trashed recipes, sorted by name", async ({ kh }) => {
     const soup = makeRecipe({ name: "Soup", inTrash: true });
     const bread = makeRecipe({ name: "Bread", inTrash: true });
     kh.seed({ recipes: [soup, makeRecipe({ name: "Cake" }), bread] });
@@ -21,7 +19,7 @@ describe("list_trashed_recipes tool", () => {
     });
   });
 
-  it("returns an empty list when the trash is empty", async () => {
+  it("returns an empty list when the trash is empty", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe()] });
 
     expect(await kh.callToolJson("list_trashed_recipes", {})).toEqual({ items: [] });

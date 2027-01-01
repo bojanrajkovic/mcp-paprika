@@ -1,8 +1,8 @@
 import { normalizeObjectSchema } from "@modelcontextprotocol/sdk/server/zod-compat.js";
 import { toJsonSchemaCompat } from "@modelcontextprotocol/sdk/server/zod-json-schema-compat.js";
-import { describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
-import { collectToolSpecs } from "../../scripts/tool-specs.js";
+import { it } from "../support/tool-specs.js";
 
 /**
  * zod 4 publishes every `.int()` with `minimum`/`maximum` of ±(2^53 - 1) unless the
@@ -25,10 +25,8 @@ function implicitBounds(node: unknown, path: string, out: string[]): void {
   for (const [key, child] of Object.entries(record)) implicitBounds(child, `${path}.${key}`, out);
 }
 
-const specs = await collectToolSpecs();
-
 describe("published tool schemas carry no implicit integer bounds", () => {
-  it("every integer field publishes only its declared bounds", () => {
+  it("every integer field publishes only its declared bounds", ({ specs }) => {
     const offenders: string[] = [];
     for (const spec of specs) {
       const schemas = [

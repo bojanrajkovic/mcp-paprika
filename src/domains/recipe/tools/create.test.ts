@@ -1,17 +1,15 @@
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { RecipeState } from "../module.js";
 
 import { makeCategory, makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
+
+const it = kernelTest<RecipeState>("recipe");
 
 describe("create_recipe tool", () => {
-  const kh = useKernelHarness<RecipeState>("recipe");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("required fields create a recipe returned as JSON carrying the new UID", async () => {
+  it("required fields create a recipe returned as JSON carrying the new UID", async ({ kh }) => {
     const savedRecipe = makeRecipe({ name: "Soup" });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(savedRecipe));
     kh.seed({ recipes: [makeRecipe()] });
@@ -29,7 +27,7 @@ describe("create_recipe tool", () => {
     expect(parsed.uid).toBe(savedRecipe.uid);
   });
 
-  it("mints an uppercase canonical UUID (Paprika's native format)", async () => {
+  it("mints an uppercase canonical UUID (Paprika's native format)", async ({ kh }) => {
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(makeRecipe()));
     kh.seed({ recipes: [makeRecipe()] });
 
@@ -39,7 +37,7 @@ describe("create_recipe tool", () => {
     expect(callArgs?.uid).toMatch(/^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/);
   });
 
-  it("reflects optional fields in the returned recipe", async () => {
+  it("reflects optional fields in the returned recipe", async ({ kh }) => {
     vi.mocked(kh.client().saveRecipe).mockReturnValue(
       okAsync(makeRecipe({ name: "Pasta", description: "Tasty pasta", servings: "4", prepTime: "10 min" })),
     );
@@ -60,7 +58,7 @@ describe("create_recipe tool", () => {
     expect(parsed.prepTime).toBe("10 min");
   });
 
-  it("defaults omitted optional fields to null", async () => {
+  it("defaults omitted optional fields to null", async ({ kh }) => {
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(makeRecipe()));
     kh.seed({ recipes: [makeRecipe()] });
 
@@ -77,7 +75,7 @@ describe("create_recipe tool", () => {
     expect(callArgs?.rating).toBe(0);
   });
 
-  it("emits created in Paprika wire format, not ISO-8601 (regression #159)", async () => {
+  it("emits created in Paprika wire format, not ISO-8601 (regression #159)", async ({ kh }) => {
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(makeRecipe()));
     kh.seed({ recipes: [makeRecipe()] });
 
@@ -91,7 +89,7 @@ describe("create_recipe tool", () => {
     expect(callArgs?.created).not.toContain("Z");
   });
 
-  it("resolves category names to UIDs", async () => {
+  it("resolves category names to UIDs", async ({ kh }) => {
     const category = makeCategory({ name: "Soups" });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(makeRecipe({ categories: [category.uid] })));
     kh.seed({ recipes: [makeRecipe()], categories: [category] });
@@ -107,7 +105,7 @@ describe("create_recipe tool", () => {
     expect(callArgs?.categories).toContain(category.uid);
   });
 
-  it("calls saveRecipe and notifySync exactly once each", async () => {
+  it("calls saveRecipe and notifySync exactly once each", async ({ kh }) => {
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(makeRecipe()));
     kh.seed({ recipes: [makeRecipe()] });
 
@@ -117,7 +115,7 @@ describe("create_recipe tool", () => {
     expect(kh.client().notifySync).toHaveBeenCalledOnce();
   });
 
-  it("commits the saved recipe to the store", async () => {
+  it("commits the saved recipe to the store", async ({ kh }) => {
     const savedRecipe = makeRecipe({ name: "Saved Recipe" });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(savedRecipe));
     kh.seed({ recipes: [makeRecipe()] });
@@ -128,7 +126,7 @@ describe("create_recipe tool", () => {
     expect(kh.state().recipe.store.get(savedRecipe.uid)).toEqual(savedRecipe);
   });
 
-  it("silently drops an unknown category name, keeping only the resolved ones", async () => {
+  it("silently drops an unknown category name, keeping only the resolved ones", async ({ kh }) => {
     const category = makeCategory({ name: "Desserts" });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(makeRecipe({ categories: [category.uid] })));
     kh.seed({ recipes: [makeRecipe()], categories: [category] });
@@ -148,7 +146,7 @@ describe("create_recipe tool", () => {
     expect(callArgs?.categories).not.toContain("UnknownCat");
   });
 
-  it("returns an error and leaves the store untouched when saveRecipe errs", async () => {
+  it("returns an error and leaves the store untouched when saveRecipe errs", async ({ kh }) => {
     vi.mocked(kh.client().saveRecipe).mockReturnValue(errAsync(new Error("Network error")));
     kh.seed({ recipes: [makeRecipe()] });
     const before = kh.state().recipe.store.activeSize;
@@ -165,7 +163,7 @@ describe("create_recipe tool", () => {
     expect(kh.state().recipe.store.activeSize).toBe(before);
   });
 
-  it("fires the cold-start guard before any API call", async () => {
+  it("fires the cold-start guard before any API call", async ({ kh }) => {
     // store never seeded — size === 0
     const text = await kh.callToolText("create_recipe", {
       name: "Recipe",
@@ -177,7 +175,7 @@ describe("create_recipe tool", () => {
     expect(kh.client().saveRecipe).not.toHaveBeenCalled();
   });
 
-  it("carries structuredContent with the new recipe's machine fields", async () => {
+  it("carries structuredContent with the new recipe's machine fields", async ({ kh }) => {
     const savedRecipe = makeRecipe({ name: "Soup" });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(savedRecipe));
     kh.seed({ recipes: [makeRecipe()] });
@@ -192,7 +190,7 @@ describe("create_recipe tool", () => {
     expect(result.structuredContent).toMatchObject({ uid: savedRecipe.uid, name: savedRecipe.name });
   });
 
-  it("a saveRecipe failure is an isError result with no structuredContent", async () => {
+  it("a saveRecipe failure is an isError result with no structuredContent", async ({ kh }) => {
     vi.mocked(kh.client().saveRecipe).mockReturnValue(errAsync(new Error("Network error")));
     kh.seed({ recipes: [makeRecipe()] });
 

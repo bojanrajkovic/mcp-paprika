@@ -1,5 +1,5 @@
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { GroceryItem } from "../grocery-item/types.js";
 import type { GroceryState } from "../module.js";
@@ -7,22 +7,20 @@ import type { GroceryState } from "../module.js";
 import { makeGroceryItem } from "../../../../test/domains/grocery/__fixtures__/grocery-items.js";
 import { makeGroceryList } from "../../../../test/domains/grocery/__fixtures__/grocery-lists.js";
 import { makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { type KernelHarness, kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getJson, getText } from "../../../../test/support/tool-test-utils.js";
 
-describe("add_recipe_to_grocery_list tool", () => {
-  const kh = useKernelHarness<GroceryState>("grocery");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
+const it = kernelTest<GroceryState>("grocery");
 
+describe("add_recipe_to_grocery_list tool", () => {
   // saveGroceryItems' ok-value is consumed (the saved items), so every happy-path
   // test must mock it to echo its input — the auto-stub returns okAsync(undefined).
-  function echoSaveGroceryItems(): void {
+  function echoSaveGroceryItems(kh: KernelHarness<GroceryState>): void {
     vi.mocked(kh.client().saveGroceryItems).mockImplementation(((items: ReadonlyArray<GroceryItem>) =>
       okAsync(items)) as never);
   }
 
-  it("returns sync-not-ready when grocery has not synced", async () => {
+  it("returns sync-not-ready when grocery has not synced", async ({ kh }) => {
     const text = await kh.callToolText("add_recipe_to_grocery_list", {
       recipe: { title: "Pad Thai" },
       items: [{ ingredient: "Rice noodles" }],
@@ -30,7 +28,7 @@ describe("add_recipe_to_grocery_list tool", () => {
     expect(text.toLowerCase()).toContain("not yet synced");
   });
 
-  it("returns not-found for an unknown recipe UID", async () => {
+  it("returns not-found for an unknown recipe UID", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe()], groceryLists: [makeGroceryList({ isDefault: true })], groceryItems: [] });
     const result = await kh.callTool("add_recipe_to_grocery_list", {
       recipe: { uid: "nope" },
@@ -42,7 +40,7 @@ describe("add_recipe_to_grocery_list tool", () => {
     );
   });
 
-  it("disambiguates multiple title matches without writing", async () => {
+  it("disambiguates multiple title matches without writing", async ({ kh }) => {
     const a = makeRecipe({ name: "Chicken Curry" });
     const b = makeRecipe({ name: "Chicken Curry Soup" });
     kh.seed({ recipes: [a, b], groceryLists: [makeGroceryList({ isDefault: true })], groceryItems: [] });
@@ -60,8 +58,8 @@ describe("add_recipe_to_grocery_list tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("defaults to the isDefault list and links items by recipe name", async () => {
-    echoSaveGroceryItems();
+  it("defaults to the isDefault list and links items by recipe name", async ({ kh }) => {
+    echoSaveGroceryItems(kh);
     const recipe = makeRecipe({ name: "Pad Thai" });
     const defaultList = makeGroceryList({ name: "Groceries", isDefault: true });
     const otherList = makeGroceryList({ name: "Costco" });
@@ -87,7 +85,7 @@ describe("add_recipe_to_grocery_list tool", () => {
     expect(kh.state().items.store.getByListUid(defaultList.uid)).toHaveLength(2);
   });
 
-  it("reports a missing default list when listUid is omitted", async () => {
+  it("reports a missing default list when listUid is omitted", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Pad Thai" })], groceryLists: [makeGroceryList()], groceryItems: [] });
 
     const text = await kh.callToolText("add_recipe_to_grocery_list", {
@@ -99,8 +97,8 @@ describe("add_recipe_to_grocery_list tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("skips ingredients already on the list unpurchased and reports them", async () => {
-    echoSaveGroceryItems();
+  it("skips ingredients already on the list unpurchased and reports them", async ({ kh }) => {
+    echoSaveGroceryItems(kh);
     const recipe = makeRecipe({ name: "Pad Thai" });
     const list = makeGroceryList({ name: "Groceries", isDefault: true });
     const existing = makeGroceryItem({ listUid: list.uid, ingredient: "rice noodles", purchased: false });
@@ -123,8 +121,8 @@ describe("add_recipe_to_grocery_list tool", () => {
     expect(saved[0]!.ingredient).toBe("Tamarind paste");
   });
 
-  it("does not skip over a purchased copy of the same ingredient", async () => {
-    echoSaveGroceryItems();
+  it("does not skip over a purchased copy of the same ingredient", async ({ kh }) => {
+    echoSaveGroceryItems(kh);
     const recipe = makeRecipe({ name: "Pad Thai" });
     const list = makeGroceryList({ name: "Groceries", isDefault: true });
     const bought = makeGroceryItem({ listUid: list.uid, ingredient: "Rice noodles", purchased: true });
@@ -138,7 +136,7 @@ describe("add_recipe_to_grocery_list tool", () => {
     expect((JSON.parse(text) as { items: Array<unknown> }).items).toHaveLength(1);
   });
 
-  it("returns nothing-to-add when every ingredient is already on the list", async () => {
+  it("returns nothing-to-add when every ingredient is already on the list", async ({ kh }) => {
     const recipe = makeRecipe({ name: "Pad Thai" });
     const list = makeGroceryList({ name: "Groceries", isDefault: true });
     const existing = makeGroceryItem({ listUid: list.uid, ingredient: "Rice noodles", purchased: false });
@@ -154,7 +152,7 @@ describe("add_recipe_to_grocery_list tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("rejects whitespace-only ingredients before any write", async () => {
+  it("rejects whitespace-only ingredients before any write", async ({ kh }) => {
     const recipe = makeRecipe({ name: "Pad Thai" });
     kh.seed({ recipes: [recipe], groceryLists: [makeGroceryList({ isDefault: true })], groceryItems: [] });
 
@@ -168,7 +166,7 @@ describe("add_recipe_to_grocery_list tool", () => {
     expect(kh.client().saveGroceryIngredient).not.toHaveBeenCalled();
   });
 
-  it("surfaces a save failure", async () => {
+  it("surfaces a save failure", async ({ kh }) => {
     const recipe = makeRecipe({ name: "Pad Thai" });
     const list = makeGroceryList({ isDefault: true });
     kh.seed({ recipes: [recipe], groceryLists: [list], groceryItems: [] });

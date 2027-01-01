@@ -1,14 +1,16 @@
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { RecipeUid } from "../ids.js";
 import type { RecipeState } from "../module.js";
 
 import { makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getJson, getText } from "../../../../test/support/tool-test-utils.js";
 import { PaprikaAPIError } from "../../../paprika/errors.js";
 import { restoreRecipeInputSchema } from "./restore.js";
+
+const it = kernelTest<RecipeState>("recipe");
 
 // restore_recipe fetches authoritative trash state via client.getRecipe (NOT the
 // local store, which lags app-side trash actions by a sync cycle). On the happy path
@@ -19,11 +21,7 @@ import { restoreRecipeInputSchema } from "./restore.js";
 const notFound = (uid: string): PaprikaAPIError => new PaprikaAPIError("Not found", 404, `/api/v2/sync/recipe/${uid}/`);
 
 describe("restore_recipe tool", () => {
-  const kh = useKernelHarness<RecipeState>("recipe");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("happy path: restores a trashed recipe and saves inTrash:false", async () => {
+  it("happy path: restores a trashed recipe and saves inTrash:false", async ({ kh }) => {
     const trashed = makeRecipe({ name: "Old Soup", inTrash: true });
     vi.mocked(kh.client().getRecipe).mockReturnValue(okAsync(trashed));
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync({ ...trashed, inTrash: false }));
@@ -38,7 +36,7 @@ describe("restore_recipe tool", () => {
     expect(result.structuredContent).toMatchObject({ uid: trashed.uid, onFavorites: trashed.onFavorites });
   });
 
-  it("restores a recipe trashed app-side that the local store would miss", async () => {
+  it("restores a recipe trashed app-side that the local store would miss", async ({ kh }) => {
     // The local store has NO knowledge of this UID (trashed in the app, not yet synced),
     // but the authoritative getRecipe returns it with inTrash:true — so it still restores.
     const appTrashed = makeRecipe({ name: "Trashed In App", inTrash: true });
@@ -52,7 +50,7 @@ describe("restore_recipe tool", () => {
     expect(kh.client().saveRecipe).toHaveBeenCalledOnce();
   });
 
-  it("already-active no-op: local store already agrees, no save", async () => {
+  it("already-active no-op: local store already agrees, no save", async ({ kh }) => {
     const live = makeRecipe({ name: "Active Recipe", inTrash: false });
     vi.mocked(kh.client().getRecipe).mockReturnValue(okAsync(live));
     kh.seed({ recipes: [live] }); // store holds it as active — exact match, reconcile is a no-op
@@ -66,7 +64,7 @@ describe("restore_recipe tool", () => {
     expect(result.structuredContent).toMatchObject({ uid: live.uid, name: "Active Recipe" });
   });
 
-  it("already-active heals a stale local copy that still shows the recipe trashed", async () => {
+  it("already-active heals a stale local copy that still shows the recipe trashed", async ({ kh }) => {
     // The store lags: it still has the recipe as inTrash:true, but Paprika says it's live
     // (restored in the app). Same hash, so only inTrash differs — reconcile flips local.
     const uid = "recipe-stale" as RecipeUid;
@@ -83,7 +81,7 @@ describe("restore_recipe tool", () => {
     expect(kh.state().recipe.store.get(uid)?.inTrash).toBe(false);
   });
 
-  it("not-found: a 404 with no local copy returns not-found, no save", async () => {
+  it("not-found: a 404 with no local copy returns not-found, no save", async ({ kh }) => {
     vi.mocked(kh.client().getRecipe).mockReturnValue(errAsync(notFound("nonexistent-uid")));
     kh.seed({ recipes: [makeRecipe({ name: "Keeper" })] }); // flips hasSynced
 
@@ -97,7 +95,7 @@ describe("restore_recipe tool", () => {
     expect(kh.client().saveRecipe).not.toHaveBeenCalled();
   });
 
-  it("404 drops a stale local phantom the store still held", async () => {
+  it("404 drops a stale local phantom the store still held", async ({ kh }) => {
     // Purged elsewhere: the store still lists it, but getRecipe 404s.
     // Reconcile removes it so a later read/search can't serve a phantom.
     const uid = "recipe-phantom" as RecipeUid;
@@ -112,7 +110,7 @@ describe("restore_recipe tool", () => {
     expect(kh.client().saveRecipe).not.toHaveBeenCalled();
   });
 
-  it("a transient (non-404) lookup error does NOT masquerade as already-active or reconcile", async () => {
+  it("a transient (non-404) lookup error does NOT masquerade as already-active or reconcile", async ({ kh }) => {
     vi.mocked(kh.client().getRecipe).mockReturnValue(
       errAsync(new PaprikaAPIError("Server error", 503, "/api/v2/sync/recipe/x/")),
     );
@@ -127,7 +125,7 @@ describe("restore_recipe tool", () => {
     expect(kh.client().saveRecipe).not.toHaveBeenCalled();
   });
 
-  it("cold-start guard: an unsynced store returns the cold-start message without fetching", async () => {
+  it("cold-start guard: an unsynced store returns the cold-start message without fetching", async ({ kh }) => {
     // store never seeded — hasSynced false
     const text = await kh.callToolText("restore_recipe", { uid: "any-uid" });
 

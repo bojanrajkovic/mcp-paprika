@@ -2,9 +2,9 @@ import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
-import { collectToolSpecs } from "../../scripts/tool-specs.js";
+import { it } from "../support/tool-specs.js";
 
 /**
  * ADR-0004 cross-check: a tool's `ui.resourceUri` is a plain string,
@@ -16,10 +16,8 @@ import { collectToolSpecs } from "../../scripts/tool-specs.js";
 const WIDGETS_SRC = resolve(dirname(fileURLToPath(import.meta.url)), "../../src/features/widgets");
 const UI_WIDGET_URI = /^ui:\/\/widget\/([a-z0-9-]+)$/;
 
-const specs = await collectToolSpecs();
-
 describe("ADR-0004: every tool ui.resourceUri points at a real widget", () => {
-  it("each declared ui references a buildable widget source dir", () => {
+  it("each declared ui references a buildable widget source dir", ({ specs }) => {
     const offenders: string[] = [];
     for (const spec of specs) {
       // A view-less app-only tool (`ui.visibility: ["app"]`, no resourceUri — the

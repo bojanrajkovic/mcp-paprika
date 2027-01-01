@@ -1,5 +1,5 @@
 import { okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { MealTypeUid } from "../../meal-type/ids.js";
 import type { RecipeUid } from "../../recipe/ids.js";
@@ -10,25 +10,23 @@ import type { Menu } from "../types.js";
 import { makeMealType } from "../../../../test/domains/meal-type/__fixtures__/meal-types.js";
 import { makeMenu, makeMenuItem } from "../../../../test/domains/menu/__fixtures__/menus.js";
 import { makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getJson, getText } from "../../../../test/support/tool-test-utils.js";
 import { moveMenuItemInputSchema } from "./menu-item-move.js";
+
+const it = kernelTest("menu");
 
 const TACOS_UID = "recipe-tacos" as RecipeUid;
 const SOUP_UID = "recipe-soup" as RecipeUid;
 
 describe("move_menu_item tool", () => {
-  const kh = useKernelHarness("menu");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("returns sync-not-ready message when stores not loaded", async () => {
+  it("returns sync-not-ready message when stores not loaded", async ({ kh }) => {
     // stores never seeded — hasSynced false
     const text = await kh.callToolText("move_menu_item", { uid: "mi-1", day: 2 });
     expect(text.toLowerCase()).toContain("not yet synced");
   });
 
-  it("auto-extends the parent menu (saved first) when the move exceeds its span", async () => {
+  it("auto-extends the parent menu (saved first) when the move exceeds its span", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Plan", days: 2 });
     const item = makeMenuItem({
       uid: "mi-1" as MenuItemUid,
@@ -69,7 +67,7 @@ describe("move_menu_item tool", () => {
     });
   });
 
-  it("does NOT extend the menu when the new day is within span", async () => {
+  it("does NOT extend the menu when the new day is within span", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, days: 4 });
     const item = makeMenuItem({
       uid: "mi-1" as MenuItemUid,
@@ -93,7 +91,7 @@ describe("move_menu_item tool", () => {
     expect((vi.mocked(kh.client().saveMenuItems).mock.calls[0]![0] as MenuItem[])[0]!.day).toBe(3);
   });
 
-  it("re-sequences the moved item to the menu-wide max+1 (not per-day)", async () => {
+  it("re-sequences the moved item to the menu-wide max+1 (not per-day)", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, days: 3 });
     const moving = makeMenuItem({
       uid: "mi-move" as MenuItemUid,
@@ -137,7 +135,9 @@ describe("move_menu_item tool", () => {
     expect(saved.orderFlag).toBe(3); // menu-wide max (2) + 1
   });
 
-  it("is an idempotent no-op (success-with-structured) when the item is already on the requested day", async () => {
+  it("is an idempotent no-op (success-with-structured) when the item is already on the requested day", async ({
+    kh,
+  }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Plan", days: 3 });
     const item = makeMenuItem({ uid: "mi-1" as MenuItemUid, menuUid: "m-1", day: 2, name: "Tacos" });
     // All three guard stores must be seeded (menus + items + mealTypes) — the guard
@@ -161,7 +161,7 @@ describe("move_menu_item tool", () => {
     expect(kh.client().saveMenuItems).not.toHaveBeenCalled();
   });
 
-  it("an orphaned item (null menuUid) is an isError — it has no parent menu to move within", async () => {
+  it("an orphaned item (null menuUid) is an isError — it has no parent menu to move within", async ({ kh }) => {
     const item = makeMenuItem({ uid: "mi-1" as MenuItemUid, menuUid: null, day: 1, name: "Leftovers" });
     kh.seed({
       menus: [],
@@ -177,7 +177,7 @@ describe("move_menu_item tool", () => {
     expect(kh.client().saveMenuItems).not.toHaveBeenCalled();
   });
 
-  it("reports a UID miss without saving", async () => {
+  it("reports a UID miss without saving", async ({ kh }) => {
     // All three guard stores must be seeded — empty arrays mark hasSynced true.
     kh.seed({
       menus: [],

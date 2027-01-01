@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 import { z } from "zod";
 
-import { collectToolSpecs } from "../../scripts/tool-specs.js";
 import { RecipeUidSchema } from "../../src/domains/recipe/ids.js";
 import { structuredResult, toolResult } from "../../src/shared/tools.js";
+import { it } from "../support/tool-specs.js";
 
 /**
  * ADR-0013 structured-output conformance — the channel is *expressible* (the
@@ -25,8 +25,6 @@ import { structuredResult, toolResult } from "../../src/shared/tools.js";
  * unexpectedly (or one that should have but didn't) trips the gate rather than
  * sliding by.
  */
-
-const specs = await collectToolSpecs();
 
 describe("ADR-0013: structured-output envelope and rollout", () => {
   it("structuredResult carries the payload on BOTH channels — structuredContent and JSON text", () => {
@@ -63,7 +61,7 @@ describe("ADR-0013: structured-output envelope and rollout", () => {
     expect(result.structuredContent).toEqual({ items: [{ uid: "r1", name: "Pasta" }] });
   });
 
-  it("only the listed tools declare an outputSchema", () => {
+  it("only the listed tools declare an outputSchema", ({ specs }) => {
     const withSchema = specs
       .filter((s) => s.outputSchema !== undefined)
       .map((s) => s.name)

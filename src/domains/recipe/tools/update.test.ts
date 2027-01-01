@@ -1,19 +1,17 @@
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { RecipeState } from "../module.js";
 
 import { makeCategory, makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
 import { updateRecipeInputSchema } from "./update.js";
 
-describe("update_recipe tool", () => {
-  const kh = useKernelHarness<RecipeState>("recipe");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
+const it = kernelTest<RecipeState>("recipe");
 
-  it("provided fields are updated, omitted fields retain existing values", async () => {
+describe("update_recipe tool", () => {
+  it("provided fields are updated, omitted fields retain existing values", async ({ kh }) => {
     const recipe = makeRecipe({ name: "Old Name", servings: "2" });
     const updated = makeRecipe({ ...recipe, name: "New Name", servings: "2" });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));
@@ -26,7 +24,7 @@ describe("update_recipe tool", () => {
     expect(callArgs?.servings).toBe("2"); // unchanged from existing
   });
 
-  it("existing categories are preserved untouched when not provided", async () => {
+  it("existing categories are preserved untouched when not provided", async ({ kh }) => {
     const catA = makeCategory({ name: "Category A" });
     const recipe = makeRecipe({ categories: [catA.uid] });
     const updated = makeRecipe({ ...recipe, name: "New Name", categories: [catA.uid] });
@@ -39,7 +37,7 @@ describe("update_recipe tool", () => {
     expect(callArgs?.categories).toEqual([catA.uid]); // categories are not touched by update_recipe
   });
 
-  it("saveRecipe and notifySync are each called exactly once with the merged recipe", async () => {
+  it("saveRecipe and notifySync are each called exactly once with the merged recipe", async ({ kh }) => {
     const recipe = makeRecipe({ name: "Old", servings: "4" });
     const updated = makeRecipe({ ...recipe, name: "New", servings: "4" });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));
@@ -54,7 +52,7 @@ describe("update_recipe tool", () => {
     expect(callArgs?.servings).toBe("4");
   });
 
-  it("carries structuredContent with the saved recipe's machine fields", async () => {
+  it("carries structuredContent with the saved recipe's machine fields", async ({ kh }) => {
     const recipe = makeRecipe({ name: "Old Name" });
     const updated = makeRecipe({ ...recipe, name: "New Name" });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));
@@ -66,7 +64,7 @@ describe("update_recipe tool", () => {
     expect(result.structuredContent).toMatchObject({ uid: updated.uid, name: "New Name" });
   });
 
-  it("UID not found is an isError result with no structuredContent and skips the API call", async () => {
+  it("UID not found is an isError result with no structuredContent and skips the API call", async ({ kh }) => {
     const recipe = makeRecipe();
     kh.seed({ recipes: [recipe] });
 
@@ -78,7 +76,7 @@ describe("update_recipe tool", () => {
     expect(kh.client().saveRecipe).not.toHaveBeenCalled();
   });
 
-  it("saveRecipe errs — an isError result with no structuredContent and store is not updated", async () => {
+  it("saveRecipe errs — an isError result with no structuredContent and store is not updated", async ({ kh }) => {
     const recipe = makeRecipe();
     vi.mocked(kh.client().saveRecipe).mockReturnValue(errAsync(new Error("Conflict")));
     kh.seed({ recipes: [recipe] });
@@ -94,7 +92,7 @@ describe("update_recipe tool", () => {
     expect(kh.state().recipe.store.activeSize).toBe(before);
   });
 
-  it("cold-start guard fires before any store lookup", async () => {
+  it("cold-start guard fires before any store lookup", async ({ kh }) => {
     // store never seeded — hasSynced is false
     const text = await kh.callToolText("update_recipe", { uid: "any-uid", name: "New" });
 
@@ -102,7 +100,7 @@ describe("update_recipe tool", () => {
     expect(kh.client().saveRecipe).not.toHaveBeenCalled();
   });
 
-  it("notes field is updated when provided", async () => {
+  it("notes field is updated when provided", async ({ kh }) => {
     const recipe = makeRecipe({ notes: null });
     const updated = makeRecipe({ ...recipe, notes: "test note" });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));
@@ -114,7 +112,7 @@ describe("update_recipe tool", () => {
     expect(callArgs?.notes).toBe("test note");
   });
 
-  it("commits the saved recipe to the store", async () => {
+  it("commits the saved recipe to the store", async ({ kh }) => {
     const recipe = makeRecipe({ name: "Old Name" });
     const updated = makeRecipe({ ...recipe, name: "Updated Name" });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));

@@ -1,10 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import type { RecipeUid } from "../ids.js";
 
 import { makeCategory, makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
+
+const it = kernelTest("recipe");
 
 type ListRecipesPayload = {
   context: { source: string };
@@ -25,11 +27,7 @@ type ListRecipesPayload = {
 };
 
 describe("list_recipes tool", () => {
-  const kh = useKernelHarness("recipe");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("returns recipe names sorted alphabetically", async () => {
+  it("returns recipe names sorted alphabetically", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Zucchini Soup" }), makeRecipe({ name: "Apple Crumble" })] });
 
     const text = await kh.callToolText("list_recipes", { offset: 0, limit: 25 });
@@ -39,7 +37,7 @@ describe("list_recipes tool", () => {
     expect(applePos).toBeLessThan(zucchiniPos);
   });
 
-  it("created date appears in each list entry", async () => {
+  it("created date appears in each list entry", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Pasta", created: "2025-06-01T00:00:00Z" })] });
 
     const payload = await kh.callToolJson<ListRecipesPayload>("list_recipes", { offset: 0, limit: 25 });
@@ -47,7 +45,7 @@ describe("list_recipes tool", () => {
     expect(payload.items[0]!.created).toBe("2025-06-01T00:00:00Z");
   });
 
-  it("rating appears in list entry when greater than zero", async () => {
+  it("rating appears in list entry when greater than zero", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Pasta", rating: 3 })] });
 
     const payload = await kh.callToolJson<ListRecipesPayload>("list_recipes", { offset: 0, limit: 25 });
@@ -55,7 +53,7 @@ describe("list_recipes tool", () => {
     expect(payload.items[0]!.rating).toBe(3);
   });
 
-  it("rating omitted from list entry when zero", async () => {
+  it("rating omitted from list entry when zero", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Pasta", rating: 0 })] });
 
     const payload = await kh.callToolJson<ListRecipesPayload>("list_recipes", { offset: 0, limit: 25 });
@@ -63,42 +61,42 @@ describe("list_recipes tool", () => {
     expect(payload.items[0]!.rating).toBe(0);
   });
 
-  it("pinned marker appears when isPinned is true", async () => {
+  it("pinned marker appears when isPinned is true", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Pasta", isPinned: true })] });
 
     const payload = await kh.callToolJson<ListRecipesPayload>("list_recipes", { offset: 0, limit: 25 });
     expect(payload.items[0]!.isPinned).toBe(true);
   });
 
-  it("pinned marker absent when isPinned is false", async () => {
+  it("pinned marker absent when isPinned is false", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Pasta", isPinned: false })] });
 
     const payload = await kh.callToolJson<ListRecipesPayload>("list_recipes", { offset: 0, limit: 25 });
     expect(payload.items[0]!.isPinned).toBe(false);
   });
 
-  it("on-grocery-list marker appears when onGroceryList is true", async () => {
+  it("on-grocery-list marker appears when onGroceryList is true", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Pasta", onGroceryList: true })] });
 
     const payload = await kh.callToolJson<ListRecipesPayload>("list_recipes", { offset: 0, limit: 25 });
     expect(payload.items[0]!.onGroceryList).toBe(true);
   });
 
-  it("on-grocery-list marker absent when onGroceryList is false", async () => {
+  it("on-grocery-list marker absent when onGroceryList is false", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Pasta", onGroceryList: false })] });
 
     const payload = await kh.callToolJson<ListRecipesPayload>("list_recipes", { offset: 0, limit: 25 });
     expect(payload.items[0]!.onGroceryList).toBe(false);
   });
 
-  it("empty store returns cold-start message", async () => {
+  it("empty store returns cold-start message", async ({ kh }) => {
     // store never seeded — size === 0, hasSynced false
     const text = await kh.callToolText("list_recipes", { offset: 0, limit: 25 });
 
     expect(text.toLowerCase()).toContain("try again");
   });
 
-  it("pagination offset and limit are respected", async () => {
+  it("pagination offset and limit are respected", async ({ kh }) => {
     kh.seed({
       recipes: Array.from({ length: 10 }, (_, i) => makeRecipe({ name: `Recipe ${String(i + 1).padStart(2, "0")}` })),
     });
@@ -110,7 +108,7 @@ describe("list_recipes tool", () => {
     expect(payload.offset).toBe(5);
   });
 
-  it("emits structured recipe rows with uid, category names, and the pagination cursor", async () => {
+  it("emits structured recipe rows with uid, category names, and the pagination cursor", async ({ kh }) => {
     const cat = makeCategory({ name: "Dessert" });
     kh.seed({
       categories: [cat],
@@ -146,7 +144,7 @@ describe("list_recipes tool", () => {
     });
   });
 
-  it("over-paging past the end is an error, not an empty success", async () => {
+  it("over-paging past the end is an error, not an empty success", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Only One" })] });
     const result = await kh.callTool("list_recipes", { offset: 5, limit: 25 });
     expect(result.isError).toBe(true);

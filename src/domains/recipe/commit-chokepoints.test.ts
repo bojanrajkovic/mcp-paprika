@@ -2,13 +2,15 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { CategoryUid, RecipeUid } from "./ids.js";
 import type { RecipeState, RecipeWrites } from "./module.js";
 
 import { makeCategory, makeRecipe } from "../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../test/support/kernel-harness.js";
+
+const it = kernelTest<RecipeState, RecipeWrites>("recipe");
 
 /**
  * Tests the recipe domain's save functions (`commitRecipe` and `commitCategoryUpsert`)
@@ -16,12 +18,8 @@ import { useKernelHarness } from "../../../test/support/kernel-harness.js";
  * events that keep `discover_recipes` up to date (#177).
  */
 describe("recipe commit chokepoints", () => {
-  const kh = useKernelHarness<RecipeState, RecipeWrites>("recipe");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
   describe("when the disk write fails", () => {
-    it("keeps the first edit, so a second edit doesn't undo it in Paprika", async () => {
+    it("keeps the first edit, so a second edit doesn't undo it in Paprika", async ({ kh }) => {
       const recipe = makeRecipe({ uid: "r-1" as RecipeUid, rating: 0, notes: "old notes" });
       kh.seed({ recipes: [recipe] });
       const state = kh.state();
@@ -41,7 +39,7 @@ describe("recipe commit chokepoints", () => {
       expect(JSON.parse(file)).toMatchObject({ rating: 5, notes: "new notes" });
     });
 
-    it("keeps a recipe that was refreshed from Paprika", async () => {
+    it("keeps a recipe that was refreshed from Paprika", async ({ kh }) => {
       const recipe = makeRecipe({ uid: "r-1" as RecipeUid, name: "Old", hash: "h1" });
       kh.seed({ recipes: [recipe] });
       const state = kh.state();
@@ -58,7 +56,7 @@ describe("recipe commit chokepoints", () => {
   });
 
   describe("re-index seam emits (#177)", () => {
-    it("commitRecipe emits recipe-changed for a live recipe", async () => {
+    it("commitRecipe emits recipe-changed for a live recipe", async ({ kh }) => {
       kh.seed({ recipes: [] });
       const writes = kh.writes();
       const emit = vi.spyOn(kh.infra().indexEvents, "emit");
@@ -69,7 +67,7 @@ describe("recipe commit chokepoints", () => {
       expect(emit).toHaveBeenCalledWith({ type: "recipe-changed", recipes: [saved] });
     });
 
-    it("commitRecipe emits recipe-removed for a trashed recipe", async () => {
+    it("commitRecipe emits recipe-removed for a trashed recipe", async ({ kh }) => {
       kh.seed({ recipes: [] });
       const writes = kh.writes();
       const emit = vi.spyOn(kh.infra().indexEvents, "emit");
@@ -80,7 +78,7 @@ describe("recipe commit chokepoints", () => {
       expect(emit).toHaveBeenCalledWith({ type: "recipe-removed", uids: [trashed.uid] });
     });
 
-    it("commitCategoryUpsert emits category-changed (the rename re-embed path)", async () => {
+    it("commitCategoryUpsert emits category-changed (the rename re-embed path)", async ({ kh }) => {
       kh.seed({ categories: [] });
       const writes = kh.writes();
       const emit = vi.spyOn(kh.infra().indexEvents, "emit");

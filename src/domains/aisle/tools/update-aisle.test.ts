@@ -1,19 +1,17 @@
 import { errAsync, okAsync, ResultAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { AisleState } from "../module.js";
 import type { Aisle } from "../types.js";
 
 import { makeAisle } from "../../../../test/domains/aisle/__fixtures__/aisles.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { type KernelHarness, kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getJson, getText } from "../../../../test/support/tool-test-utils.js";
 
-describe("update_aisle tool", () => {
-  const kh = useKernelHarness<AisleState>("aisle");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
+const it = kernelTest<AisleState>("aisle");
 
-  function seedCatalog(): { produce: Aisle; dairy: Aisle; frozen: Aisle } {
+describe("update_aisle tool", () => {
+  function seedCatalog(kh: KernelHarness<AisleState>): { produce: Aisle; dairy: Aisle; frozen: Aisle } {
     const produce = makeAisle({ name: "Produce", orderFlag: 0 });
     const dairy = makeAisle({ name: "Dairy", orderFlag: 1 });
     const frozen = makeAisle({ name: "Frozen", orderFlag: 2 });
@@ -21,29 +19,29 @@ describe("update_aisle tool", () => {
     return { produce, dairy, frozen };
   }
 
-  it("returns sync-not-ready message when the catalog has not synced", async () => {
+  it("returns sync-not-ready message when the catalog has not synced", async ({ kh }) => {
     const text = await kh.callToolText("update_aisle", { uid: "aisle-x", name: "Veg" });
     expect(text.toLowerCase()).toContain("not yet synced");
   });
 
-  it("returns not-found for an unknown UID", async () => {
-    seedCatalog();
+  it("returns not-found for an unknown UID", async ({ kh }) => {
+    seedCatalog(kh);
     const result = await kh.callTool("update_aisle", { uid: "nope", name: "Veg" });
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toBeUndefined();
     expect(getText(result)).toContain('No aisle found with UID "nope"');
   });
 
-  it("requires at least one of name/position", async () => {
-    const { produce } = seedCatalog();
+  it("requires at least one of name/position", async ({ kh }) => {
+    const { produce } = seedCatalog(kh);
     const result = await kh.callTool("update_aisle", { uid: produce.uid });
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toBeUndefined();
     expect(getText(result)).toContain("Nothing to update");
   });
 
-  it("renames an aisle, echoing the whole catalog over structuredContent", async () => {
-    const { produce, dairy, frozen } = seedCatalog();
+  it("renames an aisle, echoing the whole catalog over structuredContent", async ({ kh }) => {
+    const { produce, dairy, frozen } = seedCatalog(kh);
 
     const result = await kh.callTool("update_aisle", { uid: produce.uid, name: "Fresh Produce" });
 
@@ -67,8 +65,8 @@ describe("update_aisle tool", () => {
     });
   });
 
-  it("rejects a rename that collides with another aisle's name", async () => {
-    const { produce } = seedCatalog();
+  it("rejects a rename that collides with another aisle's name", async ({ kh }) => {
+    const { produce } = seedCatalog(kh);
     const result = await kh.callTool("update_aisle", { uid: produce.uid, name: "dairy" });
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toBeUndefined();
@@ -76,8 +74,8 @@ describe("update_aisle tool", () => {
     expect(kh.client().saveAisles).not.toHaveBeenCalled();
   });
 
-  it("moves an aisle to a new position and renumbers contiguously", async () => {
-    const { produce, dairy, frozen } = seedCatalog();
+  it("moves an aisle to a new position and renumbers contiguously", async ({ kh }) => {
+    const { produce, dairy, frozen } = seedCatalog(kh);
 
     const text = await kh.callToolText("update_aisle", { uid: frozen.uid, position: 1 });
 
@@ -92,8 +90,8 @@ describe("update_aisle tool", () => {
     expect(text.indexOf("Produce")).toBeLessThan(text.indexOf("Dairy"));
   });
 
-  it("clamps a past-the-end position to last", async () => {
-    const { produce, dairy, frozen } = seedCatalog();
+  it("clamps a past-the-end position to last", async ({ kh }) => {
+    const { produce, dairy, frozen } = seedCatalog(kh);
 
     const text = await kh.callToolText("update_aisle", { uid: produce.uid, position: 99 });
 
@@ -104,8 +102,8 @@ describe("update_aisle tool", () => {
     expect(kh.state().store.get(produce.uid)?.orderFlag).toBe(2);
   });
 
-  it("reports no changes when name and position already match", async () => {
-    const { produce, dairy, frozen } = seedCatalog();
+  it("reports no changes when name and position already match", async ({ kh }) => {
+    const { produce, dairy, frozen } = seedCatalog(kh);
     const result = await kh.callTool("update_aisle", { uid: produce.uid, name: "Produce" });
     // An update whose requested end-state already holds is an idempotent success,
     // not an error — it echoes the unchanged catalog over structuredContent.
@@ -122,8 +120,8 @@ describe("update_aisle tool", () => {
     expect(kh.client().saveAisles).not.toHaveBeenCalled();
   });
 
-  it("serializes concurrent renames — only one of two same-name renames wins", async () => {
-    const { produce, dairy } = seedCatalog();
+  it("serializes concurrent renames — only one of two same-name renames wins", async ({ kh }) => {
+    const { produce, dairy } = seedCatalog(kh);
     // Hold the first rename's save open so the second call arrives while the
     // first is mid-flight. With the catalog write lock, the second waits and
     // then sees the committed name; without it, both pass the clash check.
@@ -149,8 +147,8 @@ describe("update_aisle tool", () => {
     expect(kh.state().store.get(dairy.uid)?.name).toBe("Dairy");
   });
 
-  it("surfaces a save failure without touching the store", async () => {
-    const { produce } = seedCatalog();
+  it("surfaces a save failure without touching the store", async ({ kh }) => {
+    const { produce } = seedCatalog(kh);
     vi.mocked(kh.client().saveAisles).mockReturnValue(
       errAsync({ kind: "http", status: 500, message: "boom" } as never),
     );

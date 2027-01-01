@@ -1,17 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import type { PantryItemUid } from "../ids.js";
 import type { PantryState } from "../module.js";
 
 import { makePantryItem } from "../../../../test/domains/pantry/__fixtures__/pantry.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
+
+const it = kernelTest<PantryState>("pantry");
 
 describe("list_pantry_items tool", () => {
-  const kh = useKernelHarness<PantryState>("pantry");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("returns sorted listing with ingredient names and UIDs", async () => {
+  it("returns sorted listing with ingredient names and UIDs", async ({ kh }) => {
     kh.seed({
       pantry: [
         makePantryItem({ ingredient: "Sugar" }),
@@ -46,7 +44,7 @@ describe("list_pantry_items tool", () => {
     }
   });
 
-  it("returns friendly message for empty pantry", async () => {
+  it("returns friendly message for empty pantry", async ({ kh }) => {
     kh.seed({ pantry: [] });
 
     const payload = await kh.callToolJson<{ items: Array<unknown> }>("list_pantry_items", {});
@@ -55,7 +53,7 @@ describe("list_pantry_items tool", () => {
     expect(payload.items).toHaveLength(0);
   });
 
-  it("emits structured rows; absent quantity/aisle normalize to null", async () => {
+  it("emits structured rows; absent quantity/aisle normalize to null", async ({ kh }) => {
     kh.seed({
       pantry: [
         makePantryItem({
@@ -86,7 +84,7 @@ describe("list_pantry_items tool", () => {
     ]);
   });
 
-  it("cold-start (hasSynced false) returns guard error", async () => {
+  it("cold-start (hasSynced false) returns guard error", async ({ kh }) => {
     // Store never seeded — hasSynced remains false.
     const text = await kh.callToolText("list_pantry_items", {});
 

@@ -1,13 +1,15 @@
 import { fromAny } from "@total-typescript/shoehorn";
 import { okAsync, type ResultAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { RecipeUid } from "../../../domains/recipe/ids.js";
 import type { SemanticResult, VectorStore, VectorStoreFailure } from "../../vector-store.js";
 
 import { makeCategory, makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { type KernelHarness, kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
+
+const it = kernelTest("discover");
 
 // Build a minimal mock vector store whose `search` spy resolves with pre-supplied results.
 // `uid` is loosened to a plain string so tests pass literal UIDs; branded here.
@@ -26,20 +28,13 @@ function makeMockVectorStore(results: ReadonlyArray<{ uid: string; score: number
 // Inject a mock vector store into the discover module's state after setup.
 // `DiscoverState.vectorStore` is TypeScript-readonly but a plain JS object at runtime,
 // so the cast lets us replace the null default with a spy.
-function injectVectorStore(
-  kh: ReturnType<typeof useKernelHarness>,
-  mockVs: ReturnType<typeof makeMockVectorStore>,
-): void {
+function injectVectorStore(kh: KernelHarness, mockVs: ReturnType<typeof makeMockVectorStore>): void {
   (kh.state() as { vectorStore: VectorStore | null }).vectorStore = fromAny(mockVs);
 }
 
 describe("discover_recipes tool", () => {
-  const kh = useKernelHarness("discover");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
   describe("tool registration and input schema", () => {
-    it("tool is registered and callable", async () => {
+    it("tool is registered and callable", async ({ kh }) => {
       const mockVs = makeMockVectorStore([{ uid: "test-uid", score: 0.9, recipeName: "Test Recipe" }]);
       injectVectorStore(kh, mockVs);
       kh.seed({ recipes: [makeRecipe({ name: "Test Recipe" })] });
@@ -48,7 +43,7 @@ describe("discover_recipes tool", () => {
       await expect(kh.callTool("discover_recipes", { query: "test" })).resolves.toBeTruthy();
     });
 
-    it("topK defaults to 5 when not provided", async () => {
+    it("topK defaults to 5 when not provided", async ({ kh }) => {
       const mockVs = makeMockVectorStore();
       injectVectorStore(kh, mockVs);
       kh.seed({ recipes: [makeRecipe()] });
@@ -60,7 +55,7 @@ describe("discover_recipes tool", () => {
       expect(mockVs.search).toHaveBeenCalledWith("test", 5, undefined);
     });
 
-    it("topK uses provided value", async () => {
+    it("topK uses provided value", async ({ kh }) => {
       const mockVs = makeMockVectorStore();
       injectVectorStore(kh, mockVs);
       kh.seed({ recipes: [makeRecipe()] });
@@ -70,7 +65,7 @@ describe("discover_recipes tool", () => {
       expect(mockVs.search).toHaveBeenCalledWith("test", 10, undefined);
     });
 
-    it("minScore is forwarded to vectorStore.search when provided", async () => {
+    it("minScore is forwarded to vectorStore.search when provided", async ({ kh }) => {
       const mockVs = makeMockVectorStore();
       injectVectorStore(kh, mockVs);
       kh.seed({ recipes: [makeRecipe()] });
@@ -82,7 +77,7 @@ describe("discover_recipes tool", () => {
   });
 
   describe("search and result formatting", () => {
-    it("vectorStore.search is called with query and topK", async () => {
+    it("vectorStore.search is called with query and topK", async ({ kh }) => {
       const mockVs = makeMockVectorStore([{ uid: "recipe-1", score: 0.85, recipeName: "Pasta" }]);
       injectVectorStore(kh, mockVs);
       kh.seed({ recipes: [makeRecipe({ uid: "recipe-1" as RecipeUid })] });
@@ -92,7 +87,7 @@ describe("discover_recipes tool", () => {
       expect(mockVs.search).toHaveBeenCalledWith("italian", 7, undefined);
     });
 
-    it("result includes recipe name with integer percentage match", async () => {
+    it("result includes recipe name with integer percentage match", async ({ kh }) => {
       const mockVs = makeMockVectorStore([{ uid: "recipe-1", score: 0.923, recipeName: "Chocolate Cake" }]);
       injectVectorStore(kh, mockVs);
       kh.seed({
@@ -110,7 +105,7 @@ describe("discover_recipes tool", () => {
       expect(json.items[0]!.score).toBeCloseTo(0.923, 2);
     });
 
-    it("categories are resolved and displayed when present", async () => {
+    it("categories are resolved and displayed when present", async ({ kh }) => {
       const category = makeCategory({ name: "Dessert" });
       const mockVs = makeMockVectorStore([{ uid: "recipe-1", score: 0.9, recipeName: "Cake" }]);
       injectVectorStore(kh, mockVs);
@@ -124,7 +119,7 @@ describe("discover_recipes tool", () => {
       expect(text).toContain("Dessert");
     });
 
-    it("categories are an empty array when recipe has no categories", async () => {
+    it("categories are an empty array when recipe has no categories", async ({ kh }) => {
       const mockVs = makeMockVectorStore([{ uid: "recipe-1", score: 0.9, recipeName: "Bread" }]);
       injectVectorStore(kh, mockVs);
       kh.seed({
@@ -138,7 +133,7 @@ describe("discover_recipes tool", () => {
       expect(json.items[0]!.categories).toEqual([]);
     });
 
-    it("prepTime and cookTime are displayed when present", async () => {
+    it("prepTime and cookTime are displayed when present", async ({ kh }) => {
       const mockVs = makeMockVectorStore([{ uid: "recipe-1", score: 0.9, recipeName: "Pasta" }]);
       injectVectorStore(kh, mockVs);
       kh.seed({
@@ -154,7 +149,7 @@ describe("discover_recipes tool", () => {
       expect(json.items[0]!.cookTime).toBe("30 min");
     });
 
-    it("prepTime and cookTime are null when absent", async () => {
+    it("prepTime and cookTime are null when absent", async ({ kh }) => {
       const mockVs = makeMockVectorStore([{ uid: "recipe-1", score: 0.9, recipeName: "Soup" }]);
       injectVectorStore(kh, mockVs);
       kh.seed({
@@ -170,7 +165,7 @@ describe("discover_recipes tool", () => {
       expect(json.items[0]!.cookTime).toBeNull();
     });
 
-    it("result includes UID in backtick format", async () => {
+    it("result includes UID in backtick format", async ({ kh }) => {
       const mockVs = makeMockVectorStore([{ uid: "abc-def-123", score: 0.9, recipeName: "Test Recipe" }]);
       injectVectorStore(kh, mockVs);
       kh.seed({
@@ -185,7 +180,7 @@ describe("discover_recipes tool", () => {
   });
 
   describe("empty and filtered results", () => {
-    it("search returns empty array — no recipes found message", async () => {
+    it("search returns empty array — no recipes found message", async ({ kh }) => {
       const mockVs = makeMockVectorStore([]);
       injectVectorStore(kh, mockVs);
       kh.seed({ recipes: [makeRecipe()] });
@@ -195,7 +190,7 @@ describe("discover_recipes tool", () => {
       expect(json.items).toEqual([]);
     });
 
-    it("all results map to deleted recipes — no recipes found message", async () => {
+    it("all results map to deleted recipes — no recipes found message", async ({ kh }) => {
       const mockVs = makeMockVectorStore([
         { uid: "deleted-1", score: 0.9, recipeName: "Deleted Recipe" },
         { uid: "deleted-2", score: 0.85, recipeName: "Also Deleted" },
@@ -210,7 +205,7 @@ describe("discover_recipes tool", () => {
   });
 
   describe("deleted recipe handling", () => {
-    it("silently skips deleted recipes", async () => {
+    it("silently skips deleted recipes", async ({ kh }) => {
       const mockVs = makeMockVectorStore([
         { uid: "recipe-1", score: 0.95, recipeName: "Existing 1" },
         { uid: "deleted", score: 0.9, recipeName: "Deleted" },
@@ -231,7 +226,7 @@ describe("discover_recipes tool", () => {
       expect(text).not.toContain("Deleted");
     });
 
-    it("remaining results are re-numbered sequentially after skipping deleted", async () => {
+    it("remaining results are re-numbered sequentially after skipping deleted", async ({ kh }) => {
       const mockVs = makeMockVectorStore([
         { uid: "recipe-1", score: 0.95, recipeName: "First" },
         { uid: "deleted", score: 0.9, recipeName: "Deleted" },
@@ -255,7 +250,7 @@ describe("discover_recipes tool", () => {
       expect(json.items[1]!.name).toBe("Third");
     });
 
-    it("excludes trashed recipes even though store.get returns them (#177)", async () => {
+    it("excludes trashed recipes even though store.get returns them (#177)", async ({ kh }) => {
       const mockVs = makeMockVectorStore([
         { uid: "live-1", score: 0.95, recipeName: "Live One" },
         { uid: "trashed-1", score: 0.9, recipeName: "Trashed One" },
@@ -278,7 +273,7 @@ describe("discover_recipes tool", () => {
   });
 
   describe("cold-start guard", () => {
-    it("empty recipe store returns cold-start message without calling search", async () => {
+    it("empty recipe store returns cold-start message without calling search", async ({ kh }) => {
       // Inject a non-null vectorStore so the feature-gate passes; the cold-start
       // guard fires on !hasSynced() before vectorStore.search is reached.
       const mockVs = makeMockVectorStore();
@@ -293,7 +288,7 @@ describe("discover_recipes tool", () => {
   });
 
   describe("structured output", () => {
-    it("emits the shared recipe row plus a similarity score", async () => {
+    it("emits the shared recipe row plus a similarity score", async ({ kh }) => {
       const mockVs = makeMockVectorStore([{ uid: "recipe-1", score: 0.92, recipeName: "Cake" }]);
       injectVectorStore(kh, mockVs);
       kh.seed({ recipes: [makeRecipe({ uid: "recipe-1" as RecipeUid, name: "Cake", rating: 5 })] });
@@ -304,7 +299,7 @@ describe("discover_recipes tool", () => {
       expect(items[0]).toMatchObject({ uid: "recipe-1", name: "Cake", rating: 5, score: 0.92 });
     });
 
-    it("a no-match query is an empty success, carrying { items: [] }", async () => {
+    it("a no-match query is an empty success, carrying { items: [] }", async ({ kh }) => {
       const mockVs = makeMockVectorStore([]);
       injectVectorStore(kh, mockVs);
       kh.seed({ recipes: [makeRecipe()] });
@@ -313,7 +308,7 @@ describe("discover_recipes tool", () => {
       expect(result.structuredContent).toEqual({ context: { source: "discover", query: "nothing" }, items: [] });
     });
 
-    it("not configured is an error directing to search_recipes (isError, no structuredContent)", async () => {
+    it("not configured is an error directing to search_recipes (isError, no structuredContent)", async ({ kh }) => {
       // No vectorStore injected → the feature gate declines before anything else.
       kh.seed({ recipes: [makeRecipe()] });
       const result = await kh.callTool("discover_recipes", { query: "anything" });

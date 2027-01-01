@@ -4,6 +4,7 @@
   "rules": {
     "eqeqeq": "error",
     "no-console": "error",
+    "no-empty-pattern": ["error", { "allowObjectPatternsAsParameters": true }],
     "sort-imports": ["error", { "ignoreDeclarationSort": true, "ignoreCase": true }],
     "unicorn/no-empty-file": "off"
   },

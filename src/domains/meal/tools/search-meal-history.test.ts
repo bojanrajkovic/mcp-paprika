@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import type { MealTypeUid } from "../../meal-type/ids.js";
 import type { RecipeUid } from "../../recipe/ids.js";
@@ -8,10 +8,12 @@ import { makeMealType } from "../../../../test/domains/meal-type/__fixtures__/me
 import { makeMeal } from "../../../../test/domains/meal/__fixtures__/meals.js";
 import { makeCategory, makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
 import { useSundayEveningInNewYork } from "../../../../test/support/clock.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { type KernelHarness, kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getJson, getText } from "../../../../test/support/tool-test-utils.js";
 import { localNow } from "../../../utils/dates.js";
 import { searchMealHistoryInputSchema } from "./search-meal-history.js";
+
+const it = kernelTest("meal");
 
 const DINNER_UID = "dinner-uid" as MealTypeUid;
 const LUNCH_UID = "lunch-uid" as MealTypeUid;
@@ -26,11 +28,7 @@ function ymd(offset: number): string {
 }
 
 describe("search_meal_history tool", () => {
-  const kh = useKernelHarness("meal");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  function seedAll(): void {
+  function seedAll(kh: KernelHarness): void {
     const italian = makeCategory({ name: "Italian" });
     kh.seed({
       categories: [italian],
@@ -95,8 +93,8 @@ describe("search_meal_history tool", () => {
     });
   }
 
-  it("by recipe_uid: only past meals, future excluded, with last-made", async () => {
-    seedAll();
+  it("by recipe_uid: only past meals, future excluded, with last-made", async ({ kh }) => {
+    seedAll(kh);
     const json = await kh.callToolJson<{ items: Array<{ uid: string; date: string }>; total: number; offset: number }>(
       "search_meal_history",
       { recipe_uid: PASTA_UID },
@@ -106,8 +104,8 @@ describe("search_meal_history tool", () => {
     expect(json.items[0]!.date).toBe(ymd(-3));
   });
 
-  it("by class: matches only meals whose recipe is in the category", async () => {
-    seedAll();
+  it("by class: matches only meals whose recipe is in the category", async ({ kh }) => {
+    seedAll(kh);
     const json = await kh.callToolJson<{ items: Array<{ name: string }>; total: number }>("search_meal_history", {
       class: "Italian",
     });
@@ -117,8 +115,8 @@ describe("search_meal_history tool", () => {
     expect(names).not.toContain("Burger");
   });
 
-  it("recipe_uid AND class match when the recipe is in the class", async () => {
-    seedAll();
+  it("recipe_uid AND class match when the recipe is in the class", async ({ kh }) => {
+    seedAll(kh);
     const json = await kh.callToolJson<{ total: number }>("search_meal_history", {
       recipe_uid: PASTA_UID,
       class: "Italian",
@@ -126,8 +124,8 @@ describe("search_meal_history tool", () => {
     expect(json.total).toBe(2);
   });
 
-  it("recipe_uid AND class yields nothing when the recipe is not in the class", async () => {
-    seedAll();
+  it("recipe_uid AND class yields nothing when the recipe is not in the class", async ({ kh }) => {
+    seedAll(kh);
     const json = await kh.callToolJson<{ items: unknown[]; total: number }>("search_meal_history", {
       recipe_uid: BURGER_UID,
       class: "Italian",
@@ -136,8 +134,8 @@ describe("search_meal_history tool", () => {
     expect(json.items).toEqual([]);
   });
 
-  it("by meal type: returns only meals of that type including freeform", async () => {
-    seedAll();
+  it("by meal type: returns only meals of that type including freeform", async ({ kh }) => {
+    seedAll(kh);
     const json = await kh.callToolJson<{ items: Array<{ name: string; typeName: string }>; total: number }>(
       "search_meal_history",
       { type: { name: "Lunch" } },
@@ -149,19 +147,19 @@ describe("search_meal_history tool", () => {
     expect(json.items[0]!.typeName).toBe("Lunch");
   });
 
-  it("explicit since/until restricts to the window", async () => {
-    seedAll();
+  it("explicit since/until restricts to the window", async ({ kh }) => {
+    seedAll(kh);
     const json = await kh.callToolJson<{ total: number }>("search_meal_history", { since: ymd(-4), until: ymd(-1) });
     expect(json.total).toBe(3); // p-recent(-3), lunch-1(-2), b-1(-1); p-old(-10) and old(-60) out
   });
 
-  it("no filters returns last 30 days with older and future meals excluded", async () => {
-    seedAll();
+  it("no filters returns last 30 days with older and future meals excluded", async ({ kh }) => {
+    seedAll(kh);
     const json = await kh.callToolJson<{ total: number }>("search_meal_history", {});
     expect(json.total).toBe(4); // p-old(-10), p-recent(-3), lunch-1(-2), b-1(-1); old(-60) & future out
   });
 
-  it("leaves out tomorrow's meals when the UTC date is already tomorrow", async () => {
+  it("leaves out tomorrow's meals when the UTC date is already tomorrow", async ({ kh }) => {
     useSundayEveningInNewYork();
     kh.seed({
       mealTypes: [makeMealType({ uid: DINNER_UID, name: "Dinner", originalType: 2, orderFlag: 2 })],
@@ -177,8 +175,8 @@ describe("search_meal_history tool", () => {
     expect(text).not.toContain("Tomorrow");
   });
 
-  it("paginates with limit and offset", async () => {
-    seedAll();
+  it("paginates with limit and offset", async ({ kh }) => {
+    seedAll(kh);
     const page1 = await kh.callToolJson<{ items: Array<{ uid: string }>; total: number; offset: number }>(
       "search_meal_history",
       { recipe_uid: PASTA_UID, limit: 1 },
@@ -195,8 +193,8 @@ describe("search_meal_history tool", () => {
     expect(page2.offset).toBe(1);
   });
 
-  it("emits structured rows plus the total/offset pagination cursor", async () => {
-    seedAll();
+  it("emits structured rows plus the total/offset pagination cursor", async ({ kh }) => {
+    seedAll(kh);
     const result = await kh.callTool("search_meal_history", { recipe_uid: PASTA_UID });
     expect(result.isError).toBeFalsy();
     const payload = result.structuredContent as {
@@ -210,29 +208,29 @@ describe("search_meal_history tool", () => {
     expect(payload.items[0]).toMatchObject({ uid: "p-recent", recipeUid: PASTA_UID, typeName: "Dinner" });
   });
 
-  it("over-paging past the end is an error with a remediation hint, not an empty success", async () => {
-    seedAll();
+  it("over-paging past the end is an error with a remediation hint, not an empty success", async ({ kh }) => {
+    seedAll(kh);
     const result = await kh.callTool("search_meal_history", { recipe_uid: PASTA_UID, limit: 1, offset: 5 });
     expect(result.isError).toBe(true);
     expect(getText(result)).toContain("Try a lower offset");
   });
 
-  it("reports an unknown class as an error", async () => {
-    seedAll();
+  it("reports an unknown class as an error", async ({ kh }) => {
+    seedAll(kh);
     const result = await kh.callTool("search_meal_history", { class: "Klingon" });
     expect(result.isError).toBe(true);
     expect(getText(result)).toContain('No category found matching "Klingon"');
   });
 
-  it("reports an unknown meal type as an error", async () => {
-    seedAll();
+  it("reports an unknown meal type as an error", async ({ kh }) => {
+    seedAll(kh);
     const result = await kh.callTool("search_meal_history", { type: { name: "Brunch" } });
     expect(result.isError).toBe(true);
     expect(getText(result)).toContain('Unknown meal type "Brunch"');
   });
 
-  it("reports no matches for a recipe never cooked as an empty success", async () => {
-    seedAll();
+  it("reports no matches for a recipe never cooked as an empty success", async ({ kh }) => {
+    seedAll(kh);
     const result = await kh.callTool("search_meal_history", { recipe_uid: "recipe-ghost" as RecipeUid });
     const json = getJson<{ items: unknown[]; total: number; offset: number }>(result);
     expect(json.items).toEqual([]);

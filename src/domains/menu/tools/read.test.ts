@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import type { MealTypeUid } from "../../meal-type/ids.js";
 import type { RecipeUid } from "../../recipe/ids.js";
@@ -7,8 +7,10 @@ import type { MenuItemUid, MenuUid } from "../ids.js";
 import { makeMealType } from "../../../../test/domains/meal-type/__fixtures__/meal-types.js";
 import { makeMenu, makeMenuItem } from "../../../../test/domains/menu/__fixtures__/menus.js";
 import { makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getJson, getText } from "../../../../test/support/tool-test-utils.js";
+
+const it = kernelTest("menu");
 
 const BREAKFAST = makeMealType({
   uid: "breakfast-uid" as MealTypeUid,
@@ -19,23 +21,19 @@ const BREAKFAST = makeMealType({
 const DINNER = makeMealType({ uid: "dinner-uid" as MealTypeUid, name: "Dinner", orderFlag: 2, originalType: 2 });
 
 describe("list_menus tool", () => {
-  const kh = useKernelHarness("menu");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("blocks when stores are not synced", async () => {
+  it("blocks when stores are not synced", async ({ kh }) => {
     // stores never seeded — hasSynced stays false
     const text = await kh.callToolText("list_menus", {});
     expect(text.toLowerCase()).toContain("not yet synced");
   });
 
-  it("returns an empty message when no menus exist", async () => {
+  it("returns an empty message when no menus exist", async ({ kh }) => {
     kh.seed({ menus: [], menuItems: [], mealTypes: [BREAKFAST, DINNER] });
     const json = await kh.callToolJson<{ items: unknown[] }>("list_menus", {});
     expect(json.items).toEqual([]);
   });
 
-  it("lists each menu with item count, day span, and UID", async () => {
+  it("lists each menu with item count, day span, and UID", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Holiday", days: 3 });
     const items = [makeMenuItem({ menuUid: "m-1", day: 1 }), makeMenuItem({ menuUid: "m-1", day: 2 })];
     kh.seed({ menus: [menu], menuItems: items, mealTypes: [BREAKFAST, DINNER] });
@@ -46,7 +44,7 @@ describe("list_menus tool", () => {
     expect(json.items[0]).toEqual({ uid: "m-1", name: "Holiday", itemCount: 2, days: 3 });
   });
 
-  it("emits structured menu rows with uid, item count, and day span", async () => {
+  it("emits structured menu rows with uid, item count, and day span", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Holiday", days: 3 });
     const items = [makeMenuItem({ menuUid: "m-1", day: 1 }), makeMenuItem({ menuUid: "m-1", day: 2 })];
     kh.seed({ menus: [menu], menuItems: items, mealTypes: [BREAKFAST, DINNER] });
@@ -56,7 +54,7 @@ describe("list_menus tool", () => {
     expect(rows).toEqual([{ uid: "m-1", name: "Holiday", itemCount: 2, days: 3 }]);
   });
 
-  it("uses singular 'day' for a one-day menu", async () => {
+  it("uses singular 'day' for a one-day menu", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-2" as MenuUid, name: "Single", days: 1 });
     kh.seed({ menus: [menu], menuItems: [], mealTypes: [BREAKFAST, DINNER] });
     const json = await kh.callToolJson<{
@@ -66,7 +64,7 @@ describe("list_menus tool", () => {
     expect(json.items[0]).toMatchObject({ name: "Single", itemCount: 0, days: 1 });
   });
 
-  it("sorts by orderFlag then name (Paprika order, not alphabetical)", async () => {
+  it("sorts by orderFlag then name (Paprika order, not alphabetical)", async ({ kh }) => {
     const later = makeMenu({ uid: "m-z" as MenuUid, name: "Aardvark", orderFlag: 5 });
     const earlier = makeMenu({ uid: "m-a" as MenuUid, name: "Zucchini", orderFlag: 1 });
     kh.seed({ menus: [later, earlier], menuItems: [], mealTypes: [BREAKFAST, DINNER] });
@@ -74,7 +72,7 @@ describe("list_menus tool", () => {
     expect(text.indexOf("Zucchini")).toBeLessThan(text.indexOf("Aardvark"));
   });
 
-  it("breaks orderFlag ties by name", async () => {
+  it("breaks orderFlag ties by name", async ({ kh }) => {
     const b = makeMenu({ uid: "m-b" as MenuUid, name: "Bravo", orderFlag: 0 });
     const a = makeMenu({ uid: "m-c" as MenuUid, name: "Alpha", orderFlag: 0 });
     kh.seed({ menus: [b, a], menuItems: [], mealTypes: [BREAKFAST, DINNER] });
@@ -84,17 +82,13 @@ describe("list_menus tool", () => {
 });
 
 describe("read_menu tool", () => {
-  const kh = useKernelHarness("menu");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("blocks when stores are not synced", async () => {
+  it("blocks when stores are not synced", async ({ kh }) => {
     // stores never seeded — hasSynced stays false
     const text = await kh.callToolText("read_menu", { lookup: { uid: "whatever" } });
     expect(text.toLowerCase()).toContain("not yet synced");
   });
 
-  it("renders clean day lines; menuitem+recipe UIDs ride structuredContent", async () => {
+  it("renders clean day lines; menuitem+recipe UIDs ride structuredContent", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-10" as MenuUid, name: "Dinner Week", days: 2 });
     const item = makeMenuItem({
       uid: "mi-10" as MenuItemUid,
@@ -134,7 +128,7 @@ describe("read_menu tool", () => {
     ]);
   });
 
-  it("denormalizes the linked recipe's metadata onto the row for rich widget rows", async () => {
+  it("denormalizes the linked recipe's metadata onto the row for rich widget rows", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-rich" as MenuUid, name: "Rich Week", days: 1 });
     const item = makeMenuItem({
       uid: "mi-rich" as MenuItemUid,
@@ -152,21 +146,21 @@ describe("read_menu tool", () => {
     expect(structured.items[0]?.recipe).toMatchObject({ uid: "r-1", rating: 4, totalTime: "3 hr" });
   });
 
-  it("a not-found read carries no structuredContent (errorResult)", async () => {
+  it("a not-found read carries no structuredContent (errorResult)", async ({ kh }) => {
     kh.seed({ menus: [makeMenu({ uid: "m-x" as MenuUid })], menuItems: [], mealTypes: [BREAKFAST, DINNER] });
     const result = await kh.callTool("read_menu", { lookup: { uid: "missing" } });
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toBeUndefined();
   });
 
-  it("resolves a menu by name (case-insensitive)", async () => {
+  it("resolves a menu by name (case-insensitive)", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-11" as MenuUid, name: "Thanksgiving Dinner" });
     kh.seed({ menus: [menu], menuItems: [], mealTypes: [BREAKFAST, DINNER] });
     const json = await kh.callToolJson<{ name: string }>("read_menu", { lookup: { name: "thanksgiving" } });
     expect(json.name).toBe("Thanksgiving Dinner");
   });
 
-  it("reports no match for an unknown UID", async () => {
+  it("reports no match for an unknown UID", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-12" as MenuUid, name: "Present" });
     kh.seed({ menus: [menu], menuItems: [], mealTypes: [BREAKFAST, DINNER] });
     const result = await kh.callTool("read_menu", { lookup: { uid: "missing" } });
@@ -176,7 +170,7 @@ describe("read_menu tool", () => {
     );
   });
 
-  it("reports no match for a name with no hits", async () => {
+  it("reports no match for a name with no hits", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-13" as MenuUid, name: "Present" });
     kh.seed({ menus: [menu], menuItems: [], mealTypes: [BREAKFAST, DINNER] });
     const result = await kh.callTool("read_menu", { lookup: { name: "nonexistent" } });
@@ -184,7 +178,7 @@ describe("read_menu tool", () => {
     expect(getText(result)).toBe('No menus found matching "nonexistent". Use list_menus to find it.');
   });
 
-  it("disambiguates when multiple menus match the same tier", async () => {
+  it("disambiguates when multiple menus match the same tier", async ({ kh }) => {
     const a = makeMenu({ uid: "m-14" as MenuUid, name: "Summer Plan A" });
     const b = makeMenu({ uid: "m-15" as MenuUid, name: "Summer Plan B" });
     kh.seed({ menus: [a, b], menuItems: [], mealTypes: [BREAKFAST, DINNER] });

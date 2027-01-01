@@ -1,10 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect } from "vitest";
 
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { installTestTelemetry } from "../../../../test/support/telemetry-test-utils.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
 import { recordSessionId } from "../../../telemetry/client-fingerprint.js";
 import { ATTR_MCP_SESSION_ID } from "../../../telemetry/semconv.js";
+
+const it = kernelTest("widgets");
 
 // Module scope, before any recording (the shared instruments memoize on first use).
 const telemetry = installTestTelemetry();
@@ -19,14 +21,9 @@ const SPAN_ID = "b7ad6b7169203331";
 const TRACEPARENT = `00-${TRACE_ID}-${SPAN_ID}-01`;
 
 describe("record_widget_timing", () => {
-  const kh = useKernelHarness("widgets");
-  beforeEach(async () => {
-    await kh.setup();
-    telemetry.spanExporter.reset();
-  });
-  afterEach(kh.teardown);
+  beforeEach(() => telemetry.spanExporter.reset());
 
-  it("emits a child span per measure, parented under the smuggled read span", async () => {
+  it("emits a child span per measure, parented under the smuggled read span", async ({ kh }) => {
     const result = await kh.callTool("record_widget_timing", {
       traceparent: TRACEPARENT,
       timeOrigin: 1_000_000,
@@ -54,7 +51,7 @@ describe("record_widget_timing", () => {
     expect(ms(mounted[0]!.duration)).toBeCloseTo(80, 1);
   });
 
-  it("stamps mcp.session.id on the render spans when the session is known", async () => {
+  it("stamps mcp.session.id on the render spans when the session is known", async ({ kh }) => {
     recordSessionId(kh.server().server, "sess-widget-1");
     await kh.callTool("record_widget_timing", {
       traceparent: TRACEPARENT,
@@ -66,7 +63,7 @@ describe("record_widget_timing", () => {
     expect(span.attributes[ATTR_MCP_SESSION_ID]).toBe("sess-widget-1");
   });
 
-  it("clamps a garbage timeOrigin/duration so it cannot overflow the OTLP epoch", async () => {
+  it("clamps a garbage timeOrigin/duration so it cannot overflow the OTLP epoch", async ({ kh }) => {
     await kh.callTool("record_widget_timing", {
       traceparent: TRACEPARENT,
       timeOrigin: 1e300, // absurd client clock
@@ -81,7 +78,7 @@ describe("record_widget_timing", () => {
     expect(span.startTime[0]).toBeLessThan(Date.now() / 1000 + 86_400);
   });
 
-  it("degrades a malformed traceparent to a local-root span without throwing", async () => {
+  it("degrades a malformed traceparent to a local-root span without throwing", async ({ kh }) => {
     const result = await kh.callTool("record_widget_timing", {
       traceparent: "not-a-traceparent",
       timeOrigin: 1_000_000,

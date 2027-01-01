@@ -1,5 +1,5 @@
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { MealTypeUid } from "../../meal-type/ids.js";
 import type { MealState } from "../../meal/module.js";
@@ -13,8 +13,10 @@ import { makeMealType } from "../../../../test/domains/meal-type/__fixtures__/me
 import { makeMeal } from "../../../../test/domains/meal/__fixtures__/meals.js";
 import { makeMenu, makeMenuItem } from "../../../../test/domains/menu/__fixtures__/menus.js";
 import { makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { type KernelHarness, kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getJson, getText } from "../../../../test/support/tool-test-utils.js";
+
+const it = kernelTest("meal-planner");
 
 const BREAKFAST_UID = "breakfast-uid" as MealTypeUid;
 const LUNCH_UID = "lunch-uid" as MealTypeUid;
@@ -62,11 +64,7 @@ function multiDayMenuSeed(): { menus: Menu[]; menuItems: MenuItem[] } {
 }
 
 describe("schedule_menu — guards", () => {
-  const kh = useKernelHarness("meal-planner");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("recipe store cold → recipe-sync message", async () => {
+  it("recipe store cold → recipe-sync message", async ({ kh }) => {
     // seed menu, meal-type, meal but NOT recipes
     kh.seed({
       menus: [],
@@ -79,7 +77,7 @@ describe("schedule_menu — guards", () => {
     expect(kh.client().saveMeals).not.toHaveBeenCalled();
   });
 
-  it("menu store cold → menu-sync message", async () => {
+  it("menu store cold → menu-sync message", async ({ kh }) => {
     // seed recipes and meal-type and meal but NOT menus/menuItems
     kh.seed({
       recipes: [
@@ -93,7 +91,7 @@ describe("schedule_menu — guards", () => {
     expect(text).toContain("Menu data is not yet synced");
   });
 
-  it("meal-type store cold → menu-sync message (menuStartGuard gates mealTypeStore)", async () => {
+  it("meal-type store cold → menu-sync message (menuStartGuard gates mealTypeStore)", async ({ kh }) => {
     // seed recipes and menu/menuItems and meal but NOT meal-types
     kh.seed({
       recipes: [
@@ -108,7 +106,7 @@ describe("schedule_menu — guards", () => {
     expect(text).toContain("Menu data is not yet synced");
   });
 
-  it("meal store cold → planner-sync message", async () => {
+  it("meal store cold → planner-sync message", async ({ kh }) => {
     // seed recipes, menus, meal-types but NOT meals
     kh.seed({
       recipes: [
@@ -126,11 +124,7 @@ describe("schedule_menu — guards", () => {
 });
 
 describe("schedule_menu — menu resolution", () => {
-  const kh = useKernelHarness("meal-planner");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  function seedAll(opts: { menus?: Menu[]; menuItems?: MenuItem[] } = {}) {
+  function seedAll(kh: KernelHarness, opts: { menus?: Menu[]; menuItems?: MenuItem[] } = {}) {
     kh.seed({
       recipes: [
         makeRecipe({ uid: BUTTER_CHICKEN_UID, name: "(Not) Butter Chicken" }),
@@ -143,8 +137,8 @@ describe("schedule_menu — menu resolution", () => {
     });
   }
 
-  it("uid_miss → no menu found", async () => {
-    seedAll();
+  it("uid_miss → no menu found", async ({ kh }) => {
+    seedAll(kh);
     const result = await kh.callTool("schedule_menu", { menu: { uid: "nope" as MenuUid }, start_date: "2026-05-27" });
     expect(result.isError).toBe(true);
     expect(getText(result)).toBe(
@@ -152,15 +146,15 @@ describe("schedule_menu — menu resolution", () => {
     );
   });
 
-  it("text_none → no menus matching", async () => {
-    seedAll();
+  it("text_none → no menus matching", async ({ kh }) => {
+    seedAll(kh);
     const result = await kh.callTool("schedule_menu", { menu: { name: "Ghost Menu" }, start_date: "2026-05-27" });
     expect(result.isError).toBe(true);
     expect(getText(result)).toBe('No menus found matching "Ghost Menu". Use list_menus to find it.');
   });
 
-  it("text_many → disambiguation list", async () => {
-    seedAll({
+  it("text_many → disambiguation list", async ({ kh }) => {
+    seedAll(kh, {
       menus: [
         makeMenu({ uid: "m-a" as MenuUid, name: "Week Plan A" }),
         makeMenu({ uid: "m-b" as MenuUid, name: "Week Plan B" }),
@@ -175,8 +169,8 @@ describe("schedule_menu — menu resolution", () => {
     expect(text).toContain("`m-b`");
   });
 
-  it("empty menu → informational message, no POST", async () => {
-    seedAll({
+  it("empty menu → informational message, no POST", async ({ kh }) => {
+    seedAll(kh, {
       menus: [makeMenu({ uid: MENU_UID, name: "Multi-Day", days: 3 })],
       menuItems: [],
     });
@@ -190,11 +184,7 @@ describe("schedule_menu — menu resolution", () => {
 });
 
 describe("schedule_menu — materialization", () => {
-  const kh = useKernelHarness("meal-planner");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("wire-capture scenario: day-1 and day-3 Dinners → start and start+2, both order_flag 0", async () => {
+  it("wire-capture scenario: day-1 and day-3 Dinners → start and start+2, both order_flag 0", async ({ kh }) => {
     kh.seed({
       recipes: [
         makeRecipe({ uid: BUTTER_CHICKEN_UID, name: "(Not) Butter Chicken" }),
@@ -239,7 +229,7 @@ describe("schedule_menu — materialization", () => {
     expect(structured.items.every((i) => i.typeName === "Dinner")).toBe(true);
   });
 
-  it("two items on the SAME day → flags 0 and 1 (per-date sequence within the batch)", async () => {
+  it("two items on the SAME day → flags 0 and 1 (per-date sequence within the batch)", async ({ kh }) => {
     kh.seed({
       recipes: [
         makeRecipe({ uid: BUTTER_CHICKEN_UID, name: "(Not) Butter Chicken" }),
@@ -276,7 +266,7 @@ describe("schedule_menu — materialization", () => {
     expect(payload.every((m) => m.date === "2026-05-27 00:00:00")).toBe(true);
   });
 
-  it("same-day flags follow MENU LAYOUT order (meal-type order), not store insertion order", async () => {
+  it("same-day flags follow MENU LAYOUT order (meal-type order), not store insertion order", async ({ kh }) => {
     // The menu lists Dinner before Lunch (store-insertion order), but order_flag
     // must sequence by meal-type order within the date — Lunch (typeorder 1) gets
     // flag 0, Dinner (typeorder 2) gets flag 1 — matching the wire capture.
@@ -321,7 +311,7 @@ describe("schedule_menu — materialization", () => {
     expect(payload[0]?.typeUid).toBe(LUNCH_UID);
   });
 
-  it("pre-existing planner meal on the date → new flag seeds from getMaxOrderFlagOn + 1", async () => {
+  it("pre-existing planner meal on the date → new flag seeds from getMaxOrderFlagOn + 1", async ({ kh }) => {
     kh.seed({
       recipes: [makeRecipe({ uid: BUTTER_CHICKEN_UID, name: "(Not) Butter Chicken" })],
       menus: [makeMenu({ uid: MENU_UID, name: "Multi-Day", days: 1 })],
@@ -347,7 +337,7 @@ describe("schedule_menu — materialization", () => {
     expect(payload[0]?.orderFlag).toBe(4);
   });
 
-  it("freeform menu item (recipeUid: null) → materialized from its stored name", async () => {
+  it("freeform menu item (recipeUid: null) → materialized from its stored name", async ({ kh }) => {
     kh.seed({
       recipes: [],
       menus: [makeMenu({ uid: MENU_UID, name: "Multi-Day", days: 1 })],
@@ -377,7 +367,7 @@ describe("schedule_menu — materialization", () => {
     });
   });
 
-  it("unknown/custom typeUid → type integer falls back to 0, typeUid preserved", async () => {
+  it("unknown/custom typeUid → type integer falls back to 0, typeUid preserved", async ({ kh }) => {
     kh.seed({
       recipes: [makeRecipe({ uid: BUTTER_CHICKEN_UID, name: "(Not) Butter Chicken" })],
       menus: [makeMenu({ uid: MENU_UID, name: "Multi-Day", days: 1 })],
@@ -406,7 +396,7 @@ describe("schedule_menu — materialization", () => {
     ).toMatchObject({ typeUid: "custom-unsynced-type", typeName: null });
   });
 
-  it("menu item with null day and null typeUid → untyped meal on the start date", async () => {
+  it("menu item with null day and null typeUid → untyped meal on the start date", async ({ kh }) => {
     kh.seed({
       recipes: [makeRecipe({ uid: BUTTER_CHICKEN_UID, name: "(Not) Butter Chicken" })],
       menus: [makeMenu({ uid: MENU_UID, name: "Multi-Day", days: null })],
@@ -433,11 +423,7 @@ describe("schedule_menu — materialization", () => {
 });
 
 describe("schedule_menu — rejection paths", () => {
-  const kh = useKernelHarness("meal-planner");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("unknown recipe → whole batch rejected, zero POST", async () => {
+  it("unknown recipe → whole batch rejected, zero POST", async ({ kh }) => {
     kh.seed({
       recipes: [makeRecipe({ uid: BUTTER_CHICKEN_UID, name: "(Not) Butter Chicken" })],
       menus: [makeMenu({ uid: MENU_UID, name: "Multi-Day", days: 3 })],
@@ -467,7 +453,7 @@ describe("schedule_menu — rejection paths", () => {
     expect(kh.client().saveMeals).not.toHaveBeenCalled();
   });
 
-  it("unparseable start_date → error, zero POST", async () => {
+  it("unparseable start_date → error, zero POST", async ({ kh }) => {
     kh.seed({
       recipes: [
         makeRecipe({ uid: BUTTER_CHICKEN_UID, name: "(Not) Butter Chicken" }),
@@ -482,7 +468,7 @@ describe("schedule_menu — rejection paths", () => {
     expect(kh.client().saveMeals).not.toHaveBeenCalled();
   });
 
-  it("returns an error and saves nothing locally when saveMeals fails", async () => {
+  it("returns an error and saves nothing locally when saveMeals fails", async ({ kh }) => {
     kh.seed({
       recipes: [
         makeRecipe({ uid: BUTTER_CHICKEN_UID, name: "(Not) Butter Chicken" }),
@@ -505,7 +491,7 @@ describe("schedule_menu — rejection paths", () => {
     expect(mealSelf.store.getInDateRange().total).toBe(0);
   });
 
-  it("schedules the meals when the disk write fails", async () => {
+  it("schedules the meals when the disk write fails", async ({ kh }) => {
     kh.seed({
       recipes: [
         makeRecipe({ uid: BUTTER_CHICKEN_UID, name: "(Not) Butter Chicken" }),

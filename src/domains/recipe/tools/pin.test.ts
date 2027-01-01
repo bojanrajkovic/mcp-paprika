@@ -1,19 +1,17 @@
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { RecipeState } from "../module.js";
 
 import { makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
 import { pinRecipeInputSchema, unpinRecipeInputSchema } from "./pin.js";
 
-describe("pin_recipe tool", () => {
-  const kh = useKernelHarness<RecipeState>("recipe");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
+const it = kernelTest<RecipeState>("recipe");
 
-  it("sets isPinned true and the text JSON carries isPinned: true", async () => {
+describe("pin_recipe tool", () => {
+  it("sets isPinned true and the text JSON carries isPinned: true", async ({ kh }) => {
     const recipe = makeRecipe({ isPinned: false });
     const updated = makeRecipe({ uid: recipe.uid, isPinned: true });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));
@@ -25,7 +23,7 @@ describe("pin_recipe tool", () => {
     expect(vi.mocked(kh.client().saveRecipe).mock.calls[0]?.[0]).toMatchObject({ isPinned: true });
   });
 
-  it("commits the updated recipe to the store", async () => {
+  it("commits the updated recipe to the store", async ({ kh }) => {
     const recipe = makeRecipe({ isPinned: false });
     const updated = makeRecipe({ uid: recipe.uid, isPinned: true });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));
@@ -36,7 +34,7 @@ describe("pin_recipe tool", () => {
     expect(kh.state().recipe.store.get(recipe.uid)?.isPinned).toBe(true);
   });
 
-  it("carries structuredContent with the pinned recipe's machine fields", async () => {
+  it("carries structuredContent with the pinned recipe's machine fields", async ({ kh }) => {
     const recipe = makeRecipe({ isPinned: false });
     const updated = makeRecipe({ uid: recipe.uid, isPinned: true });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));
@@ -48,7 +46,7 @@ describe("pin_recipe tool", () => {
     expect(result.structuredContent).toMatchObject({ uid: updated.uid, isPinned: true });
   });
 
-  it("unknown UID is an isError result with no structuredContent and skips the API call", async () => {
+  it("unknown UID is an isError result with no structuredContent and skips the API call", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe()] });
 
     const result = await kh.callTool("pin_recipe", { uid: "nonexistent-uid" });
@@ -61,7 +59,7 @@ describe("pin_recipe tool", () => {
     expect(kh.client().saveRecipe).not.toHaveBeenCalled();
   });
 
-  it("saveRecipe errs — an isError result with no structuredContent", async () => {
+  it("saveRecipe errs — an isError result with no structuredContent", async ({ kh }) => {
     const recipe = makeRecipe({ isPinned: false });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(errAsync(new Error("Network error")));
     kh.seed({ recipes: [recipe] });
@@ -74,7 +72,7 @@ describe("pin_recipe tool", () => {
     expect(result.structuredContent).toBeUndefined();
   });
 
-  it("cold-start guard fires before any store lookup", async () => {
+  it("cold-start guard fires before any store lookup", async ({ kh }) => {
     const text = await kh.callToolText("pin_recipe", { uid: "any-uid" });
 
     expect(text.toLowerCase()).toContain("try again");
@@ -87,11 +85,7 @@ describe("pin_recipe tool", () => {
 });
 
 describe("unpin_recipe tool", () => {
-  const kh = useKernelHarness<RecipeState>("recipe");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("sets isPinned false and the text JSON carries isPinned: false", async () => {
+  it("sets isPinned false and the text JSON carries isPinned: false", async ({ kh }) => {
     const recipe = makeRecipe({ isPinned: true });
     const updated = makeRecipe({ uid: recipe.uid, isPinned: false });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));
@@ -103,7 +97,7 @@ describe("unpin_recipe tool", () => {
     expect(vi.mocked(kh.client().saveRecipe).mock.calls[0]?.[0]).toMatchObject({ isPinned: false });
   });
 
-  it("commits the updated recipe to the store", async () => {
+  it("commits the updated recipe to the store", async ({ kh }) => {
     const recipe = makeRecipe({ isPinned: true });
     const updated = makeRecipe({ uid: recipe.uid, isPinned: false });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));
@@ -114,7 +108,7 @@ describe("unpin_recipe tool", () => {
     expect(kh.state().recipe.store.get(recipe.uid)?.isPinned).toBe(false);
   });
 
-  it("carries structuredContent with the unpinned recipe's machine fields", async () => {
+  it("carries structuredContent with the unpinned recipe's machine fields", async ({ kh }) => {
     const recipe = makeRecipe({ isPinned: true });
     const updated = makeRecipe({ uid: recipe.uid, isPinned: false });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));
@@ -126,7 +120,7 @@ describe("unpin_recipe tool", () => {
     expect(result.structuredContent).toMatchObject({ uid: updated.uid, isPinned: false });
   });
 
-  it("unknown UID is an isError result with no structuredContent and skips the API call", async () => {
+  it("unknown UID is an isError result with no structuredContent and skips the API call", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe()] });
 
     const result = await kh.callTool("unpin_recipe", { uid: "nonexistent-uid" });
@@ -139,7 +133,7 @@ describe("unpin_recipe tool", () => {
     expect(kh.client().saveRecipe).not.toHaveBeenCalled();
   });
 
-  it("saveRecipe errs — an isError result with no structuredContent", async () => {
+  it("saveRecipe errs — an isError result with no structuredContent", async ({ kh }) => {
     const recipe = makeRecipe({ isPinned: true });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(errAsync(new Error("Network error")));
     kh.seed({ recipes: [recipe] });
@@ -152,7 +146,7 @@ describe("unpin_recipe tool", () => {
     expect(result.structuredContent).toBeUndefined();
   });
 
-  it("cold-start guard fires before any store lookup", async () => {
+  it("cold-start guard fires before any store lookup", async ({ kh }) => {
     const text = await kh.callToolText("unpin_recipe", { uid: "any-uid" });
 
     expect(text.toLowerCase()).toContain("try again");

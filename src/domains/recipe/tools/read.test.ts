@@ -1,15 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import { makeCategory, makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
 
-describe("read_recipe tool", () => {
-  const kh = useKernelHarness("recipe");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
+const it = kernelTest("recipe");
 
-  it("UID lookup returns the recipe payload as JSON text carrying the UID", async () => {
+describe("read_recipe tool", () => {
+  it("UID lookup returns the recipe payload as JSON text carrying the UID", async ({ kh }) => {
     const recipe = makeRecipe({ name: "Chocolate Cake" });
     kh.seed({ recipes: [recipe] });
     const text = await kh.callToolText("read_recipe", { lookup: { uid: recipe.uid } });
@@ -20,7 +18,7 @@ describe("read_recipe tool", () => {
     expect(parsed.name).toBe("Chocolate Cake");
   });
 
-  it("UID lookup includes category names", async () => {
+  it("UID lookup includes category names", async ({ kh }) => {
     const category = makeCategory({ name: "Dessert" });
     const recipe = makeRecipe({ name: "Chocolate Cake", categories: [category.uid] });
     kh.seed({ recipes: [recipe], categories: [category] });
@@ -30,25 +28,25 @@ describe("read_recipe tool", () => {
     expect(parsed.categories).toContain("Dessert");
   });
 
-  it("exact title match returns the recipe", async () => {
+  it("exact title match returns the recipe", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Chocolate Cake" })] });
     const text = await kh.callToolText("read_recipe", { lookup: { title: "Chocolate Cake" } });
     expect((JSON.parse(text) as { name: string }).name).toBe("Chocolate Cake");
   });
 
-  it("starts-with title match returns the recipe", async () => {
+  it("starts-with title match returns the recipe", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Chocolate Cake" })] });
     const text = await kh.callToolText("read_recipe", { lookup: { title: "Choco" } });
     expect((JSON.parse(text) as { name: string }).name).toBe("Chocolate Cake");
   });
 
-  it("contains title match returns the recipe", async () => {
+  it("contains title match returns the recipe", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Chocolate Cake" })] });
     const text = await kh.callToolText("read_recipe", { lookup: { title: "late Ca" } });
     expect((JSON.parse(text) as { name: string }).name).toBe("Chocolate Cake");
   });
 
-  it("multiple title matches return an isError disambiguation list", async () => {
+  it("multiple title matches return an isError disambiguation list", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Pasta Bolognese" }), makeRecipe({ name: "Pasta Carbonara" })] });
     const result = await kh.callTool("read_recipe", { lookup: { title: "Pasta" } });
     expect(result.isError).toBe(true);
@@ -60,7 +58,7 @@ describe("read_recipe tool", () => {
     expect(text).not.toContain("## Ingredients");
   });
 
-  it("UID not found returns an isError not-found message naming search_recipes", async () => {
+  it("UID not found returns an isError not-found message naming search_recipes", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe()] });
     const result = await kh.callTool("read_recipe", { lookup: { uid: "nonexistent-uid" } });
     expect(result.isError).toBe(true);
@@ -69,20 +67,20 @@ describe("read_recipe tool", () => {
     );
   });
 
-  it("title search with no matches returns an isError not-found message naming search_recipes", async () => {
+  it("title search with no matches returns an isError not-found message naming search_recipes", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Pasta" })] });
     const result = await kh.callTool("read_recipe", { lookup: { title: "Zyzzyva Surprise" } });
     expect(result.isError).toBe(true);
     expect(getText(result)).toBe('No recipes found matching "Zyzzyva Surprise". Use search_recipes to find it.');
   });
 
-  it("cold-start (empty store) returns the cold-start guard error", async () => {
+  it("cold-start (empty store) returns the cold-start guard error", async ({ kh }) => {
     // store never seeded — size === 0, hasSynced false
     const text = await kh.callToolText("read_recipe", { lookup: { uid: "anything" } });
     expect(text.toLowerCase()).toContain("try again");
   });
 
-  it("carries structuredContent with the recipe's machine fields", async () => {
+  it("carries structuredContent with the recipe's machine fields", async ({ kh }) => {
     const category = makeCategory({ name: "Dessert" });
     const recipe = makeRecipe({
       name: "Chocolate Cake",
@@ -105,14 +103,14 @@ describe("read_recipe tool", () => {
     });
   });
 
-  it("a not-found result carries no structuredContent (errorResult)", async () => {
+  it("a not-found result carries no structuredContent (errorResult)", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe()] });
     const result = await kh.callTool("read_recipe", { lookup: { uid: "nonexistent-uid" } });
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toBeUndefined();
   });
 
-  it("structured photoUrl coalesces the imported image_url when no Paprika photo is set", async () => {
+  it("structured photoUrl coalesces the imported image_url when no Paprika photo is set", async ({ kh }) => {
     // Imported/web recipes commonly carry imageUrl with photoUrl still null; a card
     // rendering from photoUrl alone would drop the photo.
     const recipe = makeRecipe({ name: "Imported", imageUrl: "https://site/hero.jpg", photoUrl: null });

@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { okAsync } from "neverthrow";
-import { vi } from "vitest";
+import { it as base, vi } from "vitest";
 
 import type { GroceryState } from "../../src/domains/grocery/module.js";
 import type { MenuState } from "../../src/domains/menu/module.js";
@@ -47,7 +47,7 @@ function makeTestConfig(): PaprikaConfig {
 /**
  * A mock {@link PaprikaClient} whose every method is a memoized `vi.fn()`: accessing
  * `client.saveRecipe` lazily creates (and caches) a spy, so a write-tool test configures
- * and asserts the live mock post-setup — `vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(…))`
+ * and asserts on the mock — `vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(…))`
  * then `expect(kh.client().saveRecipe).toHaveBeenCalledOnce()` — with no per-test injection.
  * Every auto-stub returns `okAsync(undefined)` (the client surface is Result-native —
  * ADR-0010 — so consumers chain `.match`/`.andThen`/`.orElse` on the return); methods
@@ -148,50 +148,16 @@ function seedBuilt(built: ReadonlyMap<string, Built>, data: SeedData): void {
   }
 }
 
-interface LiveHarness {
-  readonly server: McpServer;
-  readonly callTool: (name: string, args: Record<string, unknown>) => Promise<CallToolResult>;
-  readonly callResourceList: (name: string) => Promise<unknown>;
-  readonly callResource: (name: string, uid: string, uri?: string) => Promise<unknown>;
-  readonly setElicitResponder: (responder?: ElicitResponder) => void;
-  readonly built: ReadonlyMap<string, Built>;
-  readonly rootState: unknown;
-  readonly rootWrites: unknown;
-  readonly infra: Infra;
-}
-
-export interface UseKernelHarnessOptions {
+interface KernelTestOptions {
   readonly client?: Partial<Record<keyof PaprikaClient, unknown>>;
   readonly config?: PaprikaConfig;
 }
 
 /**
- * The kernel analogue of `makeTestServer` + `makeCtx` + `seed`, in the composable
- * `useFoo` style (like {@link useXdgIsolation}): create it once at describe scope, wire
- * `setup`/`teardown` into `beforeEach`/`afterEach`, then use the action + accessor methods
- * inside each test. `setup()` redirects `XDG_CACHE_HOME` into a fresh temp dir (so every
- * module's `DiskCache` is isolated), builds the module under test plus its declared-
- * dependency closure against a test {@link Infra}, registers ONLY the root module's
- * tools/resources on a stub server, and wires the root's `ctx.deps` from the built deps'
- * contracts (so a tool reaches its deps' real APIs exactly as in production). `teardown()`
- * delegates to {@link useXdgIsolation}, which restores the env and removes the temp dir.
- *
- * ```ts
- * const kh = useKernelHarness("recipe");
- * beforeEach(kh.setup);
- * afterEach(kh.teardown);
- * it("reads a recipe", async () => {
- *   kh.seed({ recipes: [makeRecipe({ name: "Soup" })] });
- *   expect((await kh.callToolJson("read_recipe", { lookup: { title: "Soup" } })).name).toBe("Soup");
- * });
- * ```
- *
- * Tests run sequentially per file, so the process-wide XDG mutation is safe — do NOT use
- * `it.concurrent` with this harness.
+ * A module and its dependencies, built for one test. {@link kernelTest} registers the module's own
+ * tools and resources on a stub server.
  */
 export interface KernelHarness<State = unknown, Writes = unknown> {
-  readonly setup: () => Promise<void>;
-  readonly teardown: () => Promise<void>;
   readonly callTool: (name: string, args: Record<string, unknown>) => Promise<CallToolResult>;
   /** `callTool` then the text of the first content block — the common read-assertion shorthand. */
   readonly callToolText: (name: string, args: Record<string, unknown>) => Promise<string>;
@@ -202,7 +168,7 @@ export interface KernelHarness<State = unknown, Writes = unknown> {
   /** Drive the elicitation gate (ADR-0012): set an accept/decline responder, or unset to fail-open. */
   readonly setElicitResponder: (responder?: ElicitResponder) => void;
   readonly seed: (data: SeedData) => void;
-  /** The root module's `state`, typed via the `State` generic (e.g. `useKernelHarness<RecipeState>("recipe")`). */
+  /** The root module's `state`, typed via the `State` generic (e.g. `kernelTest<RecipeState>("recipe")`). */
   readonly state: () => State;
   /** Any built module's `state`, keyed by id (root + transitive deps); cast at the call site (cross-module). */
   readonly stateOf: (id: string) => unknown;
@@ -216,78 +182,75 @@ export interface KernelHarness<State = unknown, Writes = unknown> {
   readonly server: () => McpServer;
 }
 
-export function useKernelHarness<State = unknown, Writes = unknown>(
-  rootId: DomainId,
-  opts: UseKernelHarnessOptions = {},
-): KernelHarness<State, Writes> {
-  const xdg = useXdgIsolation("mcp-paprika-kernel");
-  let state: LiveHarness | null = null;
-  const live = (): LiveHarness => {
-    if (state === null) throw new Error("useKernelHarness: call setup() first (wire kh.setup into beforeEach)");
-    return state;
-  };
+/**
+ * Creates an `it` that passes each test a new {@link KernelHarness} as `kh`. The harness contains
+ * the `rootId` module and its dependencies, but `kernelTest` registers only the `rootId` module's
+ * tools and resources. Each harness has its own cache folder, which `kernelTest` deletes after the
+ * test. Vitest builds a harness only when a test or hook uses `kh`.
+ *
+ * ```ts
+ * const it = kernelTest("recipe");
+ *
+ * it("reads a recipe", async ({ kh }) => {
+ *   kh.seed({ recipes: [makeRecipe({ name: "Soup" })] });
+ *   expect((await kh.callToolJson("read_recipe", { lookup: { title: "Soup" } })).name).toBe("Soup");
+ * });
+ * ```
+ *
+ * To use the harness in a hook, call `it.beforeEach(({ kh }) => …)`.
+ *
+ * Don't use `it.concurrent`, because the harness changes `XDG_CACHE_HOME` for the whole process.
+ */
+export function kernelTest<State = unknown, Writes = unknown>(rootId: DomainId, opts: KernelTestOptions = {}) {
+  return base.extend("kh", async ({}, { onCleanup }): Promise<KernelHarness<State, Writes>> => {
+    const xdg = useXdgIsolation("mcp-paprika-kernel");
+    await xdg.setup();
+    onCleanup(xdg.teardown);
 
-  return {
-    async setup(): Promise<void> {
-      await xdg.setup();
-      const cacheDir = getCacheDir();
-      const infra = makeKernelInfra({
-        cacheDir,
-        ...(opts.client ? { client: opts.client } : {}),
-        ...(opts.config ? { config: opts.config } : {}),
-      });
+    const infra = makeKernelInfra({
+      cacheDir: getCacheDir(),
+      ...(opts.client ? { client: opts.client } : {}),
+      ...(opts.config ? { config: opts.config } : {}),
+    });
 
-      const order = closure(rootId);
-      const built = new Map<string, Built>();
-      // `closure` is dependency-ordered, so every dep is already built when m builds —
-      // thread its declared deps' contracts into `.build` exactly as the kernel does.
-      for (const m of order) {
-        const buildDeps: Record<string, unknown> = {};
-        for (const depId of m.dependsOn) buildDeps[depId] = built.get(depId)!.api;
-        built.set(m.id, await m.build(infra, buildDeps));
-      }
+    const order = closure(rootId);
+    const built = new Map<string, Built>();
+    // `closure` is dependency-ordered, so every dep is already built when m builds —
+    // thread its declared deps' contracts into `.build` exactly as the kernel does.
+    for (const m of order) {
+      const buildDeps: Record<string, unknown> = {};
+      for (const depId of m.dependsOn) buildDeps[depId] = built.get(depId)!.api;
+      built.set(m.id, await m.build(infra, buildDeps));
+    }
 
-      const rootModule = order[order.length - 1]!;
-      const root = built.get(rootId)!;
-      const deps: Record<string, unknown> = {};
-      for (const depId of rootModule.dependsOn) deps[depId] = built.get(depId)!.api;
+    const rootModule = order[order.length - 1]!;
+    const root = built.get(rootId)!;
+    const deps: Record<string, unknown> = {};
+    for (const depId of rootModule.dependsOn) deps[depId] = built.get(depId)!.api;
 
-      const { server, callTool, callResourceList, callResource, setElicitResponder } = makeTestServer();
-      const ctx = { state: root.state, writes: root.writes ?? {}, deps, infra, server };
-      for (const tool of root.tools) tool.register(ctx);
-      for (const resource of root.resources ?? []) resource.register(ctx);
+    const { server, callTool, callResourceList, callResource, setElicitResponder } = makeTestServer();
+    const writes = root.writes ?? {};
+    const ctx = { state: root.state, writes, deps, infra, server };
+    for (const tool of root.tools) tool.register(ctx);
+    for (const resource of root.resources ?? []) resource.register(ctx);
 
-      state = {
-        server,
-        callTool,
-        callResourceList,
-        callResource,
-        setElicitResponder,
-        built,
-        rootState: root.state,
-        rootWrites: root.writes ?? {},
-        infra,
-      };
-    },
-    async teardown(): Promise<void> {
-      state = null;
-      await xdg.teardown();
-    },
-    callTool: (name, args) => live().callTool(name, args),
-    callToolText: async (name, args) => getText(await live().callTool(name, args)),
-    callToolJson: async (name, args) => JSON.parse(getText(await live().callTool(name, args))),
-    callResourceList: (name) => live().callResourceList(name),
-    callResource: (name, uid, uri) => live().callResource(name, uid, uri),
-    setElicitResponder: (responder) => live().setElicitResponder(responder),
-    seed: (data) => {
-      seedBuilt(live().built, data);
-    },
-    state: () => live().rootState as State,
-    stateOf: (id) => live().built.get(id)?.state,
-    apiOf: (id) => live().built.get(id)?.api,
-    writes: () => live().rootWrites as Writes,
-    infra: () => live().infra,
-    server: () => live().server,
-    client: () => live().infra.client,
-  };
+    return {
+      callTool,
+      callToolText: async (name, args) => getText(await callTool(name, args)),
+      callToolJson: async (name, args) => JSON.parse(getText(await callTool(name, args))),
+      callResourceList,
+      callResource,
+      setElicitResponder,
+      seed: (data) => {
+        seedBuilt(built, data);
+      },
+      state: () => root.state as State,
+      stateOf: (id) => built.get(id)?.state,
+      apiOf: (id) => built.get(id)?.api,
+      writes: () => writes as Writes,
+      infra: () => infra,
+      server: () => server,
+      client: () => infra.client,
+    };
+  });
 }

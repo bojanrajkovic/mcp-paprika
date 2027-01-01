@@ -1,5 +1,5 @@
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { MealTypeUid } from "../../meal-type/ids.js";
 import type { MenuItemUid, MenuUid } from "../ids.js";
@@ -7,23 +7,21 @@ import type { MenuState } from "../module.js";
 
 import { makeMealType } from "../../../../test/domains/meal-type/__fixtures__/meal-types.js";
 import { makeMenu, makeMenuItem } from "../../../../test/domains/menu/__fixtures__/menus.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getJson, getText } from "../../../../test/support/tool-test-utils.js";
+
+const it = kernelTest<MenuState>("menu");
 
 const DINNER_TYPE = makeMealType({ uid: "dinner-uid" as MealTypeUid, name: "Dinner", orderFlag: 2, originalType: 2 });
 
 describe("create_menu tool", () => {
-  const kh = useKernelHarness<MenuState>("menu");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("returns sync-not-ready message when stores not loaded", async () => {
+  it("returns sync-not-ready message when stores not loaded", async ({ kh }) => {
     // DO NOT seed menus/menuItems/mealTypes — stores stay cold
     const text = await kh.callToolText("create_menu", { name: "Holiday" });
     expect(text.toLowerCase()).toContain("not yet synced");
   });
 
-  it("creates a menu with uppercase UUID, default days, and renders markdown", async () => {
+  it("creates a menu with uppercase UUID, default days, and renders markdown", async ({ kh }) => {
     kh.seed({ menus: [], menuItems: [], mealTypes: [DINNER_TYPE] });
     vi.mocked(kh.client().saveMenus).mockReturnValue(
       okAsync([makeMenu({ name: "Holiday", days: 1, notes: "", deleted: false })]),
@@ -45,7 +43,7 @@ describe("create_menu tool", () => {
     expect(kh.state().menus.store.getAll()).toHaveLength(1);
   });
 
-  it("carries structuredContent for the new (empty) menu", async () => {
+  it("carries structuredContent for the new (empty) menu", async ({ kh }) => {
     kh.seed({ menus: [], menuItems: [], mealTypes: [DINNER_TYPE] });
     vi.mocked(kh.client().saveMenus).mockReturnValue(
       okAsync([makeMenu({ uid: "m-new" as MenuUid, name: "Holiday", days: 1, notes: "" })]),
@@ -57,7 +55,7 @@ describe("create_menu tool", () => {
     expect(result.structuredContent).toMatchObject({ uid: "m-new", name: "Holiday", days: 1, items: [] });
   });
 
-  it("a duplicate name is an isError with no structuredContent", async () => {
+  it("a duplicate name is an isError with no structuredContent", async ({ kh }) => {
     const existing = makeMenu({ uid: "m-dup" as MenuUid, name: "Thanksgiving" });
     kh.seed({ menus: [existing], menuItems: [], mealTypes: [DINNER_TYPE] });
 
@@ -67,7 +65,7 @@ describe("create_menu tool", () => {
     expect(result.structuredContent).toBeUndefined();
   });
 
-  it("honors explicit days and notes", async () => {
+  it("honors explicit days and notes", async ({ kh }) => {
     kh.seed({ menus: [], menuItems: [], mealTypes: [DINNER_TYPE] });
     vi.mocked(kh.client().saveMenus).mockReturnValue(okAsync([makeMenu({ name: "Week", days: 7, notes: "low carb" })]));
 
@@ -84,7 +82,7 @@ describe("create_menu tool", () => {
     expect(json.notes).toBe("low carb");
   });
 
-  it("assigns the next free orderFlag", async () => {
+  it("assigns the next free orderFlag", async ({ kh }) => {
     const existing = makeMenu({ uid: "m-1" as MenuUid, name: "First", orderFlag: 4 });
     kh.seed({ menus: [existing], menuItems: [], mealTypes: [DINNER_TYPE] });
     vi.mocked(kh.client().saveMenus).mockReturnValue(okAsync([makeMenu({ name: "Second" })]));
@@ -96,7 +94,7 @@ describe("create_menu tool", () => {
     expect(savedArg?.orderFlag).toBe(5);
   });
 
-  it("rejects a duplicate name (exact, case-insensitive) and surfaces the existing UID", async () => {
+  it("rejects a duplicate name (exact, case-insensitive) and surfaces the existing UID", async ({ kh }) => {
     const existing = makeMenu({ uid: "m-dup" as MenuUid, name: "Thanksgiving" });
     kh.seed({ menus: [existing], menuItems: [], mealTypes: [DINNER_TYPE] });
 
@@ -107,7 +105,7 @@ describe("create_menu tool", () => {
     expect(kh.client().saveMenus).not.toHaveBeenCalled();
   });
 
-  it("allows creation when the name only matches by starts-with, not exact", async () => {
+  it("allows creation when the name only matches by starts-with, not exact", async ({ kh }) => {
     const existing = makeMenu({ uid: "m-pre" as MenuUid, name: "Thanksgiving Dinner" });
     kh.seed({ menus: [existing], menuItems: [], mealTypes: [DINNER_TYPE] });
     vi.mocked(kh.client().saveMenus).mockReturnValue(okAsync([makeMenu({ name: "Thanksgiving" })]));
@@ -118,17 +116,13 @@ describe("create_menu tool", () => {
 });
 
 describe("update_menu tool", () => {
-  const kh = useKernelHarness<MenuState>("menu");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("returns sync-not-ready message when stores not loaded", async () => {
+  it("returns sync-not-ready message when stores not loaded", async ({ kh }) => {
     // DO NOT seed menus/menuItems/mealTypes — stores stay cold
     const text = await kh.callToolText("update_menu", { lookup: { uid: "m-1" }, name: "X" });
     expect(text.toLowerCase()).toContain("not yet synced");
   });
 
-  it("rejects when no mutable field is provided", async () => {
+  it("rejects when no mutable field is provided", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Plan" });
     kh.seed({ menus: [menu], menuItems: [], mealTypes: [DINNER_TYPE] });
 
@@ -139,7 +133,7 @@ describe("update_menu tool", () => {
     expect(kh.client().saveMenus).not.toHaveBeenCalled();
   });
 
-  it("partial-merges name, days, and notes, echoing the whole menu over structuredContent", async () => {
+  it("partial-merges name, days, and notes, echoing the whole menu over structuredContent", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Old", days: 2, notes: "old notes" });
     const item = makeMenuItem({
       uid: "mi-1" as MenuItemUid,
@@ -179,7 +173,7 @@ describe("update_menu tool", () => {
     });
   });
 
-  it("rejects a rename that collides with a different menu's name", async () => {
+  it("rejects a rename that collides with a different menu's name", async ({ kh }) => {
     const a = makeMenu({ uid: "m-1" as MenuUid, name: "Weeknights" });
     const b = makeMenu({ uid: "m-2" as MenuUid, name: "Holiday" });
     kh.seed({ menus: [a, b], menuItems: [], mealTypes: [DINNER_TYPE] });
@@ -191,7 +185,7 @@ describe("update_menu tool", () => {
     expect(kh.client().saveMenus).not.toHaveBeenCalled();
   });
 
-  it("allows a no-op rename to the menu's own name (case-insensitive) alongside another change", async () => {
+  it("allows a no-op rename to the menu's own name (case-insensitive) alongside another change", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Holiday", notes: "old" });
     kh.seed({ menus: [menu], menuItems: [], mealTypes: [DINNER_TYPE] });
     vi.mocked(kh.client().saveMenus).mockReturnValue(
@@ -204,7 +198,7 @@ describe("update_menu tool", () => {
     expect(savedArg?.notes).toBe("new");
   });
 
-  it("resolves the menu by name", async () => {
+  it("resolves the menu by name", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-named" as MenuUid, name: "Summer Plan" });
     kh.seed({ menus: [menu], menuItems: [], mealTypes: [DINNER_TYPE] });
     vi.mocked(kh.client().saveMenus).mockReturnValue(
@@ -217,7 +211,7 @@ describe("update_menu tool", () => {
     expect(savedArg?.notes).toBe("beach");
   });
 
-  it("reports a UID miss without saving", async () => {
+  it("reports a UID miss without saving", async ({ kh }) => {
     kh.seed({ menus: [], menuItems: [], mealTypes: [DINNER_TYPE] });
 
     const result = await kh.callTool("update_menu", { lookup: { uid: "ghost" }, name: "X" });
@@ -228,7 +222,7 @@ describe("update_menu tool", () => {
     expect(kh.client().saveMenus).not.toHaveBeenCalled();
   });
 
-  it("disambiguates when a name matches multiple menus", async () => {
+  it("disambiguates when a name matches multiple menus", async ({ kh }) => {
     const a = makeMenu({ uid: "m-a" as MenuUid, name: "Summer Plan A" });
     const b = makeMenu({ uid: "m-b" as MenuUid, name: "Summer Plan B" });
     kh.seed({ menus: [a, b], menuItems: [], mealTypes: [DINNER_TYPE] });
@@ -242,7 +236,7 @@ describe("update_menu tool", () => {
     expect(kh.client().saveMenus).not.toHaveBeenCalled();
   });
 
-  it("rejects a days-shrink that would orphan menuitems, naming the conflicts", async () => {
+  it("rejects a days-shrink that would orphan menuitems, naming the conflicts", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Big Plan", days: 5 });
     const day3 = makeMenuItem({ uid: "mi-3" as MenuItemUid, menuUid: "m-1", day: 3, name: "Soup" });
     const day5 = makeMenuItem({ uid: "mi-5" as MenuItemUid, menuUid: "m-1", day: 5, name: "Steak" });
@@ -259,7 +253,7 @@ describe("update_menu tool", () => {
     expect(kh.client().saveMenus).not.toHaveBeenCalled();
   });
 
-  it("allows a days-shrink that keeps every menuitem in range", async () => {
+  it("allows a days-shrink that keeps every menuitem in range", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Plan", days: 5 });
     const day2 = makeMenuItem({ uid: "mi-2" as MenuItemUid, menuUid: "m-1", day: 2, name: "Soup" });
     kh.seed({ menus: [menu], menuItems: [day2], mealTypes: [DINNER_TYPE] });
@@ -275,17 +269,13 @@ describe("update_menu tool", () => {
 });
 
 describe("delete_menu tool", () => {
-  const kh = useKernelHarness<MenuState>("menu");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("returns sync-not-ready message when stores not loaded", async () => {
+  it("returns sync-not-ready message when stores not loaded", async ({ kh }) => {
     // DO NOT seed menus/menuItems/mealTypes — stores stay cold
     const text = await kh.callToolText("delete_menu", { lookup: { uid: "m-1" } });
     expect(text.toLowerCase()).toContain("not yet synced");
   });
 
-  it("deletes an empty menu (no menuitems) and removes the menu from the store", async () => {
+  it("deletes an empty menu (no menuitems) and removes the menu from the store", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Empty" });
     kh.seed({ menus: [menu], menuItems: [], mealTypes: [DINNER_TYPE] });
     vi.mocked(kh.client().saveMenus).mockReturnValue(okAsync([{ ...menu, deleted: true }]));
@@ -300,7 +290,7 @@ describe("delete_menu tool", () => {
     expect(kh.state().menus.store.get("m-1" as MenuUid)).toBeUndefined();
   });
 
-  it("cascades the tombstone to every menuitem before tombstoning the menu", async () => {
+  it("cascades the tombstone to every menuitem before tombstoning the menu", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Holiday" });
     const item1 = makeMenuItem({ uid: "mi-1" as MenuItemUid, menuUid: "m-1", name: "Turkey" });
     const item2 = makeMenuItem({ uid: "mi-2" as MenuItemUid, menuUid: "m-1", name: "Pie" });
@@ -336,7 +326,7 @@ describe("delete_menu tool", () => {
     expect(kh.state().menus.store.get("m-1" as MenuUid)).toBeUndefined();
   });
 
-  it("declining the confirm cancels without writing", async () => {
+  it("declining the confirm cancels without writing", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Holiday" });
     const item1 = makeMenuItem({ uid: "mi-1" as MenuItemUid, menuUid: "m-1", name: "Turkey" });
     kh.seed({ menus: [menu], menuItems: [item1], mealTypes: [DINNER_TYPE] });
@@ -353,7 +343,7 @@ describe("delete_menu tool", () => {
     expect(kh.client().saveMenus).not.toHaveBeenCalled();
   });
 
-  it("reports a UID miss without saving", async () => {
+  it("reports a UID miss without saving", async ({ kh }) => {
     kh.seed({ menus: [], menuItems: [], mealTypes: [DINNER_TYPE] });
 
     const result = await kh.callTool("delete_menu", { lookup: { uid: "ghost" } });
@@ -364,7 +354,7 @@ describe("delete_menu tool", () => {
     expect(kh.client().saveMenus).not.toHaveBeenCalled();
   });
 
-  it("disambiguates a name that matches multiple menus without deleting", async () => {
+  it("disambiguates a name that matches multiple menus without deleting", async ({ kh }) => {
     const a = makeMenu({ uid: "m-a" as MenuUid, name: "Weekly Plan A" });
     const b = makeMenu({ uid: "m-b" as MenuUid, name: "Weekly Plan B" });
     kh.seed({ menus: [a, b], menuItems: [], mealTypes: [DINNER_TYPE] });
@@ -375,7 +365,7 @@ describe("delete_menu tool", () => {
     expect(kh.client().saveMenus).not.toHaveBeenCalled();
   });
 
-  it("does not tombstone the menu when the cascade item save fails", async () => {
+  it("does not tombstone the menu when the cascade item save fails", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Holiday" });
     const item = makeMenuItem({ uid: "mi-1" as MenuItemUid, menuUid: "m-1", name: "Turkey" });
     kh.seed({ menus: [menu], menuItems: [item], mealTypes: [DINNER_TYPE] });

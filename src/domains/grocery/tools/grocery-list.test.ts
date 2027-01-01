@@ -1,33 +1,31 @@
 import { okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { GroceryState } from "../module.js";
 
 import { makeAisle } from "../../../../test/domains/aisle/__fixtures__/aisles.js";
 import { makeGroceryItem } from "../../../../test/domains/grocery/__fixtures__/grocery-items.js";
 import { makeGroceryList } from "../../../../test/domains/grocery/__fixtures__/grocery-lists.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
 import { NO_AISLE_UID } from "../../aisle/ids.js";
 
-describe("list_grocery_lists tool", () => {
-  const kh = useKernelHarness<GroceryState>("grocery");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
+const it = kernelTest<GroceryState>("grocery");
 
-  it("returns sync-not-ready message when stores not loaded", async () => {
+describe("list_grocery_lists tool", () => {
+  it("returns sync-not-ready message when stores not loaded", async ({ kh }) => {
     // DO NOT seed — stores are empty, hasSynced is false
     const text = await kh.callToolText("list_grocery_lists", {});
     expect(text.toLowerCase()).toContain("not yet synced");
   });
 
-  it("returns empty message when no lists exist", async () => {
+  it("returns empty message when no lists exist", async ({ kh }) => {
     kh.seed({ groceryLists: [], groceryItems: [] });
     const json = await kh.callToolJson<{ items: unknown[] }>("list_grocery_lists", {});
     expect(json.items).toEqual([]);
   });
 
-  it("returns list names, UIDs, and item counts", async () => {
+  it("returns list names, UIDs, and item counts", async ({ kh }) => {
     const listA = makeGroceryList({ name: "Weekly Shopping" });
     const listB = makeGroceryList({ name: "Costco Run" });
     const item1 = makeGroceryItem({ listUid: listA.uid });
@@ -53,7 +51,7 @@ describe("list_grocery_lists tool", () => {
     expect(costcoItem.itemCount).toBe(1);
   });
 
-  it("emits structured grocery-list rows with uid and item count", async () => {
+  it("emits structured grocery-list rows with uid and item count", async ({ kh }) => {
     const listA = makeGroceryList({ name: "Weekly" });
     const item1 = makeGroceryItem({ listUid: listA.uid });
     kh.seed({ groceryLists: [listA], groceryItems: [item1] });
@@ -63,7 +61,7 @@ describe("list_grocery_lists tool", () => {
     expect(items).toEqual([{ uid: listA.uid, name: "Weekly", itemCount: 1 }]);
   });
 
-  it("sorts lists alphabetically by name", async () => {
+  it("sorts lists alphabetically by name", async ({ kh }) => {
     const listZ = makeGroceryList({ name: "Zebra Market" });
     const listA = makeGroceryList({ name: "Aldi Trip" });
     const listM = makeGroceryList({ name: "Monthly Stock" });
@@ -84,22 +82,18 @@ describe("list_grocery_lists tool", () => {
 });
 
 describe("read_grocery_list tool", () => {
-  const kh = useKernelHarness<GroceryState>("grocery");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("returns sync-not-ready message when stores not loaded", async () => {
+  it("returns sync-not-ready message when stores not loaded", async ({ kh }) => {
     const text = await kh.callToolText("read_grocery_list", { lookup: { uid: "some-uid" } });
     expect(text.toLowerCase()).toContain("not yet synced");
   });
 
-  it("returns not-found when UID does not match any list", async () => {
+  it("returns not-found when UID does not match any list", async ({ kh }) => {
     kh.seed({ groceryLists: [], groceryItems: [] });
     const text = await kh.callToolText("read_grocery_list", { lookup: { uid: "nonexistent-uid" } });
     expect(text.toLowerCase()).toContain("no grocery list found");
   });
 
-  it("returns list metadata and items when fetched by UID", async () => {
+  it("returns list metadata and items when fetched by UID", async ({ kh }) => {
     const list = makeGroceryList({ name: "Weekly Shopping" });
     const item1 = makeGroceryItem({ listUid: list.uid, ingredient: "Apples" });
     const item2 = makeGroceryItem({ listUid: list.uid, ingredient: "Milk" });
@@ -118,7 +112,7 @@ describe("read_grocery_list tool", () => {
     expect(ingredients).toContain("Milk");
   });
 
-  it("carries each item's UID on the structured channel; the text table stays clean", async () => {
+  it("carries each item's UID on the structured channel; the text table stays clean", async ({ kh }) => {
     const list = makeGroceryList({ name: "Weekly Shopping" });
     const item1 = makeGroceryItem({ listUid: list.uid, ingredient: "Apples" });
     const item2 = makeGroceryItem({ listUid: list.uid, ingredient: "Milk" });
@@ -140,7 +134,7 @@ describe("read_grocery_list tool", () => {
     expect(uids).toContain(item2.uid);
   });
 
-  it("emits items in store-walk order: aisle orderFlag, then item orderFlag, then uid", async () => {
+  it("emits items in store-walk order: aisle orderFlag, then item orderFlag, then uid", async ({ kh }) => {
     // Catalog walk order: Dairy (1) before Produce (2); seeded out of order to prove the sort.
     const dairy = makeAisle({ name: "Dairy", orderFlag: 1 });
     const produce = makeAisle({ name: "Produce", orderFlag: 2 });
@@ -163,7 +157,7 @@ describe("read_grocery_list tool", () => {
     expect(structured.items.map((i) => i.ingredient)).toEqual(["Milk", "Bananas", "Apples", "Batteries"]);
   });
 
-  it("keeps same-aisle rows contiguous when two aisles share an orderFlag (tie → by name)", async () => {
+  it("keeps same-aisle rows contiguous when two aisles share an orderFlag (tie → by name)", async ({ kh }) => {
     // Bakery and Frozen both at orderFlag 1: the comparator must group each aisle's rows together
     // (the widget groups only consecutive same-aisle rows) and order the tied aisles by name.
     const bakery = makeAisle({ name: "Bakery", orderFlag: 1 });
@@ -182,7 +176,7 @@ describe("read_grocery_list tool", () => {
     expect(structured.items.map((i) => i.ingredient)).toEqual(["Bread", "Buns", "Peas"]);
   });
 
-  it("groups dangling-aisle rows by their denormalized name so a group isn't split", async () => {
+  it("groups dangling-aisle rows by their denormalized name so a group isn't split", async ({ kh }) => {
     // Aisles missing from the catalog (app-deleted / sync gap) resolve to the item's denormalized
     // name. The sort must group by that name, not fall through to aisleUid and interleave: here the
     // two "Frozen" rows (uids AISLE-B/AISLE-D) would be split by "Anchovy" (AISLE-C) under a raw
@@ -205,14 +199,14 @@ describe("read_grocery_list tool", () => {
     expect(structured.items.map((i) => i.ingredient)).toEqual(["Anchovies", "Peas", "Spinach"]);
   });
 
-  it("a not-found read carries no structuredContent (errorResult)", async () => {
+  it("a not-found read carries no structuredContent (errorResult)", async ({ kh }) => {
     kh.seed({ groceryLists: [], groceryItems: [] });
     const result = await kh.callTool("read_grocery_list", { lookup: { uid: "nope" } });
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toBeUndefined();
   });
 
-  it("renders aisle names from the live catalog, not the item's denormalized copy", async () => {
+  it("renders aisle names from the live catalog, not the item's denormalized copy", async ({ kh }) => {
     // The item carries the stale pre-rename name; the catalog has the renamed
     // aisle. Render must show the catalog name (render-resolve over cascade).
     const aisle = makeAisle({ name: "Fresh Produce" });
@@ -226,7 +220,7 @@ describe("read_grocery_list tool", () => {
     expect(text).not.toContain("| Produce |");
   });
 
-  it("falls back to the denormalized aisle name for a dangling aisle UID", async () => {
+  it("falls back to the denormalized aisle name for a dangling aisle UID", async ({ kh }) => {
     const list = makeGroceryList({ name: "Weekly Shopping" });
     const item = makeGroceryItem({ listUid: list.uid, ingredient: "Apples", aisle: "Produce", aisleUid: "gone-uid" });
     kh.seed({ groceryLists: [list], groceryItems: [item], aisles: [] });
@@ -236,7 +230,7 @@ describe("read_grocery_list tool", () => {
     expect(text).toContain("Produce");
   });
 
-  it("resolves by exact name match", async () => {
+  it("resolves by exact name match", async ({ kh }) => {
     const list = makeGroceryList({ name: "Weekly Shopping" });
     kh.seed({ groceryLists: [list], groceryItems: [] });
 
@@ -245,7 +239,7 @@ describe("read_grocery_list tool", () => {
     expect(text).toContain("Weekly Shopping");
   });
 
-  it("resolves by starts-with name match", async () => {
+  it("resolves by starts-with name match", async ({ kh }) => {
     const list = makeGroceryList({ name: "Weekly Shopping" });
     kh.seed({ groceryLists: [list], groceryItems: [] });
 
@@ -254,7 +248,7 @@ describe("read_grocery_list tool", () => {
     expect(text).toContain("Weekly Shopping");
   });
 
-  it("resolves by contains name match", async () => {
+  it("resolves by contains name match", async ({ kh }) => {
     const list = makeGroceryList({ name: "Weekly Shopping" });
     kh.seed({ groceryLists: [list], groceryItems: [] });
 
@@ -263,7 +257,7 @@ describe("read_grocery_list tool", () => {
     expect(text).toContain("Weekly Shopping");
   });
 
-  it("returns not-found when name does not match any list", async () => {
+  it("returns not-found when name does not match any list", async ({ kh }) => {
     kh.seed({ groceryLists: [makeGroceryList({ name: "Weekly Shopping" })], groceryItems: [] });
 
     const result = await kh.callTool("read_grocery_list", { lookup: { name: "Completely Different" } });
@@ -274,7 +268,7 @@ describe("read_grocery_list tool", () => {
     );
   });
 
-  it("returns disambiguation when multiple lists match the same tier", async () => {
+  it("returns disambiguation when multiple lists match the same tier", async ({ kh }) => {
     const listA = makeGroceryList({ name: "Weekly Shopping" });
     const listB = makeGroceryList({ name: "Weekly Costco" });
     kh.seed({ groceryLists: [listA, listB], groceryItems: [] });
@@ -291,16 +285,12 @@ describe("read_grocery_list tool", () => {
 });
 
 describe("create_grocery_list tool", () => {
-  const kh = useKernelHarness<GroceryState>("grocery");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("returns sync-not-ready message when stores not loaded", async () => {
+  it("returns sync-not-ready message when stores not loaded", async ({ kh }) => {
     const text = await kh.callToolText("create_grocery_list", { name: "Weekly Shopping" });
     expect(text.toLowerCase()).toContain("not yet synced");
   });
 
-  it("creates list with uppercase UUID and correct defaults", async () => {
+  it("creates list with uppercase UUID and correct defaults", async ({ kh }) => {
     vi.mocked(kh.client().saveGroceryList).mockImplementation((list) => okAsync(list));
     kh.seed({ groceryLists: [], groceryItems: [] });
 
@@ -318,7 +308,7 @@ describe("create_grocery_list tool", () => {
     expect(callArgs["uid"] as string).toMatch(/^[0-9A-F-]{36}$/);
   });
 
-  it("store contains the new list after creation", async () => {
+  it("store contains the new list after creation", async ({ kh }) => {
     vi.mocked(kh.client().saveGroceryList).mockImplementation((list) => okAsync(list));
     kh.seed({ groceryLists: [], groceryItems: [] });
 
@@ -329,7 +319,7 @@ describe("create_grocery_list tool", () => {
     expect(all[0]!.name).toBe("Weekly Shopping");
   });
 
-  it("rejects duplicate name (exact case-insensitive match)", async () => {
+  it("rejects duplicate name (exact case-insensitive match)", async ({ kh }) => {
     const existing = makeGroceryList({ name: "Weekly Shopping" });
     kh.seed({ groceryLists: [existing], groceryItems: [] });
 
@@ -340,7 +330,7 @@ describe("create_grocery_list tool", () => {
     expect(kh.client().saveGroceryList).not.toHaveBeenCalled();
   });
 
-  it("allows creation when name matches only by starts-with (not exact)", async () => {
+  it("allows creation when name matches only by starts-with (not exact)", async ({ kh }) => {
     vi.mocked(kh.client().saveGroceryList).mockImplementation((list) => okAsync(list));
     const existing = makeGroceryList({ name: "Weekly Shopping Costco" });
     kh.seed({ groceryLists: [existing], groceryItems: [] });
@@ -352,7 +342,7 @@ describe("create_grocery_list tool", () => {
     expect(text).toContain("Weekly Shopping");
   });
 
-  it("carries structuredContent for the new (empty) list", async () => {
+  it("carries structuredContent for the new (empty) list", async ({ kh }) => {
     vi.mocked(kh.client().saveGroceryList).mockImplementation((list) => okAsync(list));
     kh.seed({ groceryLists: [], groceryItems: [] });
 
@@ -362,7 +352,7 @@ describe("create_grocery_list tool", () => {
     expect(result.structuredContent).toMatchObject({ name: "Weekly Shopping", items: [] });
   });
 
-  it("a duplicate name is an isError with no structuredContent", async () => {
+  it("a duplicate name is an isError with no structuredContent", async ({ kh }) => {
     const existing = makeGroceryList({ name: "Weekly Shopping" });
     kh.seed({ groceryLists: [existing], groceryItems: [] });
 
@@ -374,22 +364,18 @@ describe("create_grocery_list tool", () => {
 });
 
 describe("rename_grocery_list tool", () => {
-  const kh = useKernelHarness<GroceryState>("grocery");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("returns sync-not-ready message when stores not loaded", async () => {
+  it("returns sync-not-ready message when stores not loaded", async ({ kh }) => {
     const text = await kh.callToolText("rename_grocery_list", { uid: "some-uid", newName: "New Name" });
     expect(text.toLowerCase()).toContain("not yet synced");
   });
 
-  it("returns not-found when UID does not match any list", async () => {
+  it("returns not-found when UID does not match any list", async ({ kh }) => {
     kh.seed({ groceryLists: [], groceryItems: [] });
     const text = await kh.callToolText("rename_grocery_list", { uid: "nonexistent-uid", newName: "New Name" });
     expect(text.toLowerCase()).toContain("no grocery list found");
   });
 
-  it("renames list and calls save", async () => {
+  it("renames list and calls save", async ({ kh }) => {
     const list = makeGroceryList({ name: "Weekly Shopping" });
     vi.mocked(kh.client().saveGroceryList).mockImplementation((l) => okAsync(l));
     kh.seed({ groceryLists: [list], groceryItems: [] });
@@ -403,7 +389,7 @@ describe("rename_grocery_list tool", () => {
     expect(callArgs["uid"]).toBe(list.uid);
   });
 
-  it("same name (exact case) is a no-op, does not call save", async () => {
+  it("same name (exact case) is a no-op, does not call save", async ({ kh }) => {
     const list = makeGroceryList({ name: "Weekly Shopping" });
     kh.seed({ groceryLists: [list], groceryItems: [] });
 
@@ -418,7 +404,7 @@ describe("rename_grocery_list tool", () => {
     expect(kh.client().saveGroceryList).not.toHaveBeenCalled();
   });
 
-  it("same name (different case) is a no-op, does not call save", async () => {
+  it("same name (different case) is a no-op, does not call save", async ({ kh }) => {
     const list = makeGroceryList({ name: "Weekly Shopping" });
     kh.seed({ groceryLists: [list], groceryItems: [] });
 
@@ -428,7 +414,7 @@ describe("rename_grocery_list tool", () => {
     expect(text).toContain("Weekly Shopping");
   });
 
-  it("rejects rename when newName conflicts with another list", async () => {
+  it("rejects rename when newName conflicts with another list", async ({ kh }) => {
     const listA = makeGroceryList({ name: "Weekly Shopping" });
     const listB = makeGroceryList({ name: "Costco Run" });
     kh.seed({ groceryLists: [listA, listB], groceryItems: [] });
@@ -440,7 +426,7 @@ describe("rename_grocery_list tool", () => {
     expect(kh.client().saveGroceryList).not.toHaveBeenCalled();
   });
 
-  it("carries structuredContent for the renamed list", async () => {
+  it("carries structuredContent for the renamed list", async ({ kh }) => {
     const list = makeGroceryList({ name: "Weekly Shopping" });
     vi.mocked(kh.client().saveGroceryList).mockImplementation((l) => okAsync(l));
     kh.seed({ groceryLists: [list], groceryItems: [] });
@@ -451,7 +437,7 @@ describe("rename_grocery_list tool", () => {
     expect(result.structuredContent).toMatchObject({ uid: list.uid, name: "Costco Run" });
   });
 
-  it("a conflicting rename is an isError with no structuredContent", async () => {
+  it("a conflicting rename is an isError with no structuredContent", async ({ kh }) => {
     const listA = makeGroceryList({ name: "Weekly Shopping" });
     const listB = makeGroceryList({ name: "Costco Run" });
     kh.seed({ groceryLists: [listA, listB], groceryItems: [] });
@@ -464,16 +450,12 @@ describe("rename_grocery_list tool", () => {
 });
 
 describe("delete_grocery_list tool", () => {
-  const kh = useKernelHarness<GroceryState>("grocery");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("returns sync-not-ready message when stores not loaded", async () => {
+  it("returns sync-not-ready message when stores not loaded", async ({ kh }) => {
     const text = await kh.callToolText("delete_grocery_list", { uid: "some-uid" });
     expect(text.toLowerCase()).toContain("not yet synced");
   });
 
-  it("returns not-found for unknown UID", async () => {
+  it("returns not-found for unknown UID", async ({ kh }) => {
     kh.seed({ groceryLists: [], groceryItems: [] });
 
     const text = await kh.callToolText("delete_grocery_list", { uid: "nonexistent-uid" });
@@ -482,7 +464,7 @@ describe("delete_grocery_list tool", () => {
     expect(kh.client().saveGroceryList).not.toHaveBeenCalled();
   });
 
-  it("soft-deletes list by setting deleted: true", async () => {
+  it("soft-deletes list by setting deleted: true", async ({ kh }) => {
     const list = makeGroceryList({ name: "Weekly Shopping" });
     vi.mocked(kh.client().saveGroceryList).mockImplementation((l) => okAsync(l));
     kh.seed({ groceryLists: [list], groceryItems: [] });
@@ -496,7 +478,7 @@ describe("delete_grocery_list tool", () => {
     expect(callArgs["uid"]).toBe(list.uid);
   });
 
-  it("already-deleted UID returns idempotent message", async () => {
+  it("already-deleted UID returns idempotent message", async ({ kh }) => {
     const list = makeGroceryList({ name: "Weekly Shopping" });
     vi.mocked(kh.client().saveGroceryList).mockImplementation((l) => okAsync(l));
     kh.seed({ groceryLists: [list], groceryItems: [] });
@@ -512,7 +494,7 @@ describe("delete_grocery_list tool", () => {
     expect(kh.client().saveGroceryList).not.toHaveBeenCalled();
   });
 
-  it("does not cascade to items (no saveGroceryItems call)", async () => {
+  it("does not cascade to items (no saveGroceryItems call)", async ({ kh }) => {
     const list = makeGroceryList({ name: "Weekly Shopping" });
     const item = makeGroceryItem({ listUid: list.uid });
     vi.mocked(kh.client().saveGroceryList).mockImplementation((l) => okAsync(l));
@@ -526,7 +508,7 @@ describe("delete_grocery_list tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("declining the confirm cancels without writing", async () => {
+  it("declining the confirm cancels without writing", async ({ kh }) => {
     const list = makeGroceryList({ name: "Weekly Shopping" });
     vi.mocked(kh.client().saveGroceryList).mockImplementation((l) => okAsync(l));
     kh.seed({ groceryLists: [list], groceryItems: [] });
