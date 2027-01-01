@@ -20,6 +20,8 @@ It doesn't ask before an action that can be undone, an ordinary edit, or the rem
 
 If the client can't show questions, the action goes ahead. If it can, the action goes ahead only when the user accepts. The tool stops if the user declines, if the request fails, or if nobody answers within a minute. It then returns a normal result that says why nothing changed. An error would make the model try again.
 
+Items can change while the question is open. A tool that clears or moves several items selects them again after the user accepts. It acts only on the items that it selected both times, so it never deletes one that the user wasn't asked about.
+
 The server sends the question in the response to the tool call, because the client is already reading that response. By default, the MCP library sends the question on a separate connection, and drops it if the client hasn't opened that connection.
 
 The server also asks when a name matches a few items. If it can't ask, or if the user declines, the tool returns an error that lists the matches.

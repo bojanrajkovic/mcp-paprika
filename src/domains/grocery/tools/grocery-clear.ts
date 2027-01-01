@@ -2,7 +2,7 @@ import type { DomainCtx } from "../../../kernel/registry.js";
 import type { GroceryState, GroceryWrites } from "../module.js";
 
 import { defineTool } from "../../../kernel/tool.js";
-import { confirmOrCancel, errorResult, toolResult } from "../../../shared/tools.js";
+import { confirmOrCancel, errorResult, stillSelected, toolResult } from "../../../shared/tools.js";
 import { GroceryListUidSchema } from "../ids.js";
 import { groceryStartGuard } from "./guards.js";
 
@@ -30,18 +30,25 @@ export const clearPurchasedTool = defineTool(
         );
       }
 
-      const purchased = ctx.state.items.store.getPurchasedByList(args.listUid);
-      if (purchased.length === 0) {
+      const asked = ctx.state.items.store.getPurchasedByList(args.listUid);
+      if (asked.length === 0) {
         return toolResult(`No purchased items to clear in list "${list.name}".`);
       }
 
       const stop = await confirmOrCancel(ctx.server.server, {
         extra,
-        message: `Remove the ${purchased.length.toString()} purchased item(s) from "${list.name}"? This is permanent.`,
+        message: `Remove the ${asked.length.toString()} purchased item(s) from "${list.name}"? This is permanent.`,
         cancelled: `Cancelled — "${list.name}" was not cleared.`,
         log,
       });
       if (stop) return stop;
+
+      const purchased = stillSelected(asked, ctx.state.items.store.getPurchasedByList(args.listUid));
+      if (purchased.length === 0) {
+        return toolResult(
+          `Nothing was cleared from "${list.name}", because the items were marked unpurchased, moved, or deleted before the user answered.`,
+        );
+      }
 
       const trashed = purchased.map((item) => ({ ...item, deleted: true }));
       return (await ctx.infra.client.saveGroceryItems(trashed)).match(
@@ -82,18 +89,25 @@ export const clearGroceryListTool = defineTool(
         );
       }
 
-      const items = ctx.state.items.store.getByListUid(args.listUid);
-      if (items.length === 0) {
+      const asked = ctx.state.items.store.getByListUid(args.listUid);
+      if (asked.length === 0) {
         return toolResult(`No items to clear in list "${list.name}".`);
       }
 
       const stop = await confirmOrCancel(ctx.server.server, {
         extra,
-        message: `Remove all ${items.length.toString()} item(s) from "${list.name}"? This is permanent.`,
+        message: `Remove all ${asked.length.toString()} item(s) from "${list.name}"? This is permanent.`,
         cancelled: `Cancelled — "${list.name}" was not cleared.`,
         log,
       });
       if (stop) return stop;
+
+      const items = stillSelected(asked, ctx.state.items.store.getByListUid(args.listUid));
+      if (items.length === 0) {
+        return toolResult(
+          `Nothing was cleared from "${list.name}", because the items were moved or deleted before the user answered.`,
+        );
+      }
 
       const trashed = items.map((item) => ({ ...item, deleted: true }));
       return (await ctx.infra.client.saveGroceryItems(trashed)).match(
