@@ -293,6 +293,11 @@ export class DiskCache<T> {
     return this._knownKeys.has(key);
   }
 
+  /** Return the key of every item, including any item whose file `remove` couldn't delete. */
+  keys(): ReadonlyArray<string> {
+    return [...this._knownKeys];
+  }
+
   get size(): number {
     return this._knownKeys.size;
   }

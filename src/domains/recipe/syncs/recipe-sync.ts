@@ -12,14 +12,21 @@ import { PartialSyncError } from "../../../paprika/sync-types.js";
  * Compare Paprika's list with the recipes in memory, and return the UIDs that were added,
  * changed, or removed. Each list entry includes a hash of the recipe's content, so sync
  * downloads only the recipes that are new or have a different hash.
+ *
+ * `cachedUids` contains the UID of every recipe in the disk cache. If a recipe's file
+ * couldn't be deleted, its UID is still there after the recipe is removed from memory.
  */
-export function diffRecipes(entries: ReadonlyArray<RecipeEntry>, local: ReadonlyArray<Recipe>): DiffResult {
+export function diffRecipes(
+  entries: ReadonlyArray<RecipeEntry>,
+  local: ReadonlyArray<Recipe>,
+  cachedUids: ReadonlyArray<RecipeUid>,
+): DiffResult {
   const localHashes = new Map(local.map((r) => [r.uid, r.hash]));
   const listed = new Set(entries.map((e) => e.uid));
   return {
     added: entries.filter((e) => !localHashes.has(e.uid)).map((e) => e.uid),
     changed: entries.filter((e) => localHashes.has(e.uid) && localHashes.get(e.uid) !== e.hash).map((e) => e.uid),
-    removed: local.filter((r) => !listed.has(r.uid)).map((r) => r.uid),
+    removed: [...new Set([...localHashes.keys(), ...cachedUids])].filter((uid) => !listed.has(uid)),
   };
 }
 
@@ -52,7 +59,7 @@ export function recipesSync(state: RecipeState): SyncContribution<RecipeState, n
         .listRecipes()
         .andThen((entries) => {
           log.debug({ count: entries.length }, "fetched recipe list");
-          const diff = diffRecipes(entries, store.getAll());
+          const diff = diffRecipes(entries, store.getAll(), cache.keys() as ReadonlyArray<RecipeUid>);
           log.debug(
             { added: diff.added.length, changed: diff.changed.length, removed: diff.removed.length },
             "recipe diff computed",
@@ -122,18 +129,30 @@ export function recipesSync(state: RecipeState): SyncContribution<RecipeState, n
               );
           });
         })
-        .andThen((acc) =>
-          // Remove the recipes that were deleted in Paprika. If a file can't be deleted, its
-          // recipe stays in the store, and the next sync tries to remove the recipe again.
-          ResultAsync.combine(
-            acc.filteredRemoved.map((uid) =>
-              cache.remove(uid).map(() => {
-                store.delete(uid);
-              }),
-            ),
-          ).map(() => acc),
-        )
-        .map(({ entries, filteredAdded, filteredRemoved, fetchedRecipes }): RecipeSyncResult => {
+        .andThen((acc) => {
+          // Remove the recipes that were deleted in Paprika. If a file can't be deleted, the
+          // recipe's UID is still in the cache, so the next sync tries to delete the file
+          // again. That later attempt doesn't count as another removed recipe.
+          const removedUids: Array<RecipeUid> = [];
+          return ResultAsync.combine(
+            // The user can change a recipe while others download, so check again here.
+            acc.filteredRemoved
+              .filter((uid) => !store.isPendingUpsert(uid))
+              .map((uid) =>
+                cache
+                  .remove(uid)
+                  .orElse((err) => {
+                    log.error({ err, uid }, "couldn't delete a recipe's file; the next sync will try again");
+                    return okAsync(undefined);
+                  })
+                  .map(() => {
+                    if (store.get(uid) !== undefined) removedUids.push(uid);
+                    store.delete(uid);
+                  }),
+              ),
+          ).map(() => ({ ...acc, removedUids }));
+        })
+        .map(({ entries, filteredAdded, removedUids, fetchedRecipes }): RecipeSyncResult => {
           // Observation-based clearing for recipe pending-upserts: clear only when
           // the canonical entry's hash matches our local cache. UID presence alone
           // is insufficient for updates — the UID is already in entries with the
@@ -164,13 +183,13 @@ export function recipesSync(state: RecipeState): SyncContribution<RecipeState, n
           // empty case. A tool-written recipe is pending here, so it's filtered out of this
           // diff and re-embedded via its own commit emit instead — no double-index.
           ctx.infra.indexEvents.emit({ type: "recipe-changed", recipes: [...addedRecipes, ...updatedRecipes] });
-          if (filteredRemoved.length > 0) {
-            ctx.infra.indexEvents.emit({ type: "recipe-removed", uids: filteredRemoved });
+          if (removedUids.length > 0) {
+            ctx.infra.indexEvents.emit({ type: "recipe-removed", uids: removedUids });
           }
 
           return {
             changeType: "recipes",
-            changes: { added: addedRecipes, updated: updatedRecipes, removedUids: filteredRemoved },
+            changes: { added: addedRecipes, updated: updatedRecipes, removedUids },
           };
         });
     },

@@ -35,15 +35,26 @@ describe("diffRecipes", () => {
         { uid: "added" as RecipeUid, hash: "d" },
       ],
       local,
+      local.map((r) => r.uid),
     );
 
     expect(diff).toEqual({ added: ["added"], changed: ["changed"], removed: ["removed"] });
   });
 
   it("reports every recipe as removed when Paprika's list is empty", () => {
-    const local = [makeRecipe({ uid: "r-1" as RecipeUid })];
+    const recipe = makeRecipe({ uid: "r-1" as RecipeUid });
 
-    expect(diffRecipes([], local)).toEqual({ added: [], changed: [], removed: ["r-1"] });
+    expect(diffRecipes([], [recipe], [recipe.uid])).toEqual({ added: [], changed: [], removed: ["r-1"] });
+  });
+
+  it("reports a recipe as removed when it's only in memory", () => {
+    const recipe = makeRecipe({ uid: "r-1" as RecipeUid });
+
+    expect(diffRecipes([], [recipe], []).removed).toEqual(["r-1"]);
+  });
+
+  it("reports a recipe as removed when only its file is left", () => {
+    expect(diffRecipes([], [], ["r-1" as RecipeUid])).toEqual({ added: [], changed: [], removed: ["r-1"] });
   });
 });
 
@@ -152,6 +163,49 @@ describe("recipe diff-and-fetch reconcile", () => {
     });
   });
 
+  describe("when a recipe's file can't be deleted", () => {
+    const deleted = makeRecipe({ uid: "r-deleted" as RecipeUid });
+    const added = makeRecipe({ uid: "r-added" as RecipeUid });
+    const files = async (): Promise<ReadonlyArray<Recipe>> => (await state.recipe.cache.getAll())._unsafeUnwrap();
+
+    beforeEach(async () => {
+      await seed(deleted);
+      (await state.recipe.cache.flush())._unsafeUnwrap();
+      vi.spyOn(state.recipe.cache, "remove").mockReturnValueOnce(
+        errAsync({ context: "remove", message: "EBUSY", cause: undefined }),
+      );
+      listRecipes.mockReturnValue(okAsync([{ uid: added.uid, hash: added.hash }]));
+      serve(added);
+    });
+
+    it("finishes the sync and deletes the file during the next sync", async () => {
+      const emit = vi.spyOn(infra.indexEvents, "emit");
+
+      await reconcile();
+
+      expect(state.recipe.store.getAll()).toEqual([added]);
+      expect(emit).toHaveBeenCalledWith({ type: "recipe-changed", recipes: [added] });
+      expect(emit).toHaveBeenCalledWith({ type: "recipe-removed", uids: [deleted.uid] });
+      expect(await files()).toContainEqual(deleted);
+
+      const next = await reconcile();
+      expect(await files()).toEqual([added]);
+      expect(next.changes.removedUids).toEqual([]);
+    });
+
+    it("deletes a recipe file that a tool couldn't delete", async () => {
+      // The mock in `beforeEach` makes this call fail.
+      await state.recipe.cache.remove(deleted.uid);
+      state.recipe.store.delete(deleted.uid);
+      state.recipe.store.markPendingDelete(deleted.uid);
+      expect(await files()).toEqual([deleted]);
+
+      await reconcile();
+
+      expect(await files()).toEqual([added]);
+    });
+  });
+
   describe("after a restart", () => {
     const kept = makeRecipe({ uid: "r-kept" as RecipeUid, hash: "h1" });
     const deleted = makeRecipe({ uid: "r-deleted" as RecipeUid, hash: "h2" });
@@ -228,6 +282,22 @@ describe("recipe diff-and-fetch reconcile", () => {
 
       expect(state.recipe.store.get(uid)).toEqual(edited);
       expect(result.changes.updated).toEqual([]);
+    });
+
+    it("keeps a recipe that the user edits while sync downloads another one", async () => {
+      const edited = makeRecipe({ uid: "r-edit" as RecipeUid, name: "Edited" });
+      const added = makeRecipe({ uid: "r-added" as RecipeUid });
+      await seed(edited);
+      listRecipes.mockReturnValue(okAsync([{ uid: added.uid, hash: added.hash }]));
+      fetchRecipes.mockImplementation(() => {
+        state.recipe.store.markPendingUpsert(edited.uid);
+        return [okAsync(added)];
+      });
+
+      const result = await reconcile();
+
+      expect(state.recipe.store.get(edited.uid)).toEqual(edited);
+      expect(result.changes.removedUids).toEqual([]);
     });
 
     it("doesn't bring back a recipe that the user deletes while sync downloads it", async () => {
