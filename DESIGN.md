@@ -197,6 +197,10 @@ Recipes are bordered cards, because each one has a photo and opens in place. The
 - **From 640px,** the week is a table with a column for each day and a row for each meal type. Today's column has a light `primary` tint.
 - **If a meal opens a recipe,** it has a chevron on a phone and a border in the table.
 
+### Grocery list
+
+A ring beside the title fills as the user checks off items. After the ring fills and the server saves the last item, a check mark appears in the ring, and a single burst of confetti flies out. The confetti dots are `brand`, `success`, and `warning`. Don't show a toast when the user finishes the list, because it can cover the buttons that move or clear the items.
+
 ### Cooking
 
 - **Review** shows the whole recipe. Its ingredients are filled labels that the user can't tap.
@@ -237,7 +241,7 @@ Five small `accent` dots show a rating. Show them only on rated recipes, and giv
 
 ### Don't:
 
-- **Don't** use color as decoration.
+- **Don't** use color as decoration. The confetti on a finished grocery list is the only exception.
 - **Don't** add shadows to lists or cards in a widget.
 - **Don't** make lists look like an admin console, with heavy borders and gray text on gray.
 - **Don't** make the consent page look alarming.

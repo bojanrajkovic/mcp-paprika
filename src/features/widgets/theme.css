@@ -162,6 +162,18 @@
   }
 }
 
+/* Moves a dot away from the center of its parent while it fades. Set the direction with `rotate`. */
+@keyframes confetti {
+  from {
+    transform: translateX(8px);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(17px);
+    opacity: 0;
+  }
+}
+
 /* This rule is outside every layer so that it overrides the fixed heights in components/ui. */
 @media (pointer: coarse) {
   [data-slot="button"],

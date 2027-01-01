@@ -29,8 +29,6 @@ export interface GroceryList {
    * resets their state.
    */
   readonly resultId: number;
-  /** True once the "that's the list" toast has shown, so it shows only once. */
-  readonly celebrated: boolean;
   /** True while the server clears the purchased items or moves them to the pantry. */
   readonly removing: boolean;
 }
@@ -80,7 +78,7 @@ export function createGroceryStore(app: App) {
     const current = store.getState();
     // The assistant can send a list while the server removes items.
     const removing = current.phase === "ready" && current.removing;
-    store.setState({ phase: "ready", ...list, resultId: results, justCleared, celebrated: false, removing }, true);
+    store.setState({ phase: "ready", ...list, resultId: results, justCleared, removing }, true);
   }
 
   function flash(uid: string): void {
@@ -123,13 +121,6 @@ export function createGroceryStore(app: App) {
     if (isError) {
       flash(uid);
       showError("Couldn’t mark that item as purchased. Try again.");
-      return;
-    }
-    const list = store.getState();
-    // A call that's still running can fail, so wait for all of them.
-    if (list.phase === "ready" && !list.celebrated && list.items.every((row) => row.purchased && !row.busy)) {
-      setList((current) => ({ ...current, celebrated: true }));
-      showInfo("You’ve got everything. Clear the items or move them to your pantry.");
     }
   }
 
