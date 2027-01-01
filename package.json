@@ -45,7 +45,7 @@
   },
   "dependencies": {
     "@bojanrajkovic/go-duration": "^0.1.0",
-    "@hono/mcp": "0.4.4",
+    "@hono/mcp": "0.4.5",
     "@hono/node-server": "2.2.0",
     "@hono/otel": "^1.4.1",
     "@modelcontextprotocol/sdk": "^1.32.3",
