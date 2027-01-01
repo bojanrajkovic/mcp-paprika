@@ -100,7 +100,20 @@ describe("GroceryChecklistApp", () => {
 
     finish({});
     await expect.element(page.getByRole("status")).toHaveTextContent("You’ve got everything.");
-    expect(confetti()).not.toHaveLength(0);
+    await expect.poll(confetti).not.toHaveLength(0);
+  });
+
+  it("shows confetti only after the ring fills", async () => {
+    await renderWidget(GroceryChecklistApp, { payload: { ...LIST, items: [item("Milk", "Dairy")] } });
+    const ring = page.getByRole("img", { name: "0 of 1 done" }).element().querySelector("circle:last-child")!;
+    // At its normal speed, the ring could fill before the test checks that there's no confetti.
+    (ring as SVGElement).style.transitionDuration = "1000s";
+    await page.getByText(/^Milk/).click();
+    await expect.element(page.getByRole("status")).toHaveTextContent("You’ve got everything.");
+    expect(confetti()).toHaveLength(0);
+
+    for (const animation of ring.getAnimations()) animation.finish();
+    await expect.poll(confetti).not.toHaveLength(0);
   });
 
   it("doesn't show confetti when the host sends a list with every item purchased", async () => {

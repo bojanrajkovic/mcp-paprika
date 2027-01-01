@@ -117,6 +117,8 @@ function DoneRing({ done, total, saving }: DoneRingProps) {
   const finished = done === total && !saving;
   // Show confetti only if the list was unfinished when the host sent it.
   const [arrivedUnfinished] = useState(!finished);
+  // The check mark and the confetti appear after the ring's animation ends.
+  const [full, setFull] = useState(done === total);
 
   return (
     <div className="flex flex-none items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
@@ -127,13 +129,15 @@ function DoneRing({ done, total, saving }: DoneRingProps) {
             {...circle}
             strokeDasharray={1}
             strokeDashoffset={1 - done / total}
+            onTransitionEnd={() => setFull(done === total)}
             className={`transition-[stroke-dashoffset] duration-400 ${done === total ? "stroke-success" : "stroke-primary"}`}
           />
         </svg>
-        {finished && (
+        {finished && full && (
           <Check strokeWidth={4} className="size-2.5 animate-in text-success duration-300 fade-in-0 zoom-in-0" />
         )}
         {finished &&
+          full &&
           arrivedUnfinished &&
           CONFETTI.map((color, i) => (
             <span

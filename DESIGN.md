@@ -199,7 +199,7 @@ Recipes are bordered cards, because each one has a photo and opens in place. The
 
 ### Grocery list
 
-A ring beside the title fills as the user checks off items. When the server saves the last item, a check mark appears in the ring, and a single burst of confetti flies out. The confetti dots are `brand`, `success`, and `warning`. Don't show a toast when the user finishes the list, because it can cover the buttons that move or clear the items.
+A ring beside the title fills as the user checks off items. After the ring fills and the server saves the last item, a check mark appears in the ring, and a single burst of confetti flies out. The confetti dots are `brand`, `success`, and `warning`. Don't show a toast when the user finishes the list, because it can cover the buttons that move or clear the items.
 
 ### Cooking
 
