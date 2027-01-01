@@ -7,7 +7,7 @@ import { pruneOrphanCache } from "../../paprika/sync.js";
 
 /**
  * Meal-type sync — replace-all WITH pending-write filtering (mirrors aisle-sync, NOT
- * the `syncReplaceAllEntity` helper): it filters pending-upsert rows, merges cached
+ * the `syncReplaceAllEntity` helper): it filters out pending rows, merges cached
  * pending-upserts back, removes orphans from the cache, then observation-clears
  * confirmed pending-upserts (a pending-upsert UID present in the canonical list means
  * the server confirmed the auto-create — clear now rather than at TTL). `ensureMealType`
@@ -30,9 +30,12 @@ export function mealTypeSync(state: MealTypeState): SyncContribution<MealTypeSta
           // Intentionally NOT filtered by `deleted`: meal types hard-delete, so `listMealTypes()`
           // never returns a `deleted:true` row (only recipes soft-delete, via `inTrash`) — a
           // deleted-row filter would guard a state that cannot occur. See docs/architecture.md (Caching and sync).
-          // Filter just-created (pending-upsert) types out of the canonical list and merge the
-          // cached copies back, so a snapshot taken before the create propagated can't drop them.
-          const incomingMealTypesFiltered = mealTypes.filter((mt) => !store.isPendingUpsert(mt.uid));
+          // Paprika's list can predate a change that we just made, so leave every pending type out of
+          // it. Otherwise, sync would restore a type that we deleted. Then add back the cached copy of
+          // each type that we created or edited.
+          const incomingMealTypesFiltered = mealTypes.filter(
+            (mt) => !store.isPendingUpsert(mt.uid) && !store.isPendingDelete(mt.uid),
+          );
           const pendingUpsertedMealTypes = cachedMealTypes.filter((mt) => store.isPendingUpsert(mt.uid));
           const effectiveMealTypes = [...incomingMealTypesFiltered, ...pendingUpsertedMealTypes];
 

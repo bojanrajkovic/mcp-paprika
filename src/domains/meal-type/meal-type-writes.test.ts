@@ -120,6 +120,18 @@ describe("meal-type ensureMealType + pending-write reconcile", () => {
     expect(state.store.isPendingUpsert(created.uid)).toBe(false); // cleared
   });
 
+  it("keeps a deleted type out of the store and cache while Paprika's list still has it", async () => {
+    const [kept, deleted] = builtins() as [MealType, MealType];
+    state.store.load([kept, deleted]);
+    listMealTypes.mockReturnValue(okAsync([kept, deleted]));
+    (await api.deleteMealType(deleted.uid))._unsafeUnwrap();
+
+    (await mealTypeSync(state).reconcile({ state, deps: {}, infra }))._unsafeUnwrap();
+
+    expect(state.store.getAll()).toEqual([kept]);
+    expect((await state.cache.getAll())._unsafeUnwrap()).toEqual([kept]);
+  });
+
   describe("resolveOrCreate (contract method)", () => {
     it("returns the resolved type on a name hit, without a POST", async () => {
       state.store.load(builtins());

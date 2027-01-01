@@ -7,7 +7,7 @@ import { pruneOrphanCache } from "../../paprika/sync.js";
 
 /**
  * Aisle sync — replace-all WITH pending-write filtering. This is NOT the
- * `syncReplaceAllEntity` helper: it filters pending-upsert rows,
+ * `syncReplaceAllEntity` helper: it filters out pending rows,
  * merges cached pending-upserts back, removes orphans from the cache, then
  * observation-clears confirmed pending-upserts (a confirmed pending-upsert UID
  * present in the canonical list means the server confirmed the write — clear now
@@ -26,7 +26,9 @@ export function aisleSync(state: AisleState): SyncContribution<AisleState, never
           // Intentionally NOT filtered by `deleted`: aisles hard-delete, so `listAisles()` never
           // returns a `deleted:true` row (only recipes soft-delete, via `inTrash`) — a deleted-row
           // filter here would guard a state that cannot occur. See docs/architecture.md (Caching and sync).
-          const incomingAislesFiltered = aisles.filter((a) => !store.isPendingUpsert(a.uid));
+          const incomingAislesFiltered = aisles.filter(
+            (a) => !store.isPendingUpsert(a.uid) && !store.isPendingDelete(a.uid),
+          );
           const pendingUpsertedAisles = cachedAisles.filter((a) => store.isPendingUpsert(a.uid));
           const effectiveAisles = [...incomingAislesFiltered, ...pendingUpsertedAisles];
 
