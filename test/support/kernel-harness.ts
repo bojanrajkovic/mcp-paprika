@@ -8,7 +8,6 @@ import type { MenuState } from "../../src/domains/menu/module.js";
 import type { RecipeState } from "../../src/domains/recipe/module.js";
 import type { DomainId, ErasedModule, Infra } from "../../src/kernel/registry.js";
 import type { PaprikaClient } from "../../src/paprika/client.js";
-import type { Notifier } from "../../src/server/notifier.js";
 import type { PaprikaConfig } from "../../src/utils/config.js";
 import type { SeedData } from "../fixtures/seed.js";
 
@@ -17,7 +16,7 @@ import { registeredModules } from "../../src/kernel/registry.js";
 import { createIndexEvents } from "../../src/server/index-events.js";
 import { SILENT_LOG } from "../../src/utils/log.js";
 import { getCacheDir } from "../../src/utils/xdg.js";
-import { type ElicitResponder, getText, makeStubNotifier, makeTestServer } from "./tool-test-utils.js";
+import { type ElicitResponder, getText, makeTestServer } from "./tool-test-utils.js";
 import { useXdgIsolation } from "./xdg-isolation.js";
 // Side-effect: every domain/feature module self-registers, so `registeredModules()`
 // is populated and the harness can resolve any module + its deps by id.
@@ -74,15 +73,13 @@ function makeMockClient(overrides: Partial<Record<keyof PaprikaClient, unknown>>
 
 export interface MakeKernelInfraOptions {
   readonly cacheDir: string;
-  /** A stub Notifier (defaults to a fresh `makeStubNotifier()`); pass one to keep its spies. */
-  readonly notifier?: Notifier;
   /** Client-method overrides; any method not overridden auto-stubs to a memoized `vi.fn()`. */
   readonly client?: Partial<Record<keyof PaprikaClient, unknown>>;
   readonly config?: PaprikaConfig;
 }
 
 /**
- * A minimal test {@link Infra}: a stub notifier, silent log, a cache dir each module's
+ * A minimal test {@link Infra}: a silent log, a cache dir that each module's
  * `DiskCache` opens under, features OFF, and an auto-stubbing mock `client` (see
  * {@link makeMockClient}).
  */
@@ -91,7 +88,6 @@ export function makeKernelInfra(opts: MakeKernelInfraOptions): Infra {
   return {
     client,
     cacheDir: opts.cacheDir,
-    notifier: opts.notifier ?? makeStubNotifier().notifier,
     log: SILENT_LOG,
     config: opts.config ?? makeTestConfig(),
     indexEvents: createIndexEvents(SILENT_LOG),
@@ -162,7 +158,6 @@ interface LiveHarness {
   readonly rootState: unknown;
   readonly rootWrites: unknown;
   readonly infra: Infra;
-  readonly notifier: Notifier;
 }
 
 export interface UseKernelHarnessOptions {
@@ -216,7 +211,6 @@ export interface KernelHarness<State = unknown, Writes = unknown> {
   /** The root module's write chokepoints (`ctx.writes`), typed via the `Writes` generic. */
   readonly writes: () => Writes;
   readonly infra: () => Infra;
-  readonly notifier: () => Notifier;
   readonly client: () => PaprikaClient;
   /** The stub server the root module's tools/resources are registered on (e.g. to stash a session id). */
   readonly server: () => McpServer;
@@ -237,10 +231,8 @@ export function useKernelHarness<State = unknown, Writes = unknown>(
     async setup(): Promise<void> {
       await xdg.setup();
       const cacheDir = getCacheDir();
-      const stub = makeStubNotifier();
       const infra = makeKernelInfra({
         cacheDir,
-        notifier: stub.notifier,
         ...(opts.client ? { client: opts.client } : {}),
         ...(opts.config ? { config: opts.config } : {}),
       });
@@ -275,7 +267,6 @@ export function useKernelHarness<State = unknown, Writes = unknown>(
         rootState: root.state,
         rootWrites: root.writes ?? {},
         infra,
-        notifier: stub.notifier,
       };
     },
     async teardown(): Promise<void> {
@@ -296,7 +287,6 @@ export function useKernelHarness<State = unknown, Writes = unknown>(
     apiOf: (id) => live().built.get(id)?.api,
     writes: () => live().rootWrites as Writes,
     infra: () => live().infra,
-    notifier: () => live().notifier,
     server: () => live().server,
     client: () => live().infra.client,
   };

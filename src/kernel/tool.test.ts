@@ -6,7 +6,7 @@ import type { DomainCtx, Infra } from "./registry.js";
 
 import { makePinoCapture, makeTestServer } from "../../test/support/tool-test-utils.js";
 import { toolResult } from "../shared/tools.js";
-import { SILENT_LOG } from "../utils/log.js";
+import { createLogger, SILENT_LOG } from "../utils/log.js";
 import { defineTool } from "./tool.js";
 
 /**
@@ -254,6 +254,23 @@ describe("defineTool", () => {
       const raw = JSON.stringify(records);
       expect(raw).not.toContain("secret");
       expect(raw).not.toContain("sig=abc123");
+    });
+
+    it("hides the single-use photo token in the debug args record", async () => {
+      const lines: Array<string> = [];
+      const log = createLogger({ transport: "http", level: "debug" }, { write: (line) => void lines.push(line) });
+      const tool = defineTool(
+        { ...spec, inputSchema: { source: z.object({ generation_token: z.string() }) } },
+        (_ctx: DomainCtx<unknown, never>) => () => toolResult("ran"),
+      );
+
+      const { server, callTool } = makeTestServer();
+      tool.register(makeCtx(undefined, server, log));
+      await callTool("gated_tool", { source: { generation_token: "gen_secret" } });
+
+      const output = lines.join("");
+      expect(output).toContain('"generation_token":"[Redacted]"');
+      expect(output).not.toContain("gen_secret");
     });
 
     it("two-arg form (no preconditions) still logs 'tool invoked' centrally", async () => {

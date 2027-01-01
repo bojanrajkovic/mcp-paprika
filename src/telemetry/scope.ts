@@ -25,10 +25,7 @@ let diagLogTarget: Logger | undefined;
  * Where `sdk.ts`'s OTel diag logger writes once the app's log destination is known.
  * The diag logger is installed in the telemetry preload, before config or any
  * logger exists, so the composition root sets this right after it builds the app
- * logger. Until then, diag lines go to a bare stderr logger. The target is a bare
- * pino logger on the app's destination, NOT the app logger itself: the app
- * logger fans warn+ records out to connected MCP clients, and exporter noise must
- * stay operator-only.
+ * logger. Until then, diag lines go to a bare stderr logger.
  */
 export function setDiagLogTarget(logger: Logger | undefined): void {
   diagLogTarget = logger;

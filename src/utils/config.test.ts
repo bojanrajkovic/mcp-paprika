@@ -1404,6 +1404,11 @@ describe("Configuration loading", () => {
     const validBase = { paprika: { email: "user@test.com", password: "secret" } };
 
     describe("schema rejects invalid logging.level", () => {
+      it("rejects logging.level='silent', so that a setting can't turn logging off", () => {
+        const result = paprikaConfigSchema.safeParse({ ...validBase, logging: { level: "silent" } });
+        expect(result.success).toBe(false);
+      });
+
       it("rejects logging.level='info-ish' with a validation error", () => {
         const input = { ...validBase, logging: { level: "info-ish" } };
         const result = paprikaConfigSchema.safeParse(input);
@@ -1415,12 +1420,6 @@ describe("Configuration loading", () => {
           expect(error.reason).toContain("logging.level");
         }
       });
-
-      it("rejects logging.notifyLevel='silent' (silent is not a valid pino level here)", () => {
-        const input = { ...validBase, logging: { notifyLevel: "silent" } };
-        const result = paprikaConfigSchema.safeParse(input);
-        expect(result.success).toBe(false);
-      });
     });
 
     describe("logging block defaults", () => {
@@ -1429,22 +1428,6 @@ describe("Configuration loading", () => {
         expect(result.success).toBe(true);
         if (result.success) {
           expect(result.data.logging.level).toBe("info");
-        }
-      });
-
-      it("defaults notifyLevel to 'warn' when no logging block provided", () => {
-        const result = paprikaConfigSchema.safeParse(validBase);
-        expect(result.success).toBe(true);
-        if (result.success) {
-          expect(result.data.logging.notifyLevel).toBe("warn");
-        }
-      });
-
-      it("defaults pretty to 'auto' when no logging block provided", () => {
-        const result = paprikaConfigSchema.safeParse(validBase);
-        expect(result.success).toBe(true);
-        if (result.success) {
-          expect(result.data.logging.pretty).toBe("auto");
         }
       });
 
@@ -1462,16 +1445,6 @@ describe("Configuration loading", () => {
           const result = paprikaConfigSchema.safeParse({ ...validBase, logging: { level } });
           expect(result.success).toBe(true);
         }
-      });
-
-      it("accepts pretty=true and pretty=false as boolean overrides", () => {
-        const resultTrue = paprikaConfigSchema.safeParse({ ...validBase, logging: { pretty: true } });
-        expect(resultTrue.success).toBe(true);
-        if (resultTrue.success) expect(resultTrue.data.logging.pretty).toBe(true);
-
-        const resultFalse = paprikaConfigSchema.safeParse({ ...validBase, logging: { pretty: false } });
-        expect(resultFalse.success).toBe(true);
-        if (resultFalse.success) expect(resultFalse.data.logging.pretty).toBe(false);
       });
 
       it("accepts a file path override", () => {
@@ -1493,79 +1466,12 @@ describe("Configuration loading", () => {
         }
       });
 
-      it("MCP_LOG_NOTIFY_LEVEL=info routes to logging.notifyLevel", () => {
-        const merged = buildEnvOverrides({ ...BASE_ENV, MCP_LOG_NOTIFY_LEVEL: "info" });
-        const result = paprikaConfigSchema.safeParse(merged);
-        expect(result.success).toBe(true);
-        if (result.success) {
-          expect(result.data.logging.notifyLevel).toBe("info");
-        }
-      });
-
       it("MCP_LOG_FILE=/tmp/x.log routes to logging.file", () => {
         const merged = buildEnvOverrides({ ...BASE_ENV, MCP_LOG_FILE: "/tmp/x.log" });
         const result = paprikaConfigSchema.safeParse(merged);
         expect(result.success).toBe(true);
         if (result.success) {
           expect(result.data.logging.file).toBe("/tmp/x.log");
-        }
-      });
-
-      it("MCP_LOG_PRETTY=true coerces to boolean true", () => {
-        const merged = buildEnvOverrides({ ...BASE_ENV, MCP_LOG_PRETTY: "true" });
-        const result = paprikaConfigSchema.safeParse(merged);
-        expect(result.success).toBe(true);
-        if (result.success) {
-          expect(result.data.logging.pretty).toBe(true);
-        }
-      });
-
-      it("MCP_LOG_PRETTY=false coerces to boolean false", () => {
-        const merged = buildEnvOverrides({ ...BASE_ENV, MCP_LOG_PRETTY: "false" });
-        const result = paprikaConfigSchema.safeParse(merged);
-        expect(result.success).toBe(true);
-        if (result.success) {
-          expect(result.data.logging.pretty).toBe(false);
-        }
-      });
-
-      it("MCP_LOG_PRETTY=1 coerces to boolean true", () => {
-        const merged = buildEnvOverrides({ ...BASE_ENV, MCP_LOG_PRETTY: "1" });
-        const result = paprikaConfigSchema.safeParse(merged);
-        expect(result.success).toBe(true);
-        if (result.success) {
-          expect(result.data.logging.pretty).toBe(true);
-        }
-      });
-
-      it("MCP_LOG_PRETTY=0 coerces to boolean false", () => {
-        const merged = buildEnvOverrides({ ...BASE_ENV, MCP_LOG_PRETTY: "0" });
-        const result = paprikaConfigSchema.safeParse(merged);
-        expect(result.success).toBe(true);
-        if (result.success) {
-          expect(result.data.logging.pretty).toBe(false);
-        }
-      });
-
-      it("MCP_LOG_PRETTY=auto passes through as the literal 'auto'", () => {
-        const merged = buildEnvOverrides({ ...BASE_ENV, MCP_LOG_PRETTY: "auto" });
-        const result = paprikaConfigSchema.safeParse(merged);
-        expect(result.success).toBe(true);
-        if (result.success) {
-          expect(result.data.logging.pretty).toBe("auto");
-        }
-      });
-
-      it("MCP_LOG_PRETTY with a typo is rejected by schema validation (not silently coerced)", () => {
-        // Regression test for a Codex finding: previously the env coercion
-        // mapped every non-recognised value to `false`, so typos like "treu"
-        // silently disabled pretty logging instead of surfacing the error.
-        const merged = buildEnvOverrides({ ...BASE_ENV, MCP_LOG_PRETTY: "treu" });
-        const result = paprikaConfigSchema.safeParse(merged);
-        expect(result.success).toBe(false);
-        if (!result.success) {
-          const offending = result.error.issues.find((i) => i.path.includes("pretty"));
-          expect(offending).toBeDefined();
         }
       });
 

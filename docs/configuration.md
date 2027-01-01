@@ -149,13 +149,12 @@ The server reads the last address in the header, because a client can fake the e
 
 ## Logging
 
-| Variable         | Default | Description                                                |
-| ---------------- | ------- | ---------------------------------------------------------- |
-| `MCP_LOG_LEVEL`  | `info`  | `trace`, `debug`, `info`, `warn`, `error`, or `fatal`      |
-| `MCP_LOG_PRETTY` | `auto`  | Under stdio, `false` writes JSON instead of formatted text |
-| `MCP_LOG_FILE`   | (none)  | Where to write the log file under stdio                    |
+| Variable        | Default | Description                                           |
+| --------------- | ------- | ----------------------------------------------------- |
+| `MCP_LOG_LEVEL` | `info`  | `trace`, `debug`, `info`, `warn`, `error`, or `fatal` |
+| `MCP_LOG_FILE`  | (none)  | Where to write the log file under stdio               |
 
-Over HTTP, the server writes JSON logs to stdout. Under stdio, the server uses stdout for messages to the client, so it writes logs to stderr in a terminal and to a file otherwise.
+Over HTTP, the server writes JSON logs to stdout. Under stdio, the server uses stdout for messages to the client, so it writes formatted text to stderr in a terminal, and JSON to a file otherwise.
 
 For traces and metrics, see [Telemetry](telemetry.md).
 

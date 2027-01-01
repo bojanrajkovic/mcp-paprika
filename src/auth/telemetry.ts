@@ -5,7 +5,7 @@
 // Attribute discipline is STRICTER here than the logs: only enum-valued
 // outcomes — grant types, OAuth error classes, decision names. No sub, no
 // email, no client ids, no token material; the full who/why stays in the
-// operator log behind REDACT_PATHS.
+// operator log.
 
 import { getMeter, lazy } from "../telemetry/scope.js";
 

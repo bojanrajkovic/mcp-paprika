@@ -13,7 +13,6 @@ import pino from "pino";
 import type { Logger } from "pino";
 import { vi } from "vitest";
 
-import type { Notifier } from "../../src/server/notifier.js";
 import type { ToolCallExtra } from "../../src/shared/elicit.js";
 
 /** A client's answer to a form elicitation; capable iff a responder is present. */
@@ -35,7 +34,7 @@ export type PinoCapture = {
 /**
  * Builds a pino logger that writes newline-delimited JSON to an in-memory
  * array. Useful in unit tests for asserting on structured log records without
- * wiring up the full `createLogger` fan-out.
+ * building the real logger with `createLogger`.
  *
  * Default level is `"trace"` so every record is captured regardless of
  * severity. Pass a narrower level to restrict captured records.
@@ -74,18 +73,6 @@ type ResourceEntry = {
   list: (() => Promise<unknown>) | undefined;
   read: (uri: URL, variables: Record<string, string | string[]>) => Promise<unknown>;
 };
-
-/** Stub Notifier with vi.fn spies on each method, for assertions in tests. */
-export function makeStubNotifier(): {
-  notifier: Notifier;
-  loggingMessage: ReturnType<typeof vi.fn>;
-} {
-  const loggingMessage = vi.fn().mockResolvedValue(undefined);
-  return {
-    notifier: { loggingMessage },
-    loggingMessage,
-  };
-}
 
 type ToolHandler = (args: Record<string, unknown>, extra: ToolCallExtra) => Promise<CallToolResult>;
 
@@ -178,24 +165,9 @@ export function getJson<T = Record<string, unknown>>(result: CallToolResult): T 
 /**
  * Logging-config shape that suppresses all output. Use for transport-test
  * setups (or anywhere a config literal is needed but logger noise isn't).
- * `notifyLevel: "fatal"` blocks fan-out at any sub-fatal level — no level
- * the production code emits today will reach the notifier through this.
  */
 export const SILENT_LOGGING_CONFIG = {
   level: "silent" as const,
-  notifyLevel: "fatal" as const,
-  pretty: false as const,
-};
-
-/**
- * Default logging-config shape matching the schema defaults from
- * `paprikaConfigSchema`. Use when tests want production-like log behavior
- * but as a literal rather than going through `loadConfig()`.
- */
-export const DEFAULT_LOGGING_CONFIG = {
-  level: "info" as const,
-  notifyLevel: "warn" as const,
-  pretty: "auto" as const,
 };
 
 /**

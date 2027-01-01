@@ -1,6 +1,6 @@
 # Server Composition
 
-This directory builds the services that every transport shares: configuration, logger, Paprika client, and notifier. It also creates the MCP server object, runs the background sync loop, and defines the events that update the search index.
+This directory builds the services that every transport shares: configuration, logger, and Paprika client. It also creates the MCP server object, runs the background sync loop, and defines the events that update the search index.
 
 ## Sharp edges
 

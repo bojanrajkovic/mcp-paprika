@@ -40,7 +40,6 @@ import { GeneratedImageStore } from "../features/generated-image-store.js";
 import { buildKernel } from "../kernel/registry.js";
 import { buildBrandedServer } from "../server/build.js";
 import { createIndexEvents } from "../server/index-events.js";
-import { createServerRef, singleServerNotifier } from "../server/notifier.js";
 import { loadConfig } from "../utils/config.js";
 import { createLogger, toMessage } from "../utils/log.js";
 import { getCacheDir } from "../utils/xdg.js";
@@ -198,17 +197,9 @@ class MockPaprikaClient implements IMockPaprikaClient {
 }
 
 async function main(): Promise<void> {
-  // A ServerRef breaks the notifier/server cycle (see src/server/notifier.ts).
-  // Created at the top of main() so log/notifier exist before any log call.
-  const serverRef = createServerRef();
-  const notifier = singleServerNotifier(serverRef.get);
-
   const log = createLogger({
     transport: "stdio",
-    notifier,
     level: "info", // e2e startup messages should be visible
-    notifyLevel: "fatal",
-    pretty: true,
   }).child({ component: "e2e" });
 
   // Force features OFF regardless of ambient env: OPENAI_API_KEY
@@ -236,7 +227,6 @@ async function main(): Promise<void> {
   const kernel = await buildKernel({
     client: client as unknown as PaprikaClient,
     cacheDir: getCacheDir(),
-    notifier,
     log,
     config,
     indexEvents,
@@ -245,7 +235,6 @@ async function main(): Promise<void> {
 
   const server = buildBrandedServer();
   kernel.registerAll(server);
-  serverRef.set(server);
   log.info("registered tools and resources via the kernel");
   log.info("background sync loop disabled for E2E testing (initial sync ran once)");
 

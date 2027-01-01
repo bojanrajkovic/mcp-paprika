@@ -29,7 +29,6 @@ import { GeneratedImageStore } from "../features/generated-image-store.js";
 import { buildKernel } from "../kernel/registry.js";
 import { buildInfraBase } from "../server/build.js";
 import { createIndexEvents } from "../server/index-events.js";
-import { broadcastNotifier } from "../server/notifier.js";
 import { startBackgroundSync } from "../server/sync-loop.js";
 import { clientAttrs, clientFingerprint } from "../telemetry/client-fingerprint.js";
 import { mcpServerSessionDuration } from "../telemetry/instruments.js";
@@ -259,7 +258,7 @@ export type StartHttpOptions = {
   /**
    * Override the transport-level pino logger. When provided, replaces
    * `app.log.child({ component: "transport-http" })` so integration tests
-   * can capture access-log records without spinning up a real multistream.
+   * can capture access-log records without building the real logger.
    */
   readonly _testLog?: Logger;
 };
@@ -273,8 +272,6 @@ export type StartHttpOptions = {
  * client, kept in a `Map<sessionId, Session>`. The kernel's process-wide state
  * (per-module stores/caches, the vector index) is built once at startup, with
  * auth built alongside it; each session server is built by `kernel.registerAll`.
- * The `notifier` is a `broadcastNotifier` that fans every notification across all
- * live sessions so a mutation made by client A propagates to clients B and C.
  *
  * Routes:
  * - `GET /healthz` — liveness probe; returns `{ ok: true, sessions: N }`.
@@ -315,12 +312,6 @@ export async function startHttp(config: PaprikaConfig, opts: StartHttpOptions = 
   };
 
   const { allowedHosts, allowedOrigins } = config.http;
-  // The snapshot getter is invoked at notification time. Materializing the
-  // current set of servers here avoids iterator invalidation during async
-  // fan-out (e.g. broadcasting a logging message while a session is being
-  // evicted by an unrelated DELETE).
-  const notifier = broadcastNotifier(() => [...sessions.values()].map((s) => s.server));
-
   // Flipped true at the start of shutdown() so the readiness probe (/healthz)
   // begins failing and Kubernetes removes this pod from the Service endpoints
   // before we close connections. See the pre-drain delay in shutdown().
@@ -330,7 +321,7 @@ export async function startHttp(config: PaprikaConfig, opts: StartHttpOptions = 
   // logger + cache dir. buildKernel then constructs every module and runs the initial
   // sync internally, so cold-start vector indexing happens against a populated recipe
   // store. See src/server/build.ts / src/kernel/registry.ts for the ordering rationale.
-  const { log: rootLog, client, cacheDir } = await buildInfraBase(config, notifier);
+  const { log: rootLog, client, cacheDir } = await buildInfraBase(config);
 
   // Auth needs only its own OAuth client/token subcaches, so buildAuthCaches builds just
   // those. The kernel builds the entity subcaches, and only the kernel writes to
@@ -355,7 +346,6 @@ export async function startHttp(config: PaprikaConfig, opts: StartHttpOptions = 
   const kernel = await buildKernel({
     client,
     cacheDir,
-    notifier,
     log: rootLog,
     config,
     indexEvents,
@@ -381,7 +371,7 @@ export async function startHttp(config: PaprikaConfig, opts: StartHttpOptions = 
 
   // The interval loop runs its first cycle immediately (then waits), so — with
   // buildKernel's initial cycle — startup syncs twice. The cycle keeps the local cache
-  // warm; its results are discarded (no resource-list notification to fan out).
+  // warm; its results are discarded.
   const loop = startBackgroundSync(kernel, client, config.sync, log);
 
   const hono = new Hono();

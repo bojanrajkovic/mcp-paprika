@@ -28,8 +28,6 @@ const ENV_VAR_HINTS: Readonly<Record<string, string>> = {
   "http.shutdownDrainMs": "MCP_HTTP_SHUTDOWN_DRAIN",
   "http.widgetPreview": "MCP_WIDGET_PREVIEW",
   "logging.level": "MCP_LOG_LEVEL",
-  "logging.notifyLevel": "MCP_LOG_NOTIFY_LEVEL",
-  "logging.pretty": "MCP_LOG_PRETTY",
   "logging.file": "MCP_LOG_FILE",
   "features.ai.apiKey": "OPENAI_API_KEY",
   "features.ai.baseUrl": "OPENAI_BASE_URL",
@@ -190,8 +188,6 @@ const pinoLevelSchema = z.enum(["trace", "debug", "info", "warn", "error", "fata
 const loggingSchema = z
   .object({
     level: pinoLevelSchema.default("info"),
-    notifyLevel: pinoLevelSchema.default("warn"),
-    pretty: z.union([z.boolean(), z.literal("auto")]).default("auto"),
     file: z.string().optional(),
   })
   .prefault({});
@@ -527,19 +523,8 @@ export function buildEnvOverrides(env: NodeJS.ProcessEnv): Record<string, unknow
   if (env["MCP_LOG_LEVEL"] !== undefined && env["MCP_LOG_LEVEL"] !== "") {
     logging["level"] = env["MCP_LOG_LEVEL"];
   }
-  if (env["MCP_LOG_NOTIFY_LEVEL"] !== undefined && env["MCP_LOG_NOTIFY_LEVEL"] !== "") {
-    logging["notifyLevel"] = env["MCP_LOG_NOTIFY_LEVEL"];
-  }
   if (env["MCP_LOG_FILE"] !== undefined && env["MCP_LOG_FILE"] !== "") {
     logging["file"] = env["MCP_LOG_FILE"];
-  }
-  if (env["MCP_LOG_PRETTY"] !== undefined && env["MCP_LOG_PRETTY"] !== "") {
-    const raw = env["MCP_LOG_PRETTY"];
-    // "auto" is the only string the schema accepts verbatim; otherwise reuse
-    // BOOLEAN_STRINGS to coerce "true"/"1"/"false"/"0". Unknown values fall
-    // through as the raw string so the Zod schema rejects typos like "treu"
-    // with a clear validation error instead of silently defaulting to false.
-    logging["pretty"] = raw === "auto" ? "auto" : (BOOLEAN_STRINGS[raw] ?? raw);
   }
 
   if (env["OPENAI_API_KEY"] !== undefined) ai["apiKey"] = env["OPENAI_API_KEY"];

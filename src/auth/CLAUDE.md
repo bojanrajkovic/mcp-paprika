@@ -5,7 +5,7 @@ Only the HTTP transport uses this directory. The server has two roles. It's the 
 ## Security requirements
 
 - **Keep the two roles separate.** Never send the identity provider's tokens to an MCP client, and never tell the provider which MCP client is signing in.
-- **Store and log only token hashes.** Log `tokenHash` or `clientId`. Don't count on log redaction to catch a raw token.
+- **Store and log only token hashes.** Log `tokenHash` or `clientId`. The logger doesn't redact OAuth tokens.
 - **Match redirect origins exactly, including the port on loopback addresses.** If `MCP_OAUTH_REDIRECT_ALLOWLIST` is empty, every login shows the consent page.
 - **Show the consent page before the identity provider's login.** The page then can't reveal who the user is.
 - **When consent is denied or expires, show our own page, and never redirect to the client.** The OAuth specification says to redirect with an error. We don't, because we show the consent page only when we don't recognize the redirect address.

@@ -25,7 +25,7 @@ describe("pin_recipe tool", () => {
     expect(vi.mocked(kh.client().saveRecipe).mock.calls[0]?.[0]).toMatchObject({ isPinned: true });
   });
 
-  it("commits the updated recipe to the store and notifies (Content entity)", async () => {
+  it("commits the updated recipe to the store", async () => {
     const recipe = makeRecipe({ isPinned: false });
     const updated = makeRecipe({ uid: recipe.uid, isPinned: true });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));
@@ -103,7 +103,7 @@ describe("unpin_recipe tool", () => {
     expect(vi.mocked(kh.client().saveRecipe).mock.calls[0]?.[0]).toMatchObject({ isPinned: false });
   });
 
-  it("commits the updated recipe to the store and notifies (Content entity)", async () => {
+  it("commits the updated recipe to the store", async () => {
     const recipe = makeRecipe({ isPinned: true });
     const updated = makeRecipe({ uid: recipe.uid, isPinned: false });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));

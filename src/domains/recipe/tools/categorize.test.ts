@@ -110,7 +110,7 @@ describe("categorize_recipe tool", () => {
     expect(kh.client().saveRecipe).not.toHaveBeenCalled();
   });
 
-  it("commits the updated recipe to the store and notifies (Content entity)", async () => {
+  it("commits the updated recipe to the store", async () => {
     const catA = makeCategory({ name: "Dinner" });
     const catB = makeCategory({ name: "Quick" });
     const recipe = makeRecipe({ categories: [catA.uid] });
