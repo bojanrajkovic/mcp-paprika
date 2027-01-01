@@ -1,5 +1,5 @@
 import type { App } from "@modelcontextprotocol/ext-apps";
-import { ShoppingBasket } from "lucide-react";
+import { Check, ShoppingBasket } from "lucide-react";
 import { useState } from "react";
 import { useStore } from "zustand";
 
@@ -64,7 +64,7 @@ function Checklist({ host, list: { name, items, resultId, removing }, grocery }:
       <header className="flex flex-none flex-col gap-2.5 px-4 pt-[calc(14px+env(safe-area-inset-top))] pb-3">
         <div className="flex items-center justify-between gap-2.5">
           <BrandMark title={name} />
-          <DoneRing done={purchased} total={items.length} />
+          <DoneRing key={resultId} done={purchased} total={items.length} saving={saving} />
         </div>
         {purchased > 0 && (
           <PurchasedActions key={resultId} count={purchased} disabled={removing || saving} grocery={grocery} />
@@ -93,25 +93,63 @@ function Checklist({ host, list: { name, items, resultId, removing }, grocery }:
   );
 }
 
-function DoneRing({ done, total }: { done: number; total: number }) {
+interface DoneRingProps {
+  readonly done: number;
+  readonly total: number;
+  /** True while the server saves a change to an item. The change can still fail. */
+  readonly saving: boolean;
+}
+
+const CONFETTI = [
+  "bg-brand",
+  "bg-success",
+  "bg-warning",
+  "bg-brand",
+  "bg-success",
+  "bg-warning",
+  "bg-brand",
+  "bg-success",
+];
+
+/** Shows how many items the user has purchased. */
+function DoneRing({ done, total, saving }: DoneRingProps) {
   const circle = { cx: 10, cy: 10, r: 8, strokeWidth: 3, pathLength: 1 };
+  const finished = done === total && !saving;
+  // Show confetti only if the list was unfinished when the host sent it.
+  const [arrivedUnfinished] = useState(!finished);
+
   return (
-    <span
-      role="img"
-      aria-label={`${done} of ${total} done`}
-      className="flex flex-none items-center gap-1.5 text-xs text-muted-foreground tabular-nums"
-    >
-      <svg viewBox="0 0 20 20" className="size-5 -rotate-90 fill-none">
-        <circle {...circle} className="stroke-border" />
-        <circle
-          {...circle}
-          strokeDasharray={1}
-          strokeDashoffset={1 - done / total}
-          className={`transition-[stroke-dashoffset] duration-400 ${done === total ? "stroke-success" : "stroke-primary"}`}
-        />
-      </svg>
-      {done}/{total}
-    </span>
+    <div className="flex flex-none items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+      <div role="img" aria-label={`${done} of ${total} done`} className="relative grid size-5 place-items-center">
+        <svg viewBox="0 0 20 20" className="absolute inset-0 -rotate-90 fill-none">
+          <circle {...circle} className="stroke-border" />
+          <circle
+            {...circle}
+            strokeDasharray={1}
+            strokeDashoffset={1 - done / total}
+            className={`transition-[stroke-dashoffset] duration-400 ${done === total ? "stroke-success" : "stroke-primary"}`}
+          />
+        </svg>
+        {finished && (
+          <Check strokeWidth={4} className="size-2.5 animate-in text-success duration-300 fade-in-0 zoom-in-0" />
+        )}
+        {finished &&
+          arrivedUnfinished &&
+          CONFETTI.map((color, i) => (
+            <span
+              key={i}
+              style={{ rotate: `${22 + i * 45}deg` }}
+              className={`absolute size-[3px] animate-[confetti_0.7s_ease-out] rounded-full opacity-0 ${color}`}
+            />
+          ))}
+      </div>
+      <span aria-hidden>
+        {done}/{total}
+      </span>
+      <span role="status" className="sr-only">
+        {finished && "You’ve got everything."}
+      </span>
+    </div>
   );
 }
 

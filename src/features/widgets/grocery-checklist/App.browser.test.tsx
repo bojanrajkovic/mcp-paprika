@@ -27,6 +27,11 @@ const rowNames = () =>
     .elements()
     .map((element) => /Eggs|Milk|Lemons|Butter/.exec(element.textContent ?? "")?.[0]);
 
+const confetti = () =>
+  document
+    .getAnimations()
+    .filter((animation) => animation instanceof CSSAnimation && animation.animationName === "confetti");
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe("GroceryChecklistApp", () => {
@@ -81,6 +86,28 @@ describe("GroceryChecklistApp", () => {
     app.callServerTool.mockResolvedValue({ structuredContent: { ...LIST, items: [] } });
     await page.getByRole("button", { name: "Clear" }).click();
     await expect.element(page.getByText("List’s clear")).toBeVisible();
+  });
+
+  it("shows confetti after the server saves the last item", async () => {
+    const { app } = await renderWidget(GroceryChecklistApp, {
+      payload: { ...LIST, items: [item("Eggs", "Dairy", true), item("Milk", "Dairy")] },
+    });
+    let finish = (_result: unknown): void => {};
+    app.callServerTool.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    await page.getByText(/^Milk/).click();
+    await expect.element(page.getByRole("img", { name: "2 of 2 done" })).toBeVisible();
+    await expect.element(page.getByRole("status")).toBeEmptyDOMElement();
+
+    finish({});
+    await expect.element(page.getByRole("status")).toHaveTextContent("You’ve got everything.");
+    expect(confetti()).not.toHaveLength(0);
+  });
+
+  it("doesn't show confetti when the host sends a list with every item purchased", async () => {
+    const { fireToolResult } = await renderWidget(GroceryChecklistApp, { payload: LIST });
+    fireToolResult({ structuredContent: { ...BOUGHT, uid: "other" } });
+    await expect.element(page.getByRole("status")).toHaveTextContent("You’ve got everything.");
+    expect(confetti()).toHaveLength(0);
   });
 
   it("hides the confirmation when the host sends a new list", async () => {

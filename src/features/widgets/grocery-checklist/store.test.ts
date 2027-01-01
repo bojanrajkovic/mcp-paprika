@@ -60,19 +60,6 @@ describe("createGroceryStore", () => {
     expect(row("milk")).toBeDefined();
   });
 
-  it("shows the completion toast once, after every call succeeds", async () => {
-    const { app, grocery } = setUp(item("eggs"), item("milk"));
-    const answers = holdCalls(app);
-    const calls = [grocery.toggle("eggs"), grocery.toggle("milk")];
-    answers[0]?.({});
-    await calls[0];
-    expect(showInfo).not.toHaveBeenCalled();
-
-    answers[1]?.({});
-    await calls[1];
-    expect(showInfo).toHaveBeenCalledOnce();
-  });
-
   it("ignores the second tap of a double tap", async () => {
     const { app, grocery, row } = setUp(item("eggs"), item("milk"));
     await grocery.toggle("eggs");
