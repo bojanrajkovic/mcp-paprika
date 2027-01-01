@@ -1,17 +1,15 @@
 name: Publish Container
 
-# Fires on the same edge as the npm publish workflow: release-please-action
-# creates a GitHub Release after the version-bump PR merges, which triggers
-# `release: published`. npm + container ship from the same tag.
+# publish.yml runs this for each release, before it publishes to npm.
 #
 # To test a change to this file, see "Prereleases" in docs/releasing.md.
 on:
-  release:
-    types: [published]
-
-concurrency:
-  group: publish-container-${{ github.ref }}
-  cancel-in-progress: false
+  workflow_call:
+    inputs:
+      latest:
+        description: Whether to move the `latest` tag to this image
+        type: boolean
+        required: true
 
 permissions:
   contents: write # checkout + anchore/sbom-action upload-release-assets
@@ -56,13 +54,9 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          # The release tag from release-please (e.g. v1.2.0) becomes the
-          # version tag. `:latest` is only added for non-prerelease releases,
-          # so pulls of `:latest` always land on a stable version while
-          # release-please RCs (1.2.0-rc1) get only the version tag.
-          tags: |
-            type=semver,pattern={{version}},value=${{ github.event.release.tag_name }}
-            type=raw,value=latest,enable=${{ !github.event.release.prerelease }}
+          # Without this setting, the action adds `latest` to every stable version.
+          flavor: latest=${{ inputs.latest }}
+          tags: type=semver,pattern={{version}},value=${{ github.event.release.tag_name }}
 
       # --- Build → scan → push, in that order ---
       #
