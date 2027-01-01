@@ -26,6 +26,8 @@ import { structuredResult, toolResult } from "../../src/shared/tools.js";
  * sliding by.
  */
 
+const specs = await collectToolSpecs();
+
 describe("ADR-0013: structured-output envelope and rollout", () => {
   it("structuredResult carries the payload on BOTH channels — structuredContent and JSON text", () => {
     // A representative list-read payload: rows wrapped under a record key (the
@@ -61,8 +63,8 @@ describe("ADR-0013: structured-output envelope and rollout", () => {
     expect(result.structuredContent).toEqual({ items: [{ uid: "r1", name: "Pasta" }] });
   });
 
-  it("only the listed tools declare an outputSchema", async () => {
-    const withSchema = (await collectToolSpecs())
+  it("only the listed tools declare an outputSchema", () => {
+    const withSchema = specs
       .filter((s) => s.outputSchema !== undefined)
       .map((s) => s.name)
       .sort();

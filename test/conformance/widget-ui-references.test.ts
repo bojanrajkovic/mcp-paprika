@@ -16,9 +16,10 @@ import { collectToolSpecs } from "../../scripts/tool-specs.js";
 const WIDGETS_SRC = resolve(dirname(fileURLToPath(import.meta.url)), "../../src/features/widgets");
 const UI_WIDGET_URI = /^ui:\/\/widget\/([a-z0-9-]+)$/;
 
+const specs = await collectToolSpecs();
+
 describe("ADR-0004: every tool ui.resourceUri points at a real widget", () => {
-  it("each declared ui references a buildable widget source dir", async () => {
-    const specs = await collectToolSpecs();
+  it("each declared ui references a buildable widget source dir", () => {
     const offenders: string[] = [];
     for (const spec of specs) {
       // A view-less app-only tool (`ui.visibility: ["app"]`, no resourceUri — the

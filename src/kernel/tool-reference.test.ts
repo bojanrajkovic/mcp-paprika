@@ -13,6 +13,8 @@ import "./modules.generated.js";
 
 const README = fileURLToPath(new URL("../../docs/tools/README.md", import.meta.url));
 
+const specs = await collectToolSpecs();
+
 describe("tool reference (docs/tools/README.md)", () => {
   const tmp = useTempDir("paprika-tool-ref-");
   beforeEach(async () => {
@@ -33,17 +35,16 @@ describe("tool reference (docs/tools/README.md)", () => {
     }
     // What the generator DISCOVERS: the globbed `defineTool` specs. (Whether a discovered tool is
     // then RENDERED into the README is a separate, visibility-filtered pass — see the next test.)
-    const documented = new Set((await collectToolSpecs()).map((s) => s.name));
+    const documented = new Set(specs.map((s) => s.name));
 
     // Equal sets ⇒ "discovered ⇔ registered": no tool wired but undiscoverable, and none discovered
     // but unwired. (Spec CONTENT can't drift — same object.)
     expect([...documented].sort()).toEqual([...registered].sort());
   });
 
-  it("excludes app-only tools from the rendered reference", async () => {
+  it("excludes app-only tools from the rendered reference", () => {
     // An app-only tool (`ui.visibility: ["app"]` — the record_widget_timing sink) is registered and
     // discovered, but it is not part of the model-facing surface, so `renderToolReference` drops it.
-    const specs = await collectToolSpecs();
     const appOnly = specs.filter((s) => s.ui?.visibility !== undefined && !s.ui.visibility.includes("model"));
     expect(appOnly.length).toBeGreaterThan(0); // record_widget_timing
     const rendered = renderToolReference(specs);
@@ -52,7 +53,7 @@ describe("tool reference (docs/tools/README.md)", () => {
 
   it("is up to date — run `pnpm generate:tool-reference` if this fails", async () => {
     const committed = await readFile(README, "utf-8");
-    const rendered = renderToolReference(await collectToolSpecs());
+    const rendered = renderToolReference(specs);
     expect(committed).toBe(rendered);
   });
 });
