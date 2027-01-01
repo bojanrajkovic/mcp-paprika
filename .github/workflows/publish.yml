@@ -19,39 +19,34 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      latest: ${{ steps.choose.outputs.latest }}
       npm: ${{ steps.choose.outputs.npm }}
 
     steps:
-      # npm requires a tag for a version that isn't the highest. It rejects tags that
-      # look like version ranges, such as `v2.1`, so the tag for an older version
-      # starts with `release-`.
+      # Checks out the default branch, so that a hotfix branch for an older version
+      # doesn't need its own copy of scripts/npm-tag.ts.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - run: corepack enable
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: mise.toml
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+
       - name: Choose tags
         id: choose
+        # `shell: bash` turns on pipefail, so the step fails if `gh` fails.
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.event.release.tag_name }}
         run: |
-          VERSION="${TAG#v}"
-          LATEST=false
-          if [[ "$VERSION" == *-* ]]; then
-            # 1.2.0-beta.0 → beta, 1.2.0-rc.1 → rc, 1.2.0-0 → next
-            NPM_TAG=$(printf '%s' "$VERSION" | sed -nE 's/^[0-9]+\.[0-9]+\.[0-9]+-([a-z][a-z0-9]*).*/\1/p')
-            NPM_TAG="${NPM_TAG:-next}"
-          else
-            STABLE=$(gh release list --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName | select(contains("-") | not)')
-            HIGHEST=$(printf '%s\n' "$STABLE" "$TAG" | sort -V | tail -n 1)
-            if [ "$TAG" = "$HIGHEST" ]; then
-              LATEST=true
-              NPM_TAG=latest
-            else
-              NPM_TAG="release-${VERSION%.*}"
-            fi
-          fi
-          echo "$TAG: latest=$LATEST, npm tag=$NPM_TAG"
-          echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
-          echo "npm=$NPM_TAG" >> "$GITHUB_OUTPUT"
+          NPM_TAG=$(gh release list --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName' | pnpm exec tsx scripts/npm-tag.ts "$TAG")
+          echo "npm=$NPM_TAG" | tee -a "$GITHUB_OUTPUT"
 
   container:
     name: Container
@@ -63,7 +58,7 @@ jobs:
       attestations: write
     uses: ./.github/workflows/publish-container.yml
     with:
-      latest: ${{ needs.tags.outputs.latest == 'true' }}
+      latest: ${{ needs.tags.outputs.npm == 'latest' }}
 
   # npm limits unpublishing, so this runs only after the image passes its scan.
   npm:
@@ -90,8 +85,7 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # The release PR is the only thing that changes the version in package.json, so a
-      # prerelease or a fix for an older version takes its version from the tag.
+      # A prerelease doesn't change package.json, so the version always comes from the tag.
       - name: Publish
         env:
           TAG: ${{ github.event.release.tag_name }}

@@ -22,9 +22,9 @@ flowchart LR
 
 To fix an older version:
 
-1. Create a hotfix branch from that version's tag, and add the fix.
+1. Create a hotfix branch from that version's tag, add the fix, and change the version in `package.json`.
 2. Copy `publish.yml` and `publish-container.yml` from `main` to the branch. GitHub runs the workflow files from the commit that the new release's tag points to. If the branch still has the old files, they can move `latest` back to the version that you're releasing.
-3. Create the release from the branch by hand. The image and the npm package take their version from the release's tag.
+3. Create the release from the branch by hand.
 
 The `latest` tag stays on the highest stable version, both on npm and on ghcr.io. On npm, the workflow tags the fixed version with its minor version, such as `release-2.1`.
 
@@ -46,7 +46,7 @@ Publish a prerelease to try the real package and image before a stable release.
 
 The workflow uses the word in the version, such as `beta` or `rc`, as the npm tag. For a version without a word, such as `1.2.0-0`, the workflow uses `next`. A prerelease doesn't change `package.json`, the changelog, or the release PR.
 
-To test a change to the publish workflow, use `--target` to create the prerelease from your PR branch.
+To test a change to the publish workflow, use `--target` to create the prerelease from your PR branch. The prerelease still uses `scripts/npm-tag.ts` from `main`, so test a change to that script with its unit tests.
 
 ## Verifying a published image
 
