@@ -28,7 +28,8 @@ export const restoreRecipeTool = defineTool(
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     description:
       "Restore a trashed recipe by UID, moving it out of the trash back into the active library. " +
-      "The inverse of trash_recipe; use purge_recipe to permanently delete a trashed recipe instead.",
+      "The inverse of trash_recipe; use purge_recipe to permanently delete a trashed recipe instead. " +
+      "Use list_trashed_recipes to find the UID.",
     inputSchema: restoreRecipeInputSchema,
     outputSchema: recipeReadOutputSchema,
   },
@@ -52,7 +53,9 @@ export const restoreRecipeTool = defineTool(
             // stale local phantom so a later read/search can't serve it.
             log.info({ uid: args.uid }, "restore_recipe: recipe not found (404)");
             await ctx.writes.reconcileLocalRecipeAbsent(args.uid);
-            return errorResult(`No recipe found with UID "${args.uid}" (it may not exist or was already deleted).`);
+            return errorResult(
+              `No recipe found with UID "${args.uid}" (it may not exist or was already deleted). Use \`list_trashed_recipes\` to see what is in the trash.`,
+            );
           }
           // Transient/upstream failure — don't masquerade as "already active".
           log.error({ err: e, uid: args.uid }, "restore_recipe lookup failed");

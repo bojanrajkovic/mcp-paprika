@@ -40,6 +40,7 @@ import { createRecipeTool } from "./tools/create.js";
 import { deleteCategoryTool } from "./tools/delete-category.js";
 import { favoriteRecipeTools } from "./tools/favorite.js";
 import { listCategoriesTool } from "./tools/list-categories.js";
+import { listTrashedRecipesTool } from "./tools/list-trashed.js";
 import { listRecipesTool } from "./tools/list.js";
 import { photoWriteTools } from "./tools/photo-writes.js";
 import { pinRecipeTools } from "./tools/pin.js";
@@ -359,6 +360,7 @@ register(
           ...pinRecipeTools,
           rateRecipeTool,
           trashRecipeTool,
+          listTrashedRecipesTool,
           restoreRecipeTool,
           purgeRecipeTool,
           listCategoriesTool,

@@ -89,6 +89,7 @@ describe("ADR-0013: structured-output envelope and rollout", () => {
       "list_menus",
       "list_pantry_items",
       "list_recipes",
+      "list_trashed_recipes",
       "log_cooked_meal",
       "mark_grocery_item_purchased",
       "mark_pantry_item_out_of_stock",
