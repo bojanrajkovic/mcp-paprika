@@ -91,9 +91,11 @@ async function buildRegisteredMcp() {
   return connectInMemoryMcp(mcpServer);
 }
 
+const specs = await collectToolSpecs();
+
 describe("structured output: every schema validates through the SDK (full surface)", () => {
   it("every schema-bearing tool advertises its outputSchema in tools/list (toJsonSchema serializes)", async () => {
-    const schemaBearing = (await collectToolSpecs())
+    const schemaBearing = specs
       .filter((s) => s.outputSchema !== undefined)
       .map((s) => s.name)
       .sort();

@@ -25,10 +25,12 @@ function implicitBounds(node: unknown, path: string, out: string[]): void {
   for (const [key, child] of Object.entries(record)) implicitBounds(child, `${path}.${key}`, out);
 }
 
+const specs = await collectToolSpecs();
+
 describe("published tool schemas carry no implicit integer bounds", () => {
-  it("every integer field publishes only its declared bounds", async () => {
+  it("every integer field publishes only its declared bounds", () => {
     const offenders: string[] = [];
-    for (const spec of await collectToolSpecs()) {
+    for (const spec of specs) {
       const schemas = [
         ["inputSchema", spec.inputSchema, "input"],
         ["outputSchema", spec.outputSchema, "output"],

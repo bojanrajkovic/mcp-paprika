@@ -45,6 +45,9 @@ async function toolModulePaths(): Promise<ReadonlyArray<string>> {
  * array like `pantryStockTools`). Deduped by name and sorted, so the output is
  * deterministic. This is the SAME set the kernel registers, because a module's
  * `tools: [...]` lists these exact `ToolDef`s — the drift test pins that equality.
+ *
+ * In a test file, call this at the top level. Importing every tool can take longer than one test's
+ * time limit, and imports at the top level don't count toward it.
  */
 export async function collectToolSpecs(): Promise<ReadonlyArray<ToolSpec>> {
   const byName = new Map<string, ToolSpec>();
