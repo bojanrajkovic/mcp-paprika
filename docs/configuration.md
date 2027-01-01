@@ -110,7 +110,7 @@ The server sends people to an OpenID Connect provider to log in. Like the settin
 | `MCP_TRUST_PROXY`                | `false`                | Whether to read the client's IP address from a [proxy's header](#behind-a-proxy)  |
 | `MCP_CLIENT_IP_HEADER`           | `x-forwarded-for`      | The header that contains the client's IP address                                  |
 | `MCP_OIDC_EMAIL_VERIFIED_POLICY` | `strict`               | Whether an email address must be verified                                         |
-| `MCP_OIDC_SCOPES`                | `openid,email,profile` | Scopes to request. Your list replaces the default and must include `openid`       |
+| `MCP_OIDC_SCOPES`                | `openid,email,profile` | Scopes to request. Your list replaces the default, but the server adds `openid`   |
 | `MCP_OIDC_ALLOWED_ALGS`          | `RS256`                | Signing algorithms to accept. The `keycloak` preset also accepts `ES256`          |
 
 **Choosing a provider:** Google needs only the preset. The other presets also need `MCP_OIDC_DISCOVERY_URL`, because the address is different for each organization. For any other provider, set only `MCP_OIDC_DISCOVERY_URL`. The server requests that address at startup and exits if the request fails.

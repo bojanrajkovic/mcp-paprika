@@ -294,7 +294,14 @@ export const paprikaConfigSchema = z
           .optional(),
         preset: z.enum(["google", "entra", "okta", "auth0", "keycloak"]).optional(),
         discoveryUrl: z.url().optional(),
-        scopes: listField.optional(),
+        // Every login needs an ID token. If the server doesn't request the `openid` scope, a provider
+        // can omit that token, so add `openid` to any list that doesn't include it. Leave an empty
+        // list empty, because presets.ts replaces it with the default scopes.
+        scopes: listField
+          .transform((list) =>
+            list.length === 0 ? list : [...new Set(["openid", ...list.flatMap((entry) => entry.split(/\s+/))])],
+          )
+          .optional(),
         emailVerifiedPolicy: z.enum(["strict", "skip", "if-present"]).optional(),
         allowedAlgs: listField.optional(),
         clientId: z.string().min(1).optional(),
@@ -343,18 +350,6 @@ export const paprikaConfigSchema = z
         path: ["oauth", "clientIpHeader"],
         message:
           "MCP_CLIENT_IP_HEADER needs MCP_TRUST_PROXY=true; without a trusted proxy the header is client-forgeable",
-      });
-    }
-
-    // OpenID Connect requires the `openid` scope. Without it, a provider can leave out the ID token,
-    // and then every login fails. When the list is empty, the server requests the default scopes.
-    // Otherwise, it joins the entries with spaces, so one entry can contain several scopes.
-    const scopes = oauth?.scopes ?? [];
-    if (scopes.length > 0 && !scopes.join(" ").split(" ").includes("openid")) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["oauth", "scopes"],
-        message: "MCP_OIDC_SCOPES must include openid, because logins can fail without it",
       });
     }
 

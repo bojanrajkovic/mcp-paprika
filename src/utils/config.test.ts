@@ -667,19 +667,20 @@ describe("Configuration loading", () => {
           process.env["MCP_ALLOWED_EMAILS"] = "alice@example.com";
         });
 
-        it("is rejected without openid", () => {
-          process.env["MCP_OIDC_SCOPES"] = "email,profile";
-          loadConfig(tempDir).match(
-            () => expect.fail("expected Err"),
-            (error) => expect(error.reason).toContain("MCP_OIDC_SCOPES must include openid"),
-          );
-        });
-
         it.each([
-          { format: "a comma-separated list", value: "openid,email", scopes: ["openid", "email"] },
-          { format: "a space-separated list", value: "email openid", scopes: ["email openid"] },
-          { format: "an empty value", value: "", scopes: [] },
-        ])("accepts $format", ({ value, scopes }) => {
+          {
+            result: "adds openid to a list without it",
+            value: "email,profile",
+            scopes: ["openid", "email", "profile"],
+          },
+          {
+            result: "includes openid once when the list already has it",
+            value: "email,openid",
+            scopes: ["openid", "email"],
+          },
+          { result: "accepts a space-separated list", value: "email openid", scopes: ["openid", "email"] },
+          { result: "leaves an empty list empty, so the default scopes apply", value: "", scopes: [] },
+        ])("$result", ({ value, scopes }) => {
           process.env["MCP_OIDC_SCOPES"] = value;
           loadConfig(tempDir).match(
             (config) => expect(config.oauth?.scopes).toEqual(scopes),
