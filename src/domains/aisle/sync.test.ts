@@ -1,18 +1,16 @@
 import { okAsync } from "neverthrow";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { expect, vi } from "vitest";
 
 import type { AisleApi } from "./api.js";
 import type { AisleState, AisleWrites } from "./module.js";
 
 import { makeAisle } from "../../../test/domains/aisle/__fixtures__/aisles.js";
-import { useKernelHarness } from "../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../test/support/kernel-harness.js";
 import { aisleSync } from "./sync.js";
 
-const kh = useKernelHarness<AisleState, AisleWrites>("aisle");
-beforeEach(kh.setup);
-afterEach(kh.teardown);
+const it = kernelTest<AisleState, AisleWrites>("aisle");
 
-it("keeps a deleted aisle out of the store and cache while Paprika's list still has it", async () => {
+it("keeps a deleted aisle out of the store and cache while Paprika's list still has it", async ({ kh }) => {
   const kept = makeAisle();
   const deleted = makeAisle();
   const state = kh.state();
@@ -26,7 +24,7 @@ it("keeps a deleted aisle out of the store and cache while Paprika's list still 
   expect((await state.cache.getAll())._unsafeUnwrap()).toEqual([kept]);
 });
 
-it("keeps a renamed aisle's new name until Paprika returns it, then clears the pending mark", async () => {
+it("keeps a renamed aisle's new name until Paprika returns it, then clears the pending mark", async ({ kh }) => {
   const old = makeAisle({ name: "Produce" });
   const renamed = { ...old, name: "Vegetables" };
   const state = kh.state();

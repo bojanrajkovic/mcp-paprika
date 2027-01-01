@@ -1,20 +1,18 @@
 import { okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { CategoryUid } from "../ids.js";
 import type { RecipeState } from "../module.js";
 
 import { makeCategory, makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getJson, getText } from "../../../../test/support/tool-test-utils.js";
 
-describe("category write tools", () => {
-  const kh = useKernelHarness<RecipeState>("recipe");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
+const it = kernelTest<RecipeState>("recipe");
 
+describe("category write tools", () => {
   describe("create_category", () => {
-    it("creates a top-level category and posts it", async () => {
+    it("creates a top-level category and posts it", async ({ kh }) => {
       kh.seed({ recipes: [makeRecipe()], categories: [] });
       vi.mocked(kh.client().saveCategory).mockImplementation((c) => okAsync(c));
 
@@ -30,7 +28,7 @@ describe("category write tools", () => {
       expect(kh.state().category.store.resolveByName("Thai")).toBeDefined();
     });
 
-    it("nests under an existing parent and assigns orderFlag = max+1", async () => {
+    it("nests under an existing parent and assigns orderFlag = max+1", async ({ kh }) => {
       const parent = makeCategory({ uid: "p" as CategoryUid, name: "Cuisines", orderFlag: 4 });
       kh.seed({ recipes: [makeRecipe()], categories: [parent] });
       vi.mocked(kh.client().saveCategory).mockImplementation((c) => okAsync(c));
@@ -42,7 +40,7 @@ describe("category write tools", () => {
       expect(posted?.orderFlag).toBe(5);
     });
 
-    it("refuses an unknown parentUid", async () => {
+    it("refuses an unknown parentUid", async ({ kh }) => {
       kh.seed({ recipes: [makeRecipe()], categories: [] });
 
       const result = await kh.callTool("create_category", { name: "Thai", parentUid: "nope" });
@@ -51,13 +49,13 @@ describe("category write tools", () => {
       expect(getText(result)).toContain('No category found with UID "nope"');
     });
 
-    it("returns the cold-start message before sync", async () => {
+    it("returns the cold-start message before sync", async ({ kh }) => {
       // store never seeded — recipe + category both unsynced
       const result = await kh.callTool("create_category", { name: "Thai" });
       expect(getText(result).toLowerCase()).toContain("try again");
     });
 
-    it("carries structuredContent with the new category's uid + parent FK", async () => {
+    it("carries structuredContent with the new category's uid + parent FK", async ({ kh }) => {
       const parent = makeCategory({ uid: "p" as CategoryUid, name: "Cuisines" });
       kh.seed({ recipes: [makeRecipe()], categories: [parent] });
       vi.mocked(kh.client().saveCategory).mockImplementation((c) => okAsync(c));
@@ -69,7 +67,7 @@ describe("category write tools", () => {
       expect(result.structuredContent).toEqual({ uid: posted?.uid, name: "Thai", parentUid: "p" });
     });
 
-    it("an unknown parentUid is an isError with no structuredContent", async () => {
+    it("an unknown parentUid is an isError with no structuredContent", async ({ kh }) => {
       kh.seed({ recipes: [makeRecipe()], categories: [] });
 
       const result = await kh.callTool("create_category", { name: "Thai", parentUid: "nope" });
@@ -80,7 +78,7 @@ describe("category write tools", () => {
   });
 
   describe("update_category", () => {
-    it("renames a category, echoing the whole catalog over structuredContent", async () => {
+    it("renames a category, echoing the whole catalog over structuredContent", async ({ kh }) => {
       const cat = makeCategory({ uid: "c" as CategoryUid, name: "Old" });
       const other = makeCategory({ uid: "o" as CategoryUid, name: "Other" });
       kh.seed({ recipes: [makeRecipe({ categories: ["c" as CategoryUid] })], categories: [cat, other] });
@@ -104,7 +102,7 @@ describe("category write tools", () => {
       });
     });
 
-    it("re-parents to root when parentUid is null", async () => {
+    it("re-parents to root when parentUid is null", async ({ kh }) => {
       const parent = makeCategory({ uid: "p" as CategoryUid, name: "Parent" });
       const child = makeCategory({ uid: "c" as CategoryUid, name: "Child", parentUid: "p" as CategoryUid });
       kh.seed({ recipes: [makeRecipe()], categories: [parent, child] });
@@ -115,7 +113,7 @@ describe("category write tools", () => {
       expect(vi.mocked(kh.client().saveCategory).mock.calls[0]?.[0]?.parentUid).toBeNull();
     });
 
-    it("rejects making a category its own parent", async () => {
+    it("rejects making a category its own parent", async ({ kh }) => {
       const cat = makeCategory({ uid: "c" as CategoryUid });
       kh.seed({ recipes: [makeRecipe()], categories: [cat] });
 
@@ -127,7 +125,7 @@ describe("category write tools", () => {
       expect(getText(result)).toContain("cannot be its own parent");
     });
 
-    it("rejects a re-parent that would create a cycle", async () => {
+    it("rejects a re-parent that would create a cycle", async ({ kh }) => {
       // a -> b -> c; moving a under c would form a loop
       const a = makeCategory({ uid: "a" as CategoryUid, name: "A", parentUid: null });
       const b = makeCategory({ uid: "b" as CategoryUid, name: "B", parentUid: "a" as CategoryUid });
@@ -142,7 +140,7 @@ describe("category write tools", () => {
       expect(getText(result)).toContain("cycle");
     });
 
-    it("rejects an empty update", async () => {
+    it("rejects an empty update", async ({ kh }) => {
       const cat = makeCategory({ uid: "c" as CategoryUid });
       kh.seed({ recipes: [makeRecipe()], categories: [cat] });
 
@@ -154,7 +152,7 @@ describe("category write tools", () => {
       expect(getText(result)).toContain("Nothing to update");
     });
 
-    it("reports an unknown category UID", async () => {
+    it("reports an unknown category UID", async ({ kh }) => {
       kh.seed({ recipes: [makeRecipe()], categories: [] });
 
       const result = await kh.callTool("update_category", { uid: "missing", name: "X" });
@@ -167,7 +165,7 @@ describe("category write tools", () => {
   });
 
   describe("delete_category", () => {
-    it("deletes a leaf category with no recipe references", async () => {
+    it("deletes a leaf category with no recipe references", async ({ kh }) => {
       const cat = makeCategory({ uid: "c" as CategoryUid, name: "Stale" });
       kh.seed({
         recipes: [makeRecipe({ categories: [] as Array<CategoryUid> })],
@@ -182,7 +180,7 @@ describe("category write tools", () => {
       expect(kh.state().category.store.get("c" as CategoryUid)).toBeUndefined();
     });
 
-    it("refuses to delete a category that has child categories", async () => {
+    it("refuses to delete a category that has child categories", async ({ kh }) => {
       const parent = makeCategory({ uid: "p" as CategoryUid, name: "Parent" });
       const child = makeCategory({ uid: "ch" as CategoryUid, name: "Child", parentUid: "p" as CategoryUid });
       kh.seed({ recipes: [makeRecipe()], categories: [parent, child] });
@@ -194,7 +192,7 @@ describe("category write tools", () => {
       expect(getText(result)).toContain('"Child"');
     });
 
-    it("refuses to delete a category still assigned to recipes", async () => {
+    it("refuses to delete a category still assigned to recipes", async ({ kh }) => {
       const cat = makeCategory({ uid: "c" as CategoryUid, name: "Used" });
       kh.seed({
         recipes: [makeRecipe({ categories: ["c" as CategoryUid] })],
@@ -207,7 +205,7 @@ describe("category write tools", () => {
       expect(getText(result)).toContain("still assigned");
     });
 
-    it("refuses to delete a category referenced only by a trashed recipe", async () => {
+    it("refuses to delete a category referenced only by a trashed recipe", async ({ kh }) => {
       const cat = makeCategory({ uid: "c" as CategoryUid, name: "Used" });
       kh.seed({
         recipes: [makeRecipe({ categories: ["c" as CategoryUid], inTrash: true })],
@@ -220,7 +218,7 @@ describe("category write tools", () => {
       expect(getText(result)).toContain("still assigned");
     });
 
-    it("reports an unknown / already-deleted category", async () => {
+    it("reports an unknown / already-deleted category", async ({ kh }) => {
       kh.seed({ recipes: [makeRecipe()], categories: [] });
 
       const result = await kh.callTool("delete_category", { uid: "gone" });

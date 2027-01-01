@@ -1,28 +1,26 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import type { MealTypeUid } from "../ids.js";
 
 import { makeMealType } from "../../../../test/domains/meal-type/__fixtures__/meal-types.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
+
+const it = kernelTest("meal-type");
 
 describe("list_meal_types tool", () => {
-  const kh = useKernelHarness("meal-type");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("start guard blocks when mealTypeStore not synced", async () => {
+  it("start guard blocks when mealTypeStore not synced", async ({ kh }) => {
     // mealTypes key omitted → mealTypeStore stays cold (hasSynced === false)
     const text = await kh.callToolText("list_meal_types", {});
     expect(text.toLowerCase()).toContain("not yet synced");
   });
 
-  it("empty synced catalog returns an empty items array", async () => {
+  it("empty synced catalog returns an empty items array", async ({ kh }) => {
     kh.seed({ mealTypes: [] });
     const { items } = await kh.callToolJson<{ items: Array<unknown> }>("list_meal_types", {});
     expect(items).toEqual([]);
   });
 
-  it("emits structured rows with uid, name, and originalType", async () => {
+  it("emits structured rows with uid, name, and originalType", async ({ kh }) => {
     kh.seed({
       mealTypes: [
         makeMealType({ uid: "mt-dinner" as MealTypeUid, name: "Dinner", orderFlag: 2, originalType: 2 }),
@@ -40,7 +38,7 @@ describe("list_meal_types tool", () => {
     ]);
   });
 
-  it("meal types sorted by orderFlag ascending", async () => {
+  it("meal types sorted by orderFlag ascending", async ({ kh }) => {
     kh.seed({
       mealTypes: [
         makeMealType({ name: "Snacks", orderFlag: 3, originalType: 3 }),
@@ -53,7 +51,7 @@ describe("list_meal_types tool", () => {
     expect(text.indexOf("Snacks")).toBeLessThan(text.indexOf("Brunch"));
   });
 
-  it("meal types with same orderFlag sorted by name", async () => {
+  it("meal types with same orderFlag sorted by name", async ({ kh }) => {
     kh.seed({
       mealTypes: [
         makeMealType({ name: "Supper", orderFlag: 1, originalType: null }),
@@ -64,7 +62,7 @@ describe("list_meal_types tool", () => {
     expect(text.indexOf("Dessert")).toBeLessThan(text.indexOf("Supper"));
   });
 
-  it("distinguishes built-in vs custom via originalType and carries each UID", async () => {
+  it("distinguishes built-in vs custom via originalType and carries each UID", async ({ kh }) => {
     // The export schedule (clock time / all-day) was display-only Markdown and is not in
     // the structured row, so it is no longer surfaced; built-in vs custom rides originalType.
     const dinner = makeMealType({ name: "Dinner", orderFlag: 2, originalType: 2 });
@@ -77,7 +75,7 @@ describe("list_meal_types tool", () => {
     expect(items).toContainEqual({ uid: brunch.uid, name: "Brunch", originalType: null });
   });
 
-  it("returns one row per meal type", async () => {
+  it("returns one row per meal type", async ({ kh }) => {
     kh.seed({
       mealTypes: [
         makeMealType({ name: "Breakfast", orderFlag: 0, originalType: 0 }),

@@ -1,13 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import type { MealApi } from "./api.js";
 import type { Meal } from "./types.js";
 
 import { makeMealType } from "../../../test/domains/meal-type/__fixtures__/meal-types.js";
 import { makeMeal } from "../../../test/domains/meal/__fixtures__/meals.js";
-import { useKernelHarness } from "../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../test/support/kernel-harness.js";
 import { MealTypeUidSchema } from "../meal-type/ids.js";
 import { MealUidSchema } from "./ids.js";
+
+const it = kernelTest("meal");
 
 const DINNER_UID = MealTypeUidSchema.parse("11111111-1111-4111-8111-111111111111");
 
@@ -18,11 +20,7 @@ const DINNER_UID = MealTypeUidSchema.parse("11111111-1111-4111-8111-111111111111
  * live catalog exactly as it does in production.
  */
 describe("MealApi.toRows", () => {
-  const kh = useKernelHarness("meal");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("projects meals to structured rows, resolving the type name through the live catalog", () => {
+  it("projects meals to structured rows, resolving the type name through the live catalog", ({ kh }) => {
     kh.seed({
       mealTypes: [makeMealType({ uid: DINNER_UID, name: "Dinner", originalType: 2, orderFlag: 2 })],
       meals: [],
@@ -52,7 +50,7 @@ describe("MealApi.toRows", () => {
     ]);
   });
 
-  it("resolves typeName to null when the meal's type is dangling/unknown", () => {
+  it("resolves typeName to null when the meal's type is dangling/unknown", ({ kh }) => {
     kh.seed({ mealTypes: [], meals: [] });
     const api = kh.apiOf("meal") as MealApi;
 
@@ -67,7 +65,7 @@ describe("MealApi.toRows", () => {
     expect(api.toRows([meal])[0]?.typeName).toBeNull();
   });
 
-  it("returns an empty array for no meals", () => {
+  it("returns an empty array for no meals", ({ kh }) => {
     kh.seed({ mealTypes: [], meals: [] });
     const api = kh.apiOf("meal") as MealApi;
     expect(api.toRows([])).toEqual([]);

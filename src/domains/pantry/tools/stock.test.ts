@@ -1,20 +1,18 @@
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { PantryItemUid } from "../ids.js";
 import type { PantryState } from "../module.js";
 
 import { makePantryItem } from "../../../../test/domains/pantry/__fixtures__/pantry.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
 import { markPantryItemOutOfStockInputSchema, restockPantryItemInputSchema } from "./stock.js";
 
-describe("mark_pantry_item_out_of_stock tool", () => {
-  const kh = useKernelHarness<PantryState>("pantry");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
+const it = kernelTest<PantryState>("pantry");
 
-  it("marks an in-stock item as out of stock", async () => {
+describe("mark_pantry_item_out_of_stock tool", () => {
+  it("marks an in-stock item as out of stock", async ({ kh }) => {
     const item = makePantryItem({ uid: "uid-1" as PantryItemUid, ingredient: "Milk", inStock: true });
     vi.mocked(kh.client().savePantryItems).mockImplementation((items) =>
       okAsync(items.map((i) => ({ ...i, inStock: false }))),
@@ -34,7 +32,7 @@ describe("mark_pantry_item_out_of_stock tool", () => {
     expect(structured.inStock).toBe(false);
   });
 
-  it("unknown UID returns no-item-found message, client not called", async () => {
+  it("unknown UID returns no-item-found message, client not called", async ({ kh }) => {
     kh.seed({ pantry: [] });
 
     const result = await kh.callTool("mark_pantry_item_out_of_stock", { uid: "missing" });
@@ -53,7 +51,7 @@ describe("mark_pantry_item_out_of_stock tool", () => {
     expect(markPantryItemOutOfStockInputSchema.safeParse({ uid: "X", inStock: false }).success).toBe(false);
   });
 
-  it("save error returns error message, store not mutated", async () => {
+  it("save error returns error message, store not mutated", async ({ kh }) => {
     const item = makePantryItem({ uid: "uid-1" as PantryItemUid, ingredient: "Eggs", inStock: true });
     vi.mocked(kh.client().savePantryItems).mockReturnValue(errAsync(new Error("server timeout")));
     kh.seed({ pantry: [item] });
@@ -70,7 +68,7 @@ describe("mark_pantry_item_out_of_stock tool", () => {
     expect(after?.inStock).toBe(true);
   });
 
-  it("cold-start guard blocks call before pantry synced", async () => {
+  it("cold-start guard blocks call before pantry synced", async ({ kh }) => {
     // store never seeded → hasSynced === false
     const text = await kh.callToolText("mark_pantry_item_out_of_stock", { uid: "uid-1" });
 
@@ -80,11 +78,7 @@ describe("mark_pantry_item_out_of_stock tool", () => {
 });
 
 describe("restock_pantry_item tool", () => {
-  const kh = useKernelHarness<PantryState>("pantry");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("marks an out-of-stock item as in stock", async () => {
+  it("marks an out-of-stock item as in stock", async ({ kh }) => {
     const item = makePantryItem({ uid: "uid-2" as PantryItemUid, ingredient: "Butter", inStock: false });
     vi.mocked(kh.client().savePantryItems).mockImplementation((items) =>
       okAsync(items.map((i) => ({ ...i, inStock: true }))),
@@ -104,7 +98,7 @@ describe("restock_pantry_item tool", () => {
     expect(structured.inStock).toBe(true);
   });
 
-  it("unknown UID returns no-item-found message, client not called", async () => {
+  it("unknown UID returns no-item-found message, client not called", async ({ kh }) => {
     kh.seed({ pantry: [] });
 
     const result = await kh.callTool("restock_pantry_item", { uid: "missing" });
@@ -123,7 +117,7 @@ describe("restock_pantry_item tool", () => {
     expect(restockPantryItemInputSchema.safeParse({ uid: "X", inStock: true }).success).toBe(false);
   });
 
-  it("save error returns error message, store not mutated", async () => {
+  it("save error returns error message, store not mutated", async ({ kh }) => {
     const item = makePantryItem({ uid: "uid-2" as PantryItemUid, ingredient: "Cheese", inStock: false });
     vi.mocked(kh.client().savePantryItems).mockReturnValue(errAsync(new Error("server timeout")));
     kh.seed({ pantry: [item] });
@@ -140,7 +134,7 @@ describe("restock_pantry_item tool", () => {
     expect(after?.inStock).toBe(false);
   });
 
-  it("cold-start guard blocks call before pantry synced", async () => {
+  it("cold-start guard blocks call before pantry synced", async ({ kh }) => {
     // store never seeded → hasSynced === false
     const text = await kh.callToolText("restock_pantry_item", { uid: "uid-2" });
 

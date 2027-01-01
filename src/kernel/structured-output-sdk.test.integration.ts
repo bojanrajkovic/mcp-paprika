@@ -1,13 +1,13 @@
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect } from "vitest";
 
 import type { PaprikaConfig } from "../utils/config.js";
 import type { Infra } from "./registry.js";
 
-import { collectToolSpecs } from "../../scripts/tool-specs.js";
 import { useTempDir } from "../../test/support/disk-caches.js";
 import { connectInMemoryMcp } from "../../test/support/in-memory-mcp.js";
+import { it } from "../../test/support/tool-specs.js";
 import { GeneratedImageStore } from "../features/generated-image-store.js";
 import { PaprikaClient } from "../paprika/client.js";
 import { buildBrandedServer } from "../server/build.js";
@@ -89,10 +89,10 @@ async function buildRegisteredMcp() {
   return connectInMemoryMcp(mcpServer);
 }
 
-const specs = await collectToolSpecs();
-
 describe("structured output: every schema validates through the SDK (full surface)", () => {
-  it("every schema-bearing tool advertises its outputSchema in tools/list (toJsonSchema serializes)", async () => {
+  it("every schema-bearing tool advertises its outputSchema in tools/list (toJsonSchema serializes)", async ({
+    specs,
+  }) => {
     const schemaBearing = specs
       .filter((s) => s.outputSchema !== undefined)
       .map((s) => s.name)

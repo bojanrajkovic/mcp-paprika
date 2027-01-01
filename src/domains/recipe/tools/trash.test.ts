@@ -1,18 +1,16 @@
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { RecipeState } from "../module.js";
 
 import { makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getJson, getText } from "../../../../test/support/tool-test-utils.js";
 
-describe("trash_recipe tool", () => {
-  const kh = useKernelHarness<RecipeState>("recipe");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
+const it = kernelTest<RecipeState>("recipe");
 
-  it("soft-deletes the recipe and returns confirmation with the recipe name", async () => {
+describe("trash_recipe tool", () => {
+  it("soft-deletes the recipe and returns confirmation with the recipe name", async ({ kh }) => {
     const recipe = makeRecipe({ name: "Pasta Carbonara" });
     const trashed = { ...recipe, inTrash: true };
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(trashed));
@@ -28,7 +26,7 @@ describe("trash_recipe tool", () => {
     expect(result.structuredContent).toMatchObject({ uid: recipe.uid, name: "Pasta Carbonara" });
   });
 
-  it("calls saveRecipe with inTrash: true and notifySync exactly once", async () => {
+  it("calls saveRecipe with inTrash: true and notifySync exactly once", async ({ kh }) => {
     const recipe = makeRecipe({ name: "Pasta Carbonara" });
     const trashed = { ...recipe, inTrash: true };
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(trashed));
@@ -40,7 +38,7 @@ describe("trash_recipe tool", () => {
     expect(kh.client().notifySync).toHaveBeenCalledOnce();
   });
 
-  it("commits the trashed recipe to the store", async () => {
+  it("commits the trashed recipe to the store", async ({ kh }) => {
     const recipe = makeRecipe({ name: "Pasta Carbonara" });
     const trashed = { ...recipe, inTrash: true };
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(trashed));
@@ -51,7 +49,7 @@ describe("trash_recipe tool", () => {
     expect(kh.state().recipe.store.get(recipe.uid)?.inTrash).toBe(true);
   });
 
-  it("UID not found is an isError result with no structuredContent and skips the API call", async () => {
+  it("UID not found is an isError result with no structuredContent and skips the API call", async ({ kh }) => {
     const recipe = makeRecipe();
     kh.seed({ recipes: [recipe] });
 
@@ -63,7 +61,7 @@ describe("trash_recipe tool", () => {
     expect(kh.client().saveRecipe).not.toHaveBeenCalled();
   });
 
-  it("recipe already in trash is an idempotent success carrying the recipe's structuredContent", async () => {
+  it("recipe already in trash is an idempotent success carrying the recipe's structuredContent", async ({ kh }) => {
     const nonTrashedRecipe = makeRecipe({ name: "Pasta Bolognese" });
     const trashedRecipe = makeRecipe({ name: "Trashed Recipe", inTrash: true });
     kh.seed({ recipes: [nonTrashedRecipe, trashedRecipe] });
@@ -76,7 +74,7 @@ describe("trash_recipe tool", () => {
     expect(kh.client().saveRecipe).not.toHaveBeenCalled();
   });
 
-  it("saveRecipe errs — an isError result with no structuredContent", async () => {
+  it("saveRecipe errs — an isError result with no structuredContent", async ({ kh }) => {
     const recipe = makeRecipe();
     vi.mocked(kh.client().saveRecipe).mockReturnValue(errAsync(new Error("API timeout")));
     kh.seed({ recipes: [recipe] });
@@ -89,7 +87,7 @@ describe("trash_recipe tool", () => {
     expect(result.structuredContent).toBeUndefined();
   });
 
-  it("cold-start guard fires before any store lookup", async () => {
+  it("cold-start guard fires before any store lookup", async ({ kh }) => {
     // store never seeded — hasSynced is false
     const text = await kh.callToolText("trash_recipe", { uid: "any-uid" });
 

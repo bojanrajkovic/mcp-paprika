@@ -1,5 +1,5 @@
 import { okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { MealTypeUid } from "../../meal-type/ids.js";
 import type { RecipeUid } from "../../recipe/ids.js";
@@ -9,10 +9,12 @@ import type { MealState } from "../module.js";
 import { makeMealType } from "../../../../test/domains/meal-type/__fixtures__/meal-types.js";
 import { makeMeal } from "../../../../test/domains/meal/__fixtures__/meals.js";
 import { makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
 import { todayWire } from "../../../utils/dates.js";
 import { logCookedMealInputSchema } from "./log-cooked-meal.js";
+
+const it = kernelTest<MealState>("meal");
 
 const BREAKFAST_UID = "breakfast-uid" as MealTypeUid;
 const LUNCH_UID = "lunch-uid" as MealTypeUid;
@@ -30,11 +32,7 @@ function makeBuiltins() {
 }
 
 describe("log_cooked_meal tool", () => {
-  const kh = useKernelHarness<MealState>("meal");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("defaults to today and Dinner, linking the given recipe", async () => {
+  it("defaults to today and Dinner, linking the given recipe", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     kh.seed({
       mealTypes: makeBuiltins(),
@@ -69,7 +67,7 @@ describe("log_cooked_meal tool", () => {
     expect(structured.items[0]!.typeName).toBe("Dinner");
   });
 
-  it("honors an explicit date and type", async () => {
+  it("honors an explicit date and type", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     kh.seed({
       mealTypes: makeBuiltins(),
@@ -90,7 +88,7 @@ describe("log_cooked_meal tool", () => {
     expect(meal.type).toBe(1);
   });
 
-  it("assigns the next per-date order_flag", async () => {
+  it("assigns the next per-date order_flag", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     const existing = makeMeal({
       uid: "ex" as MealUid,
@@ -111,7 +109,7 @@ describe("log_cooked_meal tool", () => {
     expect(savedMeals[0]!.orderFlag).toBe(1); // max on today (0) + 1
   });
 
-  it("rejects an unknown recipe_uid without saving", async () => {
+  it("rejects an unknown recipe_uid without saving", async ({ kh }) => {
     kh.seed({
       mealTypes: makeBuiltins(),
       recipes: [makeRecipe({ uid: TACOS_UID, name: "Tacos" })],
@@ -127,7 +125,7 @@ describe("log_cooked_meal tool", () => {
     expect(kh.client().saveMeals).not.toHaveBeenCalled();
   });
 
-  it("rejects an unparseable date without saving", async () => {
+  it("rejects an unparseable date without saving", async ({ kh }) => {
     kh.seed({
       mealTypes: makeBuiltins(),
       recipes: [makeRecipe({ uid: TACOS_UID, name: "Tacos" })],
@@ -144,7 +142,7 @@ describe("log_cooked_meal tool", () => {
     expect(logCookedMealInputSchema.safeParse({ recipe_uid: TACOS_UID, scale: "2" }).success).toBe(false);
   });
 
-  it("commits the saved meal to the store", async () => {
+  it("commits the saved meal to the store", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     kh.seed({
       mealTypes: makeBuiltins(),
@@ -158,7 +156,7 @@ describe("log_cooked_meal tool", () => {
     expect(store.size).toBe(1);
   });
 
-  it("a rejected log (unknown recipe) with a new type {name} creates NO type", async () => {
+  it("a rejected log (unknown recipe) with a new type {name} creates NO type", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     vi.mocked(kh.client().saveMealType).mockImplementation((mt) => okAsync(mt));
     kh.seed({ mealTypes: makeBuiltins(), recipes: [], meals: [] });

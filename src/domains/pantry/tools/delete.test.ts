@@ -1,18 +1,16 @@
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { PantryItemUid } from "../ids.js";
 import type { PantryState } from "../module.js";
 
 import { makePantryItem } from "../../../../test/domains/pantry/__fixtures__/pantry.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
+
+const it = kernelTest<PantryState>("pantry");
 
 describe("delete_pantry_item tool", () => {
-  const kh = useKernelHarness<PantryState>("pantry");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("happy path — sets deleted=true, saves, and reports success", async () => {
+  it("happy path — sets deleted=true, saves, and reports success", async ({ kh }) => {
     const item = makePantryItem({ uid: "uid-1" as PantryItemUid, ingredient: "Butter", deleted: false });
     vi.mocked(kh.client().savePantryItems).mockImplementation((items) => okAsync(items));
     kh.seed({ pantry: [item] });
@@ -31,7 +29,7 @@ describe("delete_pantry_item tool", () => {
     expect(after).toBeUndefined();
   });
 
-  it("declining the confirm cancels without writing", async () => {
+  it("declining the confirm cancels without writing", async ({ kh }) => {
     const item = makePantryItem({ uid: "uid-1" as PantryItemUid, ingredient: "Butter", deleted: false });
     vi.mocked(kh.client().savePantryItems).mockImplementation((items) => okAsync(items));
     kh.seed({ pantry: [item] });
@@ -43,7 +41,7 @@ describe("delete_pantry_item tool", () => {
     expect(kh.client().savePantryItems).not.toHaveBeenCalled();
   });
 
-  it("unknown UID returns no-item-found, store not mutated", async () => {
+  it("unknown UID returns no-item-found, store not mutated", async ({ kh }) => {
     kh.seed({ pantry: [] });
 
     const text = await kh.callToolText("delete_pantry_item", { uid: "missing" });
@@ -53,7 +51,7 @@ describe("delete_pantry_item tool", () => {
     expect(kh.state().store.size).toBe(0);
   });
 
-  it("cold-start guard blocks call before pantry synced", async () => {
+  it("cold-start guard blocks call before pantry synced", async ({ kh }) => {
     // store never seeded → hasSynced === false
     const text = await kh.callToolText("delete_pantry_item", { uid: "uid-1" });
 
@@ -61,7 +59,7 @@ describe("delete_pantry_item tool", () => {
     expect(kh.client().savePantryItems).not.toHaveBeenCalled();
   });
 
-  it("savePantryItems API error returns error message, store not mutated", async () => {
+  it("savePantryItems API error returns error message, store not mutated", async ({ kh }) => {
     const item = makePantryItem({ uid: "uid-1" as PantryItemUid, ingredient: "Butter", deleted: false });
     vi.mocked(kh.client().savePantryItems).mockReturnValue(errAsync(new Error("server timeout")));
     kh.seed({ pantry: [item] });
@@ -77,7 +75,7 @@ describe("delete_pantry_item tool", () => {
     expect(after?.deleted).toBe(false);
   });
 
-  it("retry path after successful delete returns the widened 'already deleted' miss message", async () => {
+  it("retry path after successful delete returns the widened 'already deleted' miss message", async ({ kh }) => {
     // After a successful delete the item is gone from the store; a retried call
     // returns the widened miss message (which names "already deleted") instead
     // of failing.

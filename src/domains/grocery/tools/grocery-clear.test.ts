@@ -1,22 +1,20 @@
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { GroceryItemUid, GroceryListUid } from "../ids.js";
 import type { GroceryState } from "../module.js";
 
 import { makeGroceryItem } from "../../../../test/domains/grocery/__fixtures__/grocery-items.js";
 import { makeGroceryList } from "../../../../test/domains/grocery/__fixtures__/grocery-lists.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
+
+const it = kernelTest<GroceryState>("grocery");
 
 const WEEKLY_LIST = makeGroceryList({ uid: "LIST-1" as GroceryListUid, name: "Weekly" });
 
 describe("clear_purchased_grocery_items tool", () => {
-  const kh = useKernelHarness<GroceryState>("grocery");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("clears only purchased items, leaving unpurchased intact", async () => {
+  it("clears only purchased items, leaving unpurchased intact", async ({ kh }) => {
     const purchasedItem1 = makeGroceryItem({
       uid: "ITEM-P1" as GroceryItemUid,
       ingredient: "Apples",
@@ -66,7 +64,7 @@ describe("clear_purchased_grocery_items tool", () => {
     expect(state.items.store.get("ITEM-U1" as GroceryItemUid)).toBeDefined();
   });
 
-  it("declining the confirm cancels without writing", async () => {
+  it("declining the confirm cancels without writing", async ({ kh }) => {
     const purchasedItem = makeGroceryItem({
       uid: "ITEM-P1" as GroceryItemUid,
       ingredient: "Apples",
@@ -85,7 +83,7 @@ describe("clear_purchased_grocery_items tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("skips items whose purchased state changed while the question was open", async () => {
+  it("skips items whose purchased state changed while the question was open", async ({ kh }) => {
     const stays = makeGroceryItem({ uid: "ITEM-P1" as GroceryItemUid, listUid: "LIST-1", purchased: true });
     const unchecked = makeGroceryItem({ uid: "ITEM-P2" as GroceryItemUid, listUid: "LIST-1", purchased: true });
     const checkedOff = makeGroceryItem({ uid: "ITEM-U1" as GroceryItemUid, listUid: "LIST-1", purchased: false });
@@ -103,7 +101,7 @@ describe("clear_purchased_grocery_items tool", () => {
     expect(kh.client().saveGroceryItems).toHaveBeenCalledExactlyOnceWith([{ ...stays, deleted: true }]);
   });
 
-  it("returns without saving when every item was marked unpurchased while the question was open", async () => {
+  it("returns without saving when every item was marked unpurchased while the question was open", async ({ kh }) => {
     const item = makeGroceryItem({ uid: "ITEM-P1" as GroceryItemUid, listUid: "LIST-1", purchased: true });
     kh.seed({ groceryLists: [WEEKLY_LIST], groceryItems: [item] });
     kh.setElicitResponder(() => {
@@ -118,7 +116,7 @@ describe("clear_purchased_grocery_items tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("returns informational message when no purchased items, saveGroceryItems NOT called", async () => {
+  it("returns informational message when no purchased items, saveGroceryItems NOT called", async ({ kh }) => {
     const unpurchasedItem = makeGroceryItem({
       uid: "ITEM-U1" as GroceryItemUid,
       ingredient: "Eggs",
@@ -135,7 +133,7 @@ describe("clear_purchased_grocery_items tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("returns sync message when grocery stores not loaded", async () => {
+  it("returns sync message when grocery stores not loaded", async ({ kh }) => {
     // Stores not seeded — hasSynced is false on both lists and items stores
     const result = await kh.callTool("clear_purchased_grocery_items", { listUid: "LIST-1" });
     const text = getText(result);
@@ -144,7 +142,7 @@ describe("clear_purchased_grocery_items tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("invalid list UID returns not-found message without touching saves", async () => {
+  it("invalid list UID returns not-found message without touching saves", async ({ kh }) => {
     kh.seed({ groceryLists: [WEEKLY_LIST], groceryItems: [] });
 
     const result = await kh.callTool("clear_purchased_grocery_items", { listUid: "NEVER-EXISTED" });
@@ -155,7 +153,7 @@ describe("clear_purchased_grocery_items tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("returns an isError when saveGroceryItems errs", async () => {
+  it("returns an isError when saveGroceryItems errs", async ({ kh }) => {
     const purchasedItem = makeGroceryItem({
       uid: "ITEM-P9" as GroceryItemUid,
       ingredient: "Apples",
@@ -173,11 +171,7 @@ describe("clear_purchased_grocery_items tool", () => {
 });
 
 describe("clear_grocery_list tool", () => {
-  const kh = useKernelHarness<GroceryState>("grocery");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("clears all items (purchased and unpurchased) via single batch POST", async () => {
+  it("clears all items (purchased and unpurchased) via single batch POST", async ({ kh }) => {
     const items = [
       makeGroceryItem({
         uid: "ITEM-1" as GroceryItemUid,
@@ -225,7 +219,7 @@ describe("clear_grocery_list tool", () => {
     expect(state.items.store.getByListUid("LIST-1" as GroceryListUid)).toHaveLength(0);
   });
 
-  it("declining the confirm cancels without writing", async () => {
+  it("declining the confirm cancels without writing", async ({ kh }) => {
     const items = [
       makeGroceryItem({
         uid: "ITEM-1" as GroceryItemUid,
@@ -245,7 +239,9 @@ describe("clear_grocery_list tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("clears the latest copy of an item, and skips items that were moved or added while the question was open", async () => {
+  it("clears the latest copy of an item, and skips items that were moved or added while the question was open", async ({
+    kh,
+  }) => {
     const edited = makeGroceryItem({ uid: "ITEM-1" as GroceryItemUid, listUid: "LIST-1", quantity: "1" });
     const moved = makeGroceryItem({ uid: "ITEM-2" as GroceryItemUid, listUid: "LIST-1" });
     const added = makeGroceryItem({ uid: "ITEM-3" as GroceryItemUid, listUid: "LIST-1" });
@@ -265,7 +261,7 @@ describe("clear_grocery_list tool", () => {
     expect(kh.client().saveGroceryItems).toHaveBeenCalledExactlyOnceWith([{ ...edited, quantity: "2", deleted: true }]);
   });
 
-  it("returns without saving when every item was deleted while the question was open", async () => {
+  it("returns without saving when every item was deleted while the question was open", async ({ kh }) => {
     const item = makeGroceryItem({ uid: "ITEM-1" as GroceryItemUid, listUid: "LIST-1" });
     kh.seed({ groceryLists: [WEEKLY_LIST], groceryItems: [item] });
     kh.setElicitResponder(() => {
@@ -279,7 +275,7 @@ describe("clear_grocery_list tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("empty list returns informational message, saveGroceryItems NOT called", async () => {
+  it("empty list returns informational message, saveGroceryItems NOT called", async ({ kh }) => {
     kh.seed({ groceryLists: [WEEKLY_LIST], groceryItems: [] });
 
     const result = await kh.callTool("clear_grocery_list", { listUid: "LIST-1" });
@@ -290,7 +286,7 @@ describe("clear_grocery_list tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("returns sync message when grocery stores not loaded", async () => {
+  it("returns sync message when grocery stores not loaded", async ({ kh }) => {
     // Stores not seeded — hasSynced is false on both lists and items stores
     const result = await kh.callTool("clear_grocery_list", { listUid: "LIST-1" });
     const text = getText(result);
@@ -299,7 +295,7 @@ describe("clear_grocery_list tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("invalid list UID returns not-found message without touching saves", async () => {
+  it("invalid list UID returns not-found message without touching saves", async ({ kh }) => {
     kh.seed({ groceryLists: [WEEKLY_LIST], groceryItems: [] });
 
     const result = await kh.callTool("clear_grocery_list", { listUid: "NEVER-EXISTED" });

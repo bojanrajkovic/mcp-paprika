@@ -1,21 +1,19 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import type { CategoryUid } from "../ids.js";
 
 import { makeCategory, makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
+
+const it = kernelTest("recipe");
 
 type ListCategoriesPayload = {
   items: Array<{ uid: string; name: string; recipeCount: number; parentUid: string | null }>;
 };
 
 describe("list_categories tool", () => {
-  const kh = useKernelHarness("recipe");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("returns all categories with non-trashed recipe counts", async () => {
+  it("returns all categories with non-trashed recipe counts", async ({ kh }) => {
     const catA = makeCategory({ name: "Desserts" });
     const catB = makeCategory({ name: "Mains" });
     kh.seed({
@@ -41,7 +39,7 @@ describe("list_categories tool", () => {
     expect(mains!.recipeCount).toBe(1);
   });
 
-  it("categories sorted alphabetically by name", async () => {
+  it("categories sorted alphabetically by name", async ({ kh }) => {
     const catZ = makeCategory({ name: "Zucchini Dishes" });
     const catA = makeCategory({ name: "Appetizers" });
     const catM = makeCategory({ name: "Main Courses" });
@@ -61,7 +59,7 @@ describe("list_categories tool", () => {
     expect(posM).toBeLessThan(posZ);
   });
 
-  it("category with zero non-trashed recipes appears with count 0", async () => {
+  it("category with zero non-trashed recipes appears with count 0", async ({ kh }) => {
     const catEmpty = makeCategory({ name: "Empty Category" });
     const catFull = makeCategory({ name: "Full Category" });
     kh.seed({
@@ -79,13 +77,13 @@ describe("list_categories tool", () => {
     expect(full!.recipeCount).toBe(1);
   });
 
-  it("empty recipe store returns cold-start error", async () => {
+  it("empty recipe store returns cold-start error", async ({ kh }) => {
     // Recipe store not seeded — size === 0
     const text = await kh.callToolText("list_categories", {});
     expect(text.toLowerCase()).toContain("try again");
   });
 
-  it("includes UIDs in output", async () => {
+  it("includes UIDs in output", async ({ kh }) => {
     const cat = makeCategory({ uid: "cat-uid-1" as CategoryUid, name: "Desserts" });
     kh.seed({
       recipes: [makeRecipe({ categories: [cat.uid] })],
@@ -96,7 +94,7 @@ describe("list_categories tool", () => {
     expect(payload.items.some((i) => i.uid === "cat-uid-1")).toBe(true);
   });
 
-  it("emits structured category rows carrying uid, recipeCount, and parentUid", async () => {
+  it("emits structured category rows carrying uid, recipeCount, and parentUid", async ({ kh }) => {
     const parent = makeCategory({ uid: "p-1" as CategoryUid, name: "Baking", parentUid: null });
     const child = makeCategory({ uid: "c-1" as CategoryUid, name: "Cakes", parentUid: "p-1" });
     kh.seed({ recipes: [makeRecipe({ categories: [child.uid] })], categories: [parent, child] });
@@ -111,7 +109,7 @@ describe("list_categories tool", () => {
     ]);
   });
 
-  it("normalizes a dangling parentUid to null in the structured rows (matches the text re-rooting)", async () => {
+  it("normalizes a dangling parentUid to null in the structured rows (matches the text re-rooting)", async ({ kh }) => {
     const orphan = makeCategory({ uid: "curries" as CategoryUid, name: "Curries", parentUid: "missing-parent" });
     kh.seed({ recipes: [makeRecipe({ categories: [orphan.uid] })], categories: [orphan] });
     const result = await kh.callTool("list_categories", {});
@@ -119,7 +117,7 @@ describe("list_categories tool", () => {
     expect(items).toEqual([{ uid: "curries", name: "Curries", recipeCount: 1, parentUid: null }]);
   });
 
-  it("renders child categories indented under parents", async () => {
+  it("renders child categories indented under parents", async ({ kh }) => {
     const parent = makeCategory({ uid: "parent-1" as CategoryUid, name: "Baking", parentUid: null });
     const child = makeCategory({ uid: "child-1" as CategoryUid, name: "Cakes", parentUid: "parent-1" });
     kh.seed({
@@ -138,7 +136,7 @@ describe("list_categories tool", () => {
     expect(cakes!.parentUid).toBe("parent-1");
   });
 
-  it("renders an orphaned category (dangling parentUid) at top level with a warning disclosure", async () => {
+  it("renders an orphaned category (dangling parentUid) at top level with a warning disclosure", async ({ kh }) => {
     const orphan = makeCategory({ uid: "curries" as CategoryUid, name: "Curries", parentUid: "missing-parent" });
     const root = makeCategory({ uid: "beef" as CategoryUid, name: "Beef", parentUid: null });
     kh.seed({
@@ -159,7 +157,7 @@ describe("list_categories tool", () => {
     expect(beef!.parentUid).toBeNull();
   });
 
-  it("store with recipes but no categories returns empty message", async () => {
+  it("store with recipes but no categories returns empty message", async ({ kh }) => {
     kh.seed({
       recipes: [makeRecipe({ categories: [] as Array<CategoryUid> })],
       categories: [], // synced, but empty catalog
@@ -172,7 +170,7 @@ describe("list_categories tool", () => {
     expect(payload.items).toHaveLength(0);
   });
 
-  it("recipe store synced but category catalog not yet synced returns a wait hint", async () => {
+  it("recipe store synced but category catalog not yet synced returns a wait hint", async ({ kh }) => {
     // categoryStore intentionally not seeded → hasSynced === false
     kh.seed({
       recipes: [makeRecipe({ categories: [] as Array<CategoryUid> })],

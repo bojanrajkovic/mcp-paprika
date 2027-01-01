@@ -1,5 +1,5 @@
 import { DateTime } from "luxon";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import type { MealTypeUid } from "../../meal-type/ids.js";
 import type { MealUid } from "../ids.js";
@@ -7,9 +7,11 @@ import type { MealUid } from "../ids.js";
 import { makeMealType } from "../../../../test/domains/meal-type/__fixtures__/meal-types.js";
 import { makeMeal } from "../../../../test/domains/meal/__fixtures__/meals.js";
 import { useSundayEveningInNewYork } from "../../../../test/support/clock.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getJson, getText } from "../../../../test/support/tool-test-utils.js";
 import { localNow } from "../../../utils/dates.js";
+
+const it = kernelTest("meal");
 
 const BREAKFAST_UID = "breakfast-uid" as MealTypeUid;
 const DINNER_UID = "dinner-uid" as MealTypeUid;
@@ -20,11 +22,7 @@ function wireDay(offsetDays: number): string {
 }
 
 describe("read_meal_plan tool", () => {
-  const kh = useKernelHarness("meal");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("renders upcoming meals grouped by day in ascending date order, today included", async () => {
+  it("renders upcoming meals grouped by day in ascending date order, today included", async ({ kh }) => {
     // Seeded out of chronological order; the plan must render today → +N ascending
     // (the store sorts DESC, so this proves the tool re-sorts ascending).
     kh.seed({
@@ -48,7 +46,7 @@ describe("read_meal_plan tool", () => {
     expect(text.indexOf("DayPlus1")).toBeLessThan(text.indexOf("DayPlus3"));
   });
 
-  it("excludes past meals and meals beyond the default 7-day window", async () => {
+  it("excludes past meals and meals beyond the default 7-day window", async ({ kh }) => {
     kh.seed({
       mealTypes: [makeMealType({ uid: DINNER_UID, name: "Dinner", originalType: 2, orderFlag: 2 })],
       meals: [
@@ -65,7 +63,7 @@ describe("read_meal_plan tool", () => {
     expect(text).not.toContain("FarMeal");
   });
 
-  it("starts from the server's local day, not the UTC day", async () => {
+  it("starts from the server's local day, not the UTC day", async ({ kh }) => {
     useSundayEveningInNewYork();
     kh.seed({
       mealTypes: [makeMealType({ uid: DINNER_UID, name: "Dinner", originalType: 2, orderFlag: 2 })],
@@ -77,7 +75,7 @@ describe("read_meal_plan tool", () => {
     expect(getJson(result)).toMatchObject({ weekStart: "2026-06-08", meals: [{ name: "Tonight" }] });
   });
 
-  it("widens the window with `days`", async () => {
+  it("widens the window with `days`", async ({ kh }) => {
     kh.seed({
       mealTypes: [makeMealType({ uid: DINNER_UID, name: "Dinner", originalType: 2, orderFlag: 2 })],
       meals: [makeMeal({ uid: "far" as MealUid, name: "DayPlus10", date: wireDay(10), typeUid: DINNER_UID, type: 2 })],
@@ -87,7 +85,9 @@ describe("read_meal_plan tool", () => {
     expect(await kh.callToolText("read_meal_plan", { days: 7 })).not.toContain("DayPlus10");
   });
 
-  it("emits a week payload: weekStart anchor, meal rows carrying the UID the text omits, and the type registry", async () => {
+  it("emits a week payload: weekStart anchor, meal rows carrying the UID the text omits, and the type registry", async ({
+    kh,
+  }) => {
     kh.seed({
       mealTypes: [
         makeMealType({ uid: BREAKFAST_UID, name: "Breakfast", originalType: 0, orderFlag: 0 }),
@@ -135,7 +135,9 @@ describe("read_meal_plan tool", () => {
     });
   });
 
-  it("reads the whole Monday–Sunday week containing an explicit (non-Monday) startDate, past or future", async () => {
+  it("reads the whole Monday–Sunday week containing an explicit (non-Monday) startDate, past or future", async ({
+    kh,
+  }) => {
     // A meal on the Wednesday of a past week; anchor by passing that same Wednesday (not the Monday).
     const pastMonday = localNow().startOf("day").minus({ days: 14 }).startOf("week");
     const wedOfWeek = pastMonday.plus({ days: 2 });
@@ -163,7 +165,7 @@ describe("read_meal_plan tool", () => {
     expect(await kh.callToolText("read_meal_plan", {})).not.toContain("PastMeal");
   });
 
-  it("rejects a calendar-invalid startDate that passes the format regex", async () => {
+  it("rejects a calendar-invalid startDate that passes the format regex", async ({ kh }) => {
     kh.seed({
       mealTypes: [makeMealType({ uid: DINNER_UID, name: "Dinner", originalType: 2, orderFlag: 2 })],
       meals: [],
@@ -176,7 +178,9 @@ describe("read_meal_plan tool", () => {
     }
   });
 
-  it("reports an empty plan with an empty meals array but a populated registry (so the widget keeps its slots)", async () => {
+  it("reports an empty plan with an empty meals array but a populated registry (so the widget keeps its slots)", async ({
+    kh,
+  }) => {
     kh.seed({
       mealTypes: [makeMealType({ uid: DINNER_UID, name: "Dinner", originalType: 2, orderFlag: 2 })],
       meals: [],

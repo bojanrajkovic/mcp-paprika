@@ -1,19 +1,17 @@
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { RecipeState } from "../module.js";
 
 import { makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
 import { favoriteRecipeInputSchema, unfavoriteRecipeInputSchema } from "./favorite.js";
 
-describe("favorite_recipe tool", () => {
-  const kh = useKernelHarness<RecipeState>("recipe");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
+const it = kernelTest<RecipeState>("recipe");
 
-  it("sets onFavorites true and the text JSON carries onFavorites: true", async () => {
+describe("favorite_recipe tool", () => {
+  it("sets onFavorites true and the text JSON carries onFavorites: true", async ({ kh }) => {
     const recipe = makeRecipe({ onFavorites: false });
     const updated = makeRecipe({ uid: recipe.uid, onFavorites: true });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));
@@ -25,7 +23,7 @@ describe("favorite_recipe tool", () => {
     expect(vi.mocked(kh.client().saveRecipe).mock.calls[0]?.[0]).toMatchObject({ onFavorites: true });
   });
 
-  it("calls saveRecipe and notifySync exactly once each", async () => {
+  it("calls saveRecipe and notifySync exactly once each", async ({ kh }) => {
     const recipe = makeRecipe({ onFavorites: false });
     const updated = makeRecipe({ uid: recipe.uid, onFavorites: true });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));
@@ -37,7 +35,7 @@ describe("favorite_recipe tool", () => {
     expect(kh.client().notifySync).toHaveBeenCalledOnce();
   });
 
-  it("commits the updated recipe to the store", async () => {
+  it("commits the updated recipe to the store", async ({ kh }) => {
     const recipe = makeRecipe({ onFavorites: false });
     const updated = makeRecipe({ uid: recipe.uid, onFavorites: true });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));
@@ -48,7 +46,7 @@ describe("favorite_recipe tool", () => {
     expect(kh.state().recipe.store.get(recipe.uid)?.onFavorites).toBe(true);
   });
 
-  it("carries structuredContent with the favorited recipe's machine fields", async () => {
+  it("carries structuredContent with the favorited recipe's machine fields", async ({ kh }) => {
     const recipe = makeRecipe({ onFavorites: false });
     const updated = makeRecipe({ uid: recipe.uid, onFavorites: true });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));
@@ -60,7 +58,7 @@ describe("favorite_recipe tool", () => {
     expect(result.structuredContent).toMatchObject({ uid: updated.uid, onFavorites: true });
   });
 
-  it("unknown UID is an isError result with no structuredContent and skips the API call", async () => {
+  it("unknown UID is an isError result with no structuredContent and skips the API call", async ({ kh }) => {
     const recipe = makeRecipe();
     kh.seed({ recipes: [recipe] });
 
@@ -74,7 +72,7 @@ describe("favorite_recipe tool", () => {
     expect(kh.client().saveRecipe).not.toHaveBeenCalled();
   });
 
-  it("saveRecipe errs — an isError result with no structuredContent", async () => {
+  it("saveRecipe errs — an isError result with no structuredContent", async ({ kh }) => {
     const recipe = makeRecipe({ onFavorites: false });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(errAsync(new Error("Network error")));
     kh.seed({ recipes: [recipe] });
@@ -87,7 +85,7 @@ describe("favorite_recipe tool", () => {
     expect(result.structuredContent).toBeUndefined();
   });
 
-  it("cold-start guard fires before any store lookup", async () => {
+  it("cold-start guard fires before any store lookup", async ({ kh }) => {
     // store never seeded — hasSynced is false
     const text = await kh.callToolText("favorite_recipe", { uid: "any-uid" });
 
@@ -101,11 +99,7 @@ describe("favorite_recipe tool", () => {
 });
 
 describe("unfavorite_recipe tool", () => {
-  const kh = useKernelHarness<RecipeState>("recipe");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("sets onFavorites false and the text JSON carries onFavorites: false", async () => {
+  it("sets onFavorites false and the text JSON carries onFavorites: false", async ({ kh }) => {
     const recipe = makeRecipe({ onFavorites: true });
     const updated = makeRecipe({ uid: recipe.uid, onFavorites: false });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));
@@ -117,7 +111,7 @@ describe("unfavorite_recipe tool", () => {
     expect(vi.mocked(kh.client().saveRecipe).mock.calls[0]?.[0]).toMatchObject({ onFavorites: false });
   });
 
-  it("calls saveRecipe and notifySync exactly once each", async () => {
+  it("calls saveRecipe and notifySync exactly once each", async ({ kh }) => {
     const recipe = makeRecipe({ onFavorites: true });
     const updated = makeRecipe({ uid: recipe.uid, onFavorites: false });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));
@@ -129,7 +123,7 @@ describe("unfavorite_recipe tool", () => {
     expect(kh.client().notifySync).toHaveBeenCalledOnce();
   });
 
-  it("commits the updated recipe to the store", async () => {
+  it("commits the updated recipe to the store", async ({ kh }) => {
     const recipe = makeRecipe({ onFavorites: true });
     const updated = makeRecipe({ uid: recipe.uid, onFavorites: false });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));
@@ -140,7 +134,7 @@ describe("unfavorite_recipe tool", () => {
     expect(kh.state().recipe.store.get(recipe.uid)?.onFavorites).toBe(false);
   });
 
-  it("carries structuredContent with the unfavorited recipe's machine fields", async () => {
+  it("carries structuredContent with the unfavorited recipe's machine fields", async ({ kh }) => {
     const recipe = makeRecipe({ onFavorites: true });
     const updated = makeRecipe({ uid: recipe.uid, onFavorites: false });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));
@@ -152,7 +146,7 @@ describe("unfavorite_recipe tool", () => {
     expect(result.structuredContent).toMatchObject({ uid: updated.uid, onFavorites: false });
   });
 
-  it("unknown UID is an isError result with no structuredContent and skips the API call", async () => {
+  it("unknown UID is an isError result with no structuredContent and skips the API call", async ({ kh }) => {
     const recipe = makeRecipe();
     kh.seed({ recipes: [recipe] });
 
@@ -166,7 +160,7 @@ describe("unfavorite_recipe tool", () => {
     expect(kh.client().saveRecipe).not.toHaveBeenCalled();
   });
 
-  it("saveRecipe errs — an isError result with no structuredContent", async () => {
+  it("saveRecipe errs — an isError result with no structuredContent", async ({ kh }) => {
     const recipe = makeRecipe({ onFavorites: true });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(errAsync(new Error("Network error")));
     kh.seed({ recipes: [recipe] });
@@ -179,7 +173,7 @@ describe("unfavorite_recipe tool", () => {
     expect(result.structuredContent).toBeUndefined();
   });
 
-  it("cold-start guard fires before any store lookup", async () => {
+  it("cold-start guard fires before any store lookup", async ({ kh }) => {
     // store never seeded — hasSynced is false
     const text = await kh.callToolText("unfavorite_recipe", { uid: "any-uid" });
 

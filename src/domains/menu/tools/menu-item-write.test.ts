@@ -1,5 +1,5 @@
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { MealTypeUid } from "../../meal-type/ids.js";
 import type { RecipeUid } from "../../recipe/ids.js";
@@ -11,10 +11,12 @@ import type { Menu } from "../types.js";
 import { makeMealType } from "../../../../test/domains/meal-type/__fixtures__/meal-types.js";
 import { makeMenu, makeMenuItem } from "../../../../test/domains/menu/__fixtures__/menus.js";
 import { makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { type KernelHarness, kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
 import { updateMenuItemInputSchema } from "./menu-item-update.js";
 import { addMenuItemsInputSchema } from "./menu-item-write.js";
+
+const it = kernelTest<MenuState>("menu");
 
 const TACOS_UID = "recipe-tacos" as RecipeUid;
 const SOUP_UID = "recipe-soup" as RecipeUid;
@@ -22,7 +24,7 @@ const SOUP_UID = "recipe-soup" as RecipeUid;
 // Seed the common recipes + mealTypes used across most cases.
 // opts.menus and opts.menuItems default to [] when provided; omit opts to leave
 // menu/menuItem stores cold (for the "stores not loaded" guard test).
-function seedBase(kh: ReturnType<typeof useKernelHarness>, opts?: { menus?: Menu[]; menuItems?: MenuItem[] }): void {
+function seedBase(kh: KernelHarness, opts?: { menus?: Menu[]; menuItems?: MenuItem[] }): void {
   kh.seed({
     recipes: [makeRecipe({ uid: TACOS_UID, name: "Tacos" }), makeRecipe({ uid: SOUP_UID, name: "Soup" })],
     mealTypes: [
@@ -39,11 +41,7 @@ function seedBase(kh: ReturnType<typeof useKernelHarness>, opts?: { menus?: Menu
 }
 
 describe("add_menu_items tool", () => {
-  const kh = useKernelHarness<MenuState>("menu");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("returns sync-not-ready message when stores not loaded", async () => {
+  it("returns sync-not-ready message when stores not loaded", async ({ kh }) => {
     // Omit opts entirely → menus/menuItems stores stay cold
     seedBase(kh);
     const text = await kh.callToolText("add_menu_items", {
@@ -53,7 +51,7 @@ describe("add_menu_items tool", () => {
     expect(text.toLowerCase()).toContain("not yet synced");
   });
 
-  it("adds a batch of items and denormalizes the recipe name", async () => {
+  it("adds a batch of items and denormalizes the recipe name", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Holiday", days: 2 });
     seedBase(kh, { menus: [menu] });
     vi.mocked(kh.client().saveMenuItems).mockImplementation((items: ReadonlyArray<MenuItem>) => okAsync([...items]));
@@ -82,7 +80,7 @@ describe("add_menu_items tool", () => {
     expect(kh.state().items.store.getByMenuUid("m-1" as MenuUid)).toHaveLength(2);
   });
 
-  it("carries the new item rows + parent menuUid on the structured channel", async () => {
+  it("carries the new item rows + parent menuUid on the structured channel", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Holiday", days: 2 });
     seedBase(kh, { menus: [menu] });
     vi.mocked(kh.client().saveMenuItems).mockImplementation((items: ReadonlyArray<MenuItem>) => okAsync([...items]));
@@ -108,7 +106,7 @@ describe("add_menu_items tool", () => {
     expect(structured.items.every((i) => typeof i.uid === "string" && i.uid.length > 0)).toBe(true);
   });
 
-  it("an invalid item (unknown recipe_uid) is an isError with no structuredContent", async () => {
+  it("an invalid item (unknown recipe_uid) is an isError with no structuredContent", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Holiday", days: 1 });
     seedBase(kh, { menus: [menu] });
 
@@ -121,7 +119,7 @@ describe("add_menu_items tool", () => {
     expect(result.structuredContent).toBeUndefined();
   });
 
-  it("adds a freeform menuitem (name, no recipe_uid) materializing recipeUid null", async () => {
+  it("adds a freeform menuitem (name, no recipe_uid) materializing recipeUid null", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Holiday", days: 1 });
     seedBase(kh, { menus: [menu] });
     vi.mocked(kh.client().saveMenuItems).mockImplementation((items: ReadonlyArray<MenuItem>) => okAsync([...items]));
@@ -141,7 +139,7 @@ describe("add_menu_items tool", () => {
     expect(text).toContain("Leftover Surprise");
   });
 
-  it("mixes recipe-linked and freeform items in one batch", async () => {
+  it("mixes recipe-linked and freeform items in one batch", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Holiday", days: 1 });
     seedBase(kh, { menus: [menu] });
     vi.mocked(kh.client().saveMenuItems).mockImplementation((items: ReadonlyArray<MenuItem>) => okAsync([...items]));
@@ -179,7 +177,7 @@ describe("add_menu_items tool", () => {
     ).toBe(false);
   });
 
-  it("assigns menu-wide sequential order_flag, seeded from the existing menu max", async () => {
+  it("assigns menu-wide sequential order_flag, seeded from the existing menu max", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Plan", days: 1 });
     // Existing item holds the menu-wide max orderFlag 0 → new items start at 1.
     const existing = makeMenuItem({ uid: "mi-existing" as MenuItemUid, menuUid: "m-1", day: 1, orderFlag: 0 });
@@ -198,7 +196,7 @@ describe("add_menu_items tool", () => {
     expect(saved.map((i) => i.orderFlag)).toEqual([1, 2]);
   });
 
-  it("numbers order_flag menu-wide across days, not per-day (matches the wire capture)", async () => {
+  it("numbers order_flag menu-wide across days, not per-day (matches the wire capture)", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Plan", days: 3 });
     seedBase(kh, { menus: [menu] });
     vi.mocked(kh.client().saveMenuItems).mockImplementation((items: ReadonlyArray<MenuItem>) => okAsync([...items]));
@@ -217,7 +215,7 @@ describe("add_menu_items tool", () => {
     expect(saved.find((i) => i.day === 3)!.orderFlag).toBe(1);
   });
 
-  it("auto-expands the menu day span when an item overflows it, committing the menu first", async () => {
+  it("auto-expands the menu day span when an item overflows it, committing the menu first", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Holiday", days: 1 });
     seedBase(kh, { menus: [menu] });
     vi.mocked(kh.client().saveMenus).mockImplementation((items: ReadonlyArray<Menu>) => okAsync([...items]));
@@ -241,7 +239,7 @@ describe("add_menu_items tool", () => {
     expect(kh.state().menus.store.get("m-1" as MenuUid)!.days).toBe(3);
   });
 
-  it("does NOT expand the menu when all days are in range", async () => {
+  it("does NOT expand the menu when all days are in range", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Holiday", days: 5 });
     seedBase(kh, { menus: [menu] });
     vi.mocked(kh.client().saveMenuItems).mockImplementation((items: ReadonlyArray<MenuItem>) => okAsync([...items]));
@@ -254,7 +252,7 @@ describe("add_menu_items tool", () => {
     expect(kh.client().saveMenus).not.toHaveBeenCalled();
   });
 
-  it("a menu with days: null uses its items' span: no expand within it, expand past it", async () => {
+  it("a menu with days: null uses its items' span: no expand within it, expand past it", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Holiday", days: null });
     const existing = makeMenuItem({ uid: "mi-existing" as MenuItemUid, menuUid: "m-1", day: 3, orderFlag: 0 });
     seedBase(kh, { menus: [menu], menuItems: [existing] });
@@ -275,7 +273,7 @@ describe("add_menu_items tool", () => {
     expect((vi.mocked(kh.client().saveMenus).mock.calls[0]![0] as Menu[])[0]!.days).toBe(4);
   });
 
-  it("collects ALL per-index errors (unknown recipe + unknown type) and saves nothing", async () => {
+  it("collects ALL per-index errors (unknown recipe + unknown type) and saves nothing", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Plan", days: 3 });
     seedBase(kh, { menus: [menu] });
 
@@ -294,7 +292,7 @@ describe("add_menu_items tool", () => {
     expect(kh.client().saveMenus).not.toHaveBeenCalled();
   });
 
-  it("reports a menu UID miss without saving", async () => {
+  it("reports a menu UID miss without saving", async ({ kh }) => {
     seedBase(kh, {});
 
     const result = await kh.callTool("add_menu_items", {
@@ -308,7 +306,7 @@ describe("add_menu_items tool", () => {
     expect(kh.client().saveMenuItems).not.toHaveBeenCalled();
   });
 
-  it("unknown type {name} auto-creates a custom type and adds the item with it", async () => {
+  it("unknown type {name} auto-creates a custom type and adds the item with it", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Plan", days: 3 });
     seedBase(kh, { menus: [menu] });
     vi.mocked(kh.client().saveMenuItems).mockImplementation((items: ReadonlyArray<MenuItem>) => okAsync([...items]));
@@ -328,7 +326,7 @@ describe("add_menu_items tool", () => {
     expect(savedItem.typeUid).toBe(createdType.uid);
   });
 
-  it("a batch rejected in validation creates NO meal type (pure-validate-first)", async () => {
+  it("a batch rejected in validation creates NO meal type (pure-validate-first)", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Plan", days: 3 });
     seedBase(kh, { menus: [menu] });
     vi.mocked(kh.client().saveMenuItems).mockImplementation((items: ReadonlyArray<MenuItem>) => okAsync([...items]));
@@ -347,7 +345,7 @@ describe("add_menu_items tool", () => {
     expect(kh.client().saveMenuItems).not.toHaveBeenCalled();
   });
 
-  it("a failed menu auto-expand creates NO meal type (expand runs before create)", async () => {
+  it("a failed menu auto-expand creates NO meal type (expand runs before create)", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Plan", days: 1 });
     seedBase(kh, { menus: [menu] });
     vi.mocked(kh.client().saveMealType).mockImplementation((mt) => okAsync(mt));
@@ -365,18 +363,14 @@ describe("add_menu_items tool", () => {
 });
 
 describe("update_menu_item tool", () => {
-  const kh = useKernelHarness<MenuState>("menu");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("returns sync-not-ready message when stores not loaded", async () => {
+  it("returns sync-not-ready message when stores not loaded", async ({ kh }) => {
     // Omit opts entirely → menus/menuItems stores stay cold
     seedBase(kh);
     const text = await kh.callToolText("update_menu_item", { uid: "mi-1", type: { name: "Dinner" } });
     expect(text.toLowerCase()).toContain("not yet synced");
   });
 
-  it("rejects when no mutable field is provided", async () => {
+  it("rejects when no mutable field is provided", async ({ kh }) => {
     const item = makeMenuItem({ uid: "mi-1" as MenuItemUid, menuUid: "m-1" });
     seedBase(kh, { menuItems: [item] });
 
@@ -387,7 +381,7 @@ describe("update_menu_item tool", () => {
     expect(kh.client().saveMenuItems).not.toHaveBeenCalled();
   });
 
-  it("merges a type change, echoing the whole parent menu over structuredContent", async () => {
+  it("merges a type change, echoing the whole parent menu over structuredContent", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Holiday", days: 1 });
     const item = makeMenuItem({
       uid: "mi-1" as MenuItemUid,
@@ -417,7 +411,7 @@ describe("update_menu_item tool", () => {
     });
   });
 
-  it("re-resolves the display name when recipe_uid changes", async () => {
+  it("re-resolves the display name when recipe_uid changes", async ({ kh }) => {
     const menu = makeMenu({ uid: "m-1" as MenuUid, name: "Holiday", days: 1 });
     const item = makeMenuItem({
       uid: "mi-1" as MenuItemUid,
@@ -440,7 +434,7 @@ describe("update_menu_item tool", () => {
     });
   });
 
-  it("an orphaned item (null menuUid) is an isError — no parent menu to echo", async () => {
+  it("an orphaned item (null menuUid) is an isError — no parent menu to echo", async ({ kh }) => {
     const item = makeMenuItem({ uid: "mi-1" as MenuItemUid, menuUid: null, name: "Leftovers" });
     seedBase(kh, { menuItems: [item] });
     vi.mocked(kh.client().saveMenuItems).mockImplementation((items: ReadonlyArray<MenuItem>) => okAsync([...items]));
@@ -452,7 +446,7 @@ describe("update_menu_item tool", () => {
     expect(getText(result)).toContain("has no parent menu to return");
   });
 
-  it("rejects an unknown recipe_uid without saving", async () => {
+  it("rejects an unknown recipe_uid without saving", async ({ kh }) => {
     const item = makeMenuItem({ uid: "mi-1" as MenuItemUid, menuUid: "m-1" });
     seedBase(kh, { menuItems: [item] });
 
@@ -463,7 +457,7 @@ describe("update_menu_item tool", () => {
     expect(kh.client().saveMenuItems).not.toHaveBeenCalled();
   });
 
-  it("a rejected update (unknown recipe) with a new type {name} creates NO type", async () => {
+  it("a rejected update (unknown recipe) with a new type {name} creates NO type", async ({ kh }) => {
     const item = makeMenuItem({ uid: "mi-1" as MenuItemUid, menuUid: "m-1" });
     seedBase(kh, { menuItems: [item] });
     vi.mocked(kh.client().saveMealType).mockImplementation((mt) => okAsync(mt));
@@ -479,7 +473,7 @@ describe("update_menu_item tool", () => {
     expect(kh.client().saveMenuItems).not.toHaveBeenCalled();
   });
 
-  it("reports a UID miss without saving", async () => {
+  it("reports a UID miss without saving", async ({ kh }) => {
     seedBase(kh, {});
 
     const result = await kh.callTool("update_menu_item", { uid: "ghost", type: { name: "Dinner" } });
@@ -497,11 +491,7 @@ describe("update_menu_item tool", () => {
 });
 
 describe("delete_menu_item tool", () => {
-  const kh = useKernelHarness<MenuState>("menu");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("removes the item from the store and reports deletion", async () => {
+  it("removes the item from the store and reports deletion", async ({ kh }) => {
     const item = makeMenuItem({ uid: "mi-1" as MenuItemUid, menuUid: "m-1", name: "Turkey" });
     kh.seed({ menus: [], menuItems: [item], mealTypes: [] });
     vi.mocked(kh.client().saveMenuItems).mockImplementation((items: ReadonlyArray<MenuItem>) => okAsync([...items]));
@@ -514,7 +504,7 @@ describe("delete_menu_item tool", () => {
     expect(kh.state().items.store.get("mi-1" as MenuItemUid)).toBeUndefined();
   });
 
-  it("is idempotent: a second delete returns 'already deleted' without re-POSTing", async () => {
+  it("is idempotent: a second delete returns 'already deleted' without re-POSTing", async ({ kh }) => {
     const item = makeMenuItem({ uid: "mi-1" as MenuItemUid, menuUid: "m-1", name: "Turkey" });
     kh.seed({ menus: [], menuItems: [item], mealTypes: [] });
     vi.mocked(kh.client().saveMenuItems).mockImplementation((items: ReadonlyArray<MenuItem>) => okAsync([...items]));
@@ -527,7 +517,7 @@ describe("delete_menu_item tool", () => {
     expect(kh.client().saveMenuItems).toHaveBeenCalledOnce(); // not called a second time
   });
 
-  it("reports a UID miss (never existed) without saving", async () => {
+  it("reports a UID miss (never existed) without saving", async ({ kh }) => {
     kh.seed({ menus: [], menuItems: [], mealTypes: [] });
 
     const text = await kh.callToolText("delete_menu_item", { uid: "ghost" });

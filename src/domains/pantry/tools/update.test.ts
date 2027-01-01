@@ -1,21 +1,19 @@
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { PantryItemUid } from "../ids.js";
 import type { PantryState } from "../module.js";
 
 import { makeAisle } from "../../../../test/domains/aisle/__fixtures__/aisles.js";
 import { makePantryItem } from "../../../../test/domains/pantry/__fixtures__/pantry.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
 import { updatePantryItemInputSchema } from "./update.js";
 
-describe("update_pantry_item tool", () => {
-  const kh = useKernelHarness<PantryState>("pantry");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
+const it = kernelTest<PantryState>("pantry");
 
-  it("partial merge — only provided fields change", async () => {
+describe("update_pantry_item tool", () => {
+  it("partial merge — only provided fields change", async ({ kh }) => {
     const item = makePantryItem({
       uid: "uid-1" as PantryItemUid,
       ingredient: "Butter",
@@ -60,7 +58,7 @@ describe("update_pantry_item tool", () => {
     expect(updatePantryItemInputSchema.safeParse({ uid: "uid-1", inStock: false }).success).toBe(false);
   });
 
-  it("expirationDate provided as string derives hasExpiration=true", async () => {
+  it("expirationDate provided as string derives hasExpiration=true", async ({ kh }) => {
     const item = makePantryItem({
       uid: "uid-1" as PantryItemUid,
       expirationDate: null,
@@ -80,7 +78,7 @@ describe("update_pantry_item tool", () => {
     expect(callArgs?.hasExpiration).toBe(true);
   });
 
-  it("expirationDate provided as null derives hasExpiration=false", async () => {
+  it("expirationDate provided as null derives hasExpiration=false", async ({ kh }) => {
     const item = makePantryItem({
       uid: "uid-1" as PantryItemUid,
       expirationDate: "2026-12-31",
@@ -99,7 +97,7 @@ describe("update_pantry_item tool", () => {
     expect(callArgs?.hasExpiration).toBe(false);
   });
 
-  it("expirationDate omitted leaves both unchanged", async () => {
+  it("expirationDate omitted leaves both unchanged", async ({ kh }) => {
     const item = makePantryItem({
       uid: "uid-1" as PantryItemUid,
       expirationDate: "2026-12-31",
@@ -118,7 +116,7 @@ describe("update_pantry_item tool", () => {
     expect(callArgs?.hasExpiration).toBe(true);
   });
 
-  it("unknown UID returns no-item-found, store not mutated", async () => {
+  it("unknown UID returns no-item-found, store not mutated", async ({ kh }) => {
     kh.seed({ pantry: [] });
 
     const result = await kh.callTool("update_pantry_item", {
@@ -135,7 +133,7 @@ describe("update_pantry_item tool", () => {
     expect(kh.state().store.size).toBe(0);
   });
 
-  it("cold-start guard blocks call before pantry synced", async () => {
+  it("cold-start guard blocks call before pantry synced", async ({ kh }) => {
     // store never seeded → hasSynced === false
     const result = await kh.callTool("update_pantry_item", {
       uid: "uid-1",
@@ -147,7 +145,7 @@ describe("update_pantry_item tool", () => {
     expect(kh.client().savePantryItems).not.toHaveBeenCalled();
   });
 
-  it("known aisle sets both aisle and aisleUid", async () => {
+  it("known aisle sets both aisle and aisleUid", async ({ kh }) => {
     const dairyAisle = makeAisle({ name: "Dairy" });
     const item = makePantryItem({
       uid: "uid-1" as PantryItemUid,
@@ -164,7 +162,7 @@ describe("update_pantry_item tool", () => {
     expect(callArgs?.aisleUid).toBe(dairyAisle.uid);
   });
 
-  it("omitting aisle preserves both aisle and aisleUid", async () => {
+  it("omitting aisle preserves both aisle and aisleUid", async ({ kh }) => {
     const item = makePantryItem({
       uid: "uid-1" as PantryItemUid,
       aisle: "Frozen",
@@ -180,7 +178,7 @@ describe("update_pantry_item tool", () => {
     expect(callArgs?.aisleUid).toBe("frozen-uid");
   });
 
-  it("unknown aisle is created and both fields set", async () => {
+  it("unknown aisle is created and both fields set", async ({ kh }) => {
     const item = makePantryItem({ uid: "uid-1" as PantryItemUid });
     const newAisle = makeAisle({ name: "International" });
     vi.mocked(kh.client().saveAisle).mockReturnValue(okAsync(newAisle));
@@ -195,7 +193,7 @@ describe("update_pantry_item tool", () => {
     expect(callArgs?.aisleUid).toBe(newAisle.uid);
   });
 
-  it("savePantryItems API error returns error message, store not mutated", async () => {
+  it("savePantryItems API error returns error message, store not mutated", async ({ kh }) => {
     const item = makePantryItem({
       uid: "uid-1" as PantryItemUid,
       quantity: "1 lb",

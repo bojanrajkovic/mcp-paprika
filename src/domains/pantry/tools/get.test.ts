@@ -1,15 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import { makePantryItem } from "../../../../test/domains/pantry/__fixtures__/pantry.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
 
-describe("read_pantry_item tool", () => {
-  const kh = useKernelHarness("pantry");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
+const it = kernelTest("pantry");
 
-  it("UID lookup returns full item details as JSON", async () => {
+describe("read_pantry_item tool", () => {
+  it("UID lookup returns full item details as JSON", async ({ kh }) => {
     const item = makePantryItem({ ingredient: "Olive Oil" });
     kh.seed({ pantry: [item] });
 
@@ -22,7 +20,7 @@ describe("read_pantry_item tool", () => {
     expect(parsed.uid).toBe(item.uid);
   });
 
-  it("single fuzzy match by ingredient name returns item details", async () => {
+  it("single fuzzy match by ingredient name returns item details", async ({ kh }) => {
     kh.seed({
       pantry: [makePantryItem({ ingredient: "Brown Sugar" }), makePantryItem({ ingredient: "Flour" })],
     });
@@ -34,7 +32,7 @@ describe("read_pantry_item tool", () => {
     expect(parsed.ingredient).toBe("Brown Sugar");
   });
 
-  it("multiple fuzzy matches return a disambiguation list with all names and UIDs", async () => {
+  it("multiple fuzzy matches return a disambiguation list with all names and UIDs", async ({ kh }) => {
     const items = [
       makePantryItem({ ingredient: "Apple Pie Filling" }),
       makePantryItem({ ingredient: "Apple Cider" }),
@@ -54,7 +52,7 @@ describe("read_pantry_item tool", () => {
     expect(text).toContain("Re-invoke with a specific uid");
   });
 
-  it("unknown UID returns a not-found message", async () => {
+  it("unknown UID returns a not-found message", async ({ kh }) => {
     const item = makePantryItem();
     kh.seed({ pantry: [item] });
 
@@ -66,7 +64,7 @@ describe("read_pantry_item tool", () => {
     );
   });
 
-  it("unknown ingredient name returns a not-found message", async () => {
+  it("unknown ingredient name returns a not-found message", async ({ kh }) => {
     const item = makePantryItem();
     kh.seed({ pantry: [item] });
 
@@ -76,14 +74,14 @@ describe("read_pantry_item tool", () => {
     expect(getText(result)).toBe('No pantry items found matching "Caviar". Use list_pantry_items to find it.');
   });
 
-  it("cold-start (hasSynced false) returns the not-yet-synced guard error", async () => {
+  it("cold-start (hasSynced false) returns the not-yet-synced guard error", async ({ kh }) => {
     // store never seeded — hasSynced remains false
     const text = await kh.callToolText("read_pantry_item", { lookup: { uid: "anything" } });
 
     expect(text.toLowerCase()).toContain("not yet synced");
   });
 
-  it("carries structuredContent with the item's machine fields", async () => {
+  it("carries structuredContent with the item's machine fields", async ({ kh }) => {
     const item = makePantryItem({ ingredient: "Olive Oil", quantity: "1 bottle", inStock: true });
     kh.seed({ pantry: [item] });
 
@@ -98,7 +96,7 @@ describe("read_pantry_item tool", () => {
     });
   });
 
-  it("a not-found result carries no structuredContent (errorResult)", async () => {
+  it("a not-found result carries no structuredContent (errorResult)", async ({ kh }) => {
     kh.seed({ pantry: [makePantryItem()] });
     const result = await kh.callTool("read_pantry_item", { lookup: { uid: "nope" } });
     expect(result.isError).toBe(true);

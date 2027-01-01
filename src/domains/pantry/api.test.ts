@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import type { AisleUid } from "../aisle/ids.js";
 import type { PantryApi } from "./api.js";
@@ -7,7 +7,9 @@ import type { PantryState } from "./module.js";
 
 import { makeAisle } from "../../../test/domains/aisle/__fixtures__/aisles.js";
 import { makePantryItem } from "../../../test/domains/pantry/__fixtures__/pantry.js";
-import { useKernelHarness } from "../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../test/support/kernel-harness.js";
+
+const it = kernelTest<PantryState>("pantry");
 
 /**
  * Drives `PantryApi.toRows` against the real built module: the cross-domain row
@@ -16,11 +18,7 @@ import { useKernelHarness } from "../../../test/support/kernel-harness.js";
  * through the live catalog exactly as it does in production.
  */
 describe("PantryApi.toRows", () => {
-  const kh = useKernelHarness<PantryState>("pantry");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("projects items to rows, resolving the aisle display name through the live catalog", () => {
+  it("projects items to rows, resolving the aisle display name through the live catalog", ({ kh }) => {
     kh.seed({
       aisles: [makeAisle({ uid: "aisle-dairy" as AisleUid, name: "Dairy" })],
       pantry: [],
@@ -53,7 +51,7 @@ describe("PantryApi.toRows", () => {
     ]);
   });
 
-  it("returns an empty array for no items", () => {
+  it("returns an empty array for no items", ({ kh }) => {
     kh.seed({ aisles: [], pantry: [] });
     const api = kh.apiOf("pantry") as PantryApi;
     expect(api.toRows([])).toEqual([]);

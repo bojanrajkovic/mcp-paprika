@@ -1,5 +1,5 @@
 import { okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { AisleUid } from "../../aisle/ids.js";
 import type { GroceryItemUid, GroceryListUid } from "../ids.js";
@@ -9,20 +9,18 @@ import { makeAisle } from "../../../../test/domains/aisle/__fixtures__/aisles.js
 import { makeGroceryIngredient } from "../../../../test/domains/grocery/__fixtures__/grocery-ingredients.js";
 import { makeGroceryItem } from "../../../../test/domains/grocery/__fixtures__/grocery-items.js";
 import { makeGroceryList } from "../../../../test/domains/grocery/__fixtures__/grocery-lists.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
 import { updateGroceryItemInputSchema } from "./grocery-item.js";
+
+const it = kernelTest<GroceryState>("grocery");
 
 const WEEKLY_LIST = makeGroceryList({ uid: "LIST-1" as GroceryListUid, name: "Weekly" });
 const PRODUCE_AISLE = makeAisle({ uid: "AISLE-1" as AisleUid, name: "Produce" });
 const BUTTER_INGREDIENT = makeGroceryIngredient({ name: "Butter", aisleUid: "AISLE-1" });
 
 describe("add_grocery_items tool", () => {
-  const kh = useKernelHarness<GroceryState>("grocery");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("single item with quantity creates name as 'quantity ingredient'", async () => {
+  it("single item with quantity creates name as 'quantity ingredient'", async ({ kh }) => {
     vi.mocked(kh.client().saveGroceryItems).mockImplementation((items) => okAsync(items));
     kh.seed({
       groceryLists: [WEEKLY_LIST],
@@ -52,7 +50,7 @@ describe("add_grocery_items tool", () => {
     expect(item?.quantity).toBe("2 lbs");
   });
 
-  it("carries the new item rows + parent listUid on the structured channel", async () => {
+  it("carries the new item rows + parent listUid on the structured channel", async ({ kh }) => {
     vi.mocked(kh.client().saveGroceryItems).mockImplementation((items) => okAsync(items));
     kh.seed({
       groceryLists: [WEEKLY_LIST],
@@ -79,7 +77,7 @@ describe("add_grocery_items tool", () => {
     expect(structured.items.every((i) => typeof i.uid === "string" && i.uid.length > 0)).toBe(true);
   });
 
-  it("an unknown listUid is an isError with no structuredContent", async () => {
+  it("an unknown listUid is an isError with no structuredContent", async ({ kh }) => {
     kh.seed({
       groceryLists: [WEEKLY_LIST],
       groceryItems: [],
@@ -96,7 +94,7 @@ describe("add_grocery_items tool", () => {
     expect(result.structuredContent).toBeUndefined();
   });
 
-  it("single item with empty quantity creates name as just ingredient", async () => {
+  it("single item with empty quantity creates name as just ingredient", async ({ kh }) => {
     vi.mocked(kh.client().saveGroceryItems).mockImplementation((items) => okAsync(items));
     kh.seed({
       groceryLists: [WEEKLY_LIST],
@@ -120,7 +118,7 @@ describe("add_grocery_items tool", () => {
     expect(item?.ingredient).toBe("Butter");
   });
 
-  it("batch of 3 items calls saveGroceryItems once with all 3 and commits them to the store", async () => {
+  it("batch of 3 items calls saveGroceryItems once with all 3 and commits them to the store", async ({ kh }) => {
     vi.mocked(kh.client().saveGroceryItems).mockImplementation((items) => okAsync(items));
     kh.seed({
       groceryLists: [WEEKLY_LIST],
@@ -153,7 +151,7 @@ describe("add_grocery_items tool", () => {
     expect(state.items.store.getByListUid("LIST-1" as GroceryListUid)).toHaveLength(3);
   });
 
-  it("auto-resolves aisle from ingredient catalog when aisle omitted", async () => {
+  it("auto-resolves aisle from ingredient catalog when aisle omitted", async ({ kh }) => {
     vi.mocked(kh.client().saveGroceryItems).mockImplementation((items) => okAsync(items));
     kh.seed({
       groceryLists: [WEEKLY_LIST],
@@ -181,7 +179,7 @@ describe("add_grocery_items tool", () => {
     expect(kh.client().saveGroceryIngredient).not.toHaveBeenCalled();
   });
 
-  it("uses empty aisle strings when ingredient not in catalog and aisle omitted", async () => {
+  it("uses empty aisle strings when ingredient not in catalog and aisle omitted", async ({ kh }) => {
     vi.mocked(kh.client().saveGroceryItems).mockImplementation((items) => okAsync(items));
     kh.seed({
       groceryLists: [WEEKLY_LIST],
@@ -205,7 +203,7 @@ describe("add_grocery_items tool", () => {
     expect(item?.aisleUid).toBe("");
   });
 
-  it("explicit aisle uses ensureAisle and updates ingredient catalog", async () => {
+  it("explicit aisle uses ensureAisle and updates ingredient catalog", async ({ kh }) => {
     vi.mocked(kh.client().saveGroceryItems).mockImplementation((items) => okAsync(items));
     vi.mocked(kh.client().saveGroceryIngredient).mockImplementation((ing) => okAsync(ing));
     vi.mocked(kh.client().saveAisle).mockImplementation((a) => okAsync(a));
@@ -236,7 +234,7 @@ describe("add_grocery_items tool", () => {
     expect(savedIngredient?.aisleUid).not.toBe("AISLE-1");
   });
 
-  it("invalid listUid returns error without calling saveGroceryItems", async () => {
+  it("invalid listUid returns error without calling saveGroceryItems", async ({ kh }) => {
     kh.seed({
       groceryLists: [WEEKLY_LIST],
       groceryItems: [],
@@ -254,7 +252,7 @@ describe("add_grocery_items tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("batch with empty ingredient rejects entire batch before API calls", async () => {
+  it("batch with empty ingredient rejects entire batch before API calls", async ({ kh }) => {
     kh.seed({
       groceryLists: [WEEKLY_LIST],
       groceryItems: [],
@@ -276,7 +274,9 @@ describe("add_grocery_items tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("in-batch duplicate: second occurrence of the same ingredient is skipped, first is saved with its explicit aisle", async () => {
+  it("in-batch duplicate: second occurrence of the same ingredient is skipped, first is saved with its explicit aisle", async ({
+    kh,
+  }) => {
     vi.mocked(kh.client().saveGroceryItems).mockImplementation((items) => okAsync(items));
     vi.mocked(kh.client().saveGroceryIngredient).mockImplementation((ing) => okAsync(ing));
     vi.mocked(kh.client().saveAisle).mockImplementation((a) => okAsync(a));
@@ -303,7 +303,9 @@ describe("add_grocery_items tool", () => {
     expect(text).toContain("duplicates");
   });
 
-  it("duplicate ingredient with explicit aisle calls saveGroceryIngredient only once per ingredient", async () => {
+  it("duplicate ingredient with explicit aisle calls saveGroceryIngredient only once per ingredient", async ({
+    kh,
+  }) => {
     vi.mocked(kh.client().saveGroceryItems).mockImplementation((items) => okAsync(items));
     vi.mocked(kh.client().saveGroceryIngredient).mockImplementation((ing) => okAsync(ing));
     vi.mocked(kh.client().saveAisle).mockImplementation((a) => okAsync(a));
@@ -329,7 +331,7 @@ describe("add_grocery_items tool", () => {
     expect(ingredientCalls).toHaveLength(1);
   });
 
-  it("cross-invocation: re-adding an ingredient already on the list is skipped with UID hint", async () => {
+  it("cross-invocation: re-adding an ingredient already on the list is skipped with UID hint", async ({ kh }) => {
     vi.mocked(kh.client().saveGroceryItems).mockImplementation((items) => okAsync(items));
     vi.mocked(kh.client().saveGroceryIngredient).mockImplementation((ing) => okAsync(ing));
     vi.mocked(kh.client().saveAisle).mockImplementation((a) => okAsync(a));
@@ -359,7 +361,7 @@ describe("add_grocery_items tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("assigns the Miscellaneous aisle when no aisle is specified and there is no catalog match", async () => {
+  it("assigns the Miscellaneous aisle when no aisle is specified and there is no catalog match", async ({ kh }) => {
     vi.mocked(kh.client().saveGroceryItems).mockImplementation((items) => okAsync(items));
     kh.seed({
       groceryLists: [WEEKLY_LIST],
@@ -384,7 +386,7 @@ describe("add_grocery_items tool", () => {
     expect(kh.client().saveGroceryIngredient).not.toHaveBeenCalled();
   });
 
-  it("falls back to empty aisle when no aisle, no catalog match, and no Miscellaneous aisle exists", async () => {
+  it("falls back to empty aisle when no aisle, no catalog match, and no Miscellaneous aisle exists", async ({ kh }) => {
     vi.mocked(kh.client().saveGroceryItems).mockImplementation((items) => okAsync(items));
     // Only "Produce" — no Miscellaneous in the catalog.
     kh.seed({
@@ -407,7 +409,7 @@ describe("add_grocery_items tool", () => {
     expect(posted[0]?.aisleUid).toBe("");
   });
 
-  it("skips an ingredient already on the list unpurchased and reports it with UID + hint", async () => {
+  it("skips an ingredient already on the list unpurchased and reports it with UID + hint", async ({ kh }) => {
     vi.mocked(kh.client().saveGroceryItems).mockImplementation((items) => okAsync(items));
     const existing = makeGroceryItem({
       uid: "ITEM-DUP-1" as GroceryItemUid,
@@ -437,7 +439,7 @@ describe("add_grocery_items tool", () => {
     expect(saved[0]!.ingredient).toBe("Eggs");
   });
 
-  it("does not skip an ingredient that is purchased (re-adding is valid)", async () => {
+  it("does not skip an ingredient that is purchased (re-adding is valid)", async ({ kh }) => {
     vi.mocked(kh.client().saveGroceryItems).mockImplementation((items) => okAsync(items));
     const bought = makeGroceryItem({
       uid: "ITEM-BOUGHT" as GroceryItemUid,
@@ -462,7 +464,7 @@ describe("add_grocery_items tool", () => {
     expect(kh.client().saveGroceryItems).toHaveBeenCalledOnce();
   });
 
-  it("skips an intra-batch duplicate and reports it", async () => {
+  it("skips an intra-batch duplicate and reports it", async ({ kh }) => {
     vi.mocked(kh.client().saveGroceryItems).mockImplementation((items) => okAsync(items));
     kh.seed({
       groceryLists: [WEEKLY_LIST],
@@ -488,7 +490,7 @@ describe("add_grocery_items tool", () => {
     expect(saved[0]!.ingredient).toBe("Milk");
   });
 
-  it("returns empty structured payload when all items are duplicates", async () => {
+  it("returns empty structured payload when all items are duplicates", async ({ kh }) => {
     const existing = makeGroceryItem({
       uid: "ITEM-ALL-DUP" as GroceryItemUid,
       ingredient: "Eggs",
@@ -516,7 +518,7 @@ describe("add_grocery_items tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("sync-not-ready blocks add_grocery_items when stores not loaded", async () => {
+  it("sync-not-ready blocks add_grocery_items when stores not loaded", async ({ kh }) => {
     // Grocery stores omitted from seed → hasSynced false
     kh.seed({ aisles: [PRODUCE_AISLE], groceryIngredients: [BUTTER_INGREDIENT] });
 
@@ -532,11 +534,7 @@ describe("add_grocery_items tool", () => {
 });
 
 describe("update_grocery_item tool", () => {
-  const kh = useKernelHarness<GroceryState>("grocery");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("partial merge updates only provided fields", async () => {
+  it("partial merge updates only provided fields", async ({ kh }) => {
     vi.mocked(kh.client().saveGroceryItems).mockImplementation((items) => okAsync(items));
     const existingItem = makeGroceryItem({
       uid: "ITEM-1" as GroceryItemUid,
@@ -595,7 +593,7 @@ describe("update_grocery_item tool", () => {
     expect(updateGroceryItemInputSchema.safeParse({ uid: "ITEM-2", purchased: true }).success).toBe(false);
   });
 
-  it("name recalculated when quantity changes from empty to non-empty", async () => {
+  it("name recalculated when quantity changes from empty to non-empty", async ({ kh }) => {
     vi.mocked(kh.client().saveGroceryItems).mockImplementation((items) => okAsync(items));
     const existingItem = makeGroceryItem({
       uid: "ITEM-3" as GroceryItemUid,
@@ -624,7 +622,7 @@ describe("update_grocery_item tool", () => {
     expect(saved?.quantity).toBe("2 lbs");
   });
 
-  it("name recalculated when quantity changes from non-empty to empty", async () => {
+  it("name recalculated when quantity changes from non-empty to empty", async ({ kh }) => {
     vi.mocked(kh.client().saveGroceryItems).mockImplementation((items) => okAsync(items));
     const existingItem = makeGroceryItem({
       uid: "ITEM-4" as GroceryItemUid,
@@ -653,7 +651,7 @@ describe("update_grocery_item tool", () => {
     expect(saved?.quantity).toBe("");
   });
 
-  it("unknown UID returns error and does not call saveGroceryItems", async () => {
+  it("unknown UID returns error and does not call saveGroceryItems", async ({ kh }) => {
     kh.seed({
       groceryLists: [WEEKLY_LIST],
       groceryItems: [],
@@ -674,7 +672,7 @@ describe("update_grocery_item tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("sync-not-ready blocks update_grocery_item when stores not loaded", async () => {
+  it("sync-not-ready blocks update_grocery_item when stores not loaded", async ({ kh }) => {
     // Grocery stores omitted → hasSynced false
     kh.seed({ aisles: [PRODUCE_AISLE], groceryIngredients: [] });
 
@@ -690,11 +688,7 @@ describe("update_grocery_item tool", () => {
 });
 
 describe("delete_grocery_item tool", () => {
-  const kh = useKernelHarness<GroceryState>("grocery");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("delete existing item sets deleted:true and commits", async () => {
+  it("delete existing item sets deleted:true and commits", async ({ kh }) => {
     vi.mocked(kh.client().saveGroceryItems).mockImplementation((items) => okAsync(items));
     const existingItem = makeGroceryItem({
       uid: "ITEM-DEL-1" as GroceryItemUid,
@@ -734,7 +728,7 @@ describe("delete_grocery_item tool", () => {
     expect(state.items.store.get("ITEM-DEL-1" as GroceryItemUid)).toBeUndefined();
   });
 
-  it("sync-not-ready blocks delete_grocery_item when stores not loaded", async () => {
+  it("sync-not-ready blocks delete_grocery_item when stores not loaded", async ({ kh }) => {
     // No seed — grocery stores are cold
     const result = await kh.callTool("delete_grocery_item", { uid: "ITEM-1" });
     const text = getText(result);
@@ -743,7 +737,7 @@ describe("delete_grocery_item tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("delete an already-deleted UID returns already-deleted message", async () => {
+  it("delete an already-deleted UID returns already-deleted message", async ({ kh }) => {
     const existingItem = makeGroceryItem({
       uid: "ITEM-DEL-2" as GroceryItemUid,
       ingredient: "Eggs",
@@ -766,7 +760,7 @@ describe("delete_grocery_item tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("delete a UID never in the store returns not-found message", async () => {
+  it("delete a UID never in the store returns not-found message", async ({ kh }) => {
     kh.seed({
       groceryLists: [WEEKLY_LIST],
       groceryItems: [],

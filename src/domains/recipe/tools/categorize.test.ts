@@ -1,19 +1,17 @@
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { RecipeState } from "../module.js";
 
 import { makeCategory, makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
 import { categorizeRecipeInputSchema } from "./categorize.js";
 
-describe("categorize_recipe tool", () => {
-  const kh = useKernelHarness<RecipeState>("recipe");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
+const it = kernelTest<RecipeState>("recipe");
 
-  it("add (default mode) unions the new category with the recipe's existing ones", async () => {
+describe("categorize_recipe tool", () => {
+  it("add (default mode) unions the new category with the recipe's existing ones", async ({ kh }) => {
     const catA = makeCategory({ name: "Dinner" });
     const catB = makeCategory({ name: "Quick" });
     const recipe = makeRecipe({ categories: [catA.uid] });
@@ -26,7 +24,7 @@ describe("categorize_recipe tool", () => {
     expect(saved?.categories).toEqual([catA.uid, catB.uid]);
   });
 
-  it("add does not duplicate a category the recipe already has", async () => {
+  it("add does not duplicate a category the recipe already has", async ({ kh }) => {
     const catA = makeCategory({ name: "Dinner" });
     const recipe = makeRecipe({ categories: [catA.uid] });
     kh.seed({ recipes: [recipe], categories: [catA] });
@@ -37,7 +35,7 @@ describe("categorize_recipe tool", () => {
     expect(vi.mocked(kh.client().saveRecipe).mock.calls[0]?.[0]?.categories).toEqual([catA.uid]);
   });
 
-  it("replace sets the recipe's categories to exactly the provided ones", async () => {
+  it("replace sets the recipe's categories to exactly the provided ones", async ({ kh }) => {
     const catA = makeCategory({ name: "Dinner" });
     const catB = makeCategory({ name: "Quick" });
     const recipe = makeRecipe({ categories: [catA.uid] });
@@ -51,7 +49,7 @@ describe("categorize_recipe tool", () => {
     expect(saved?.categories).not.toContain(catA.uid);
   });
 
-  it("remove drops the named category and keeps the rest", async () => {
+  it("remove drops the named category and keeps the rest", async ({ kh }) => {
     const catA = makeCategory({ name: "Dinner" });
     const catB = makeCategory({ name: "Quick" });
     const recipe = makeRecipe({ categories: [catA.uid, catB.uid] });
@@ -63,7 +61,7 @@ describe("categorize_recipe tool", () => {
     expect(vi.mocked(kh.client().saveRecipe).mock.calls[0]?.[0]?.categories).toEqual([catA.uid]);
   });
 
-  it("carries structuredContent with the recategorized recipe's machine fields", async () => {
+  it("carries structuredContent with the recategorized recipe's machine fields", async ({ kh }) => {
     const catA = makeCategory({ name: "Dinner" });
     const catB = makeCategory({ name: "Quick" });
     const recipe = makeRecipe({ categories: [catA.uid] });
@@ -80,7 +78,7 @@ describe("categorize_recipe tool", () => {
     });
   });
 
-  it("every reference unknown is an isError result with no structuredContent and no save", async () => {
+  it("every reference unknown is an isError result with no structuredContent and no save", async ({ kh }) => {
     const catA = makeCategory({ name: "Dinner" });
     const recipe = makeRecipe({ categories: [catA.uid] });
     kh.seed({ recipes: [recipe], categories: [catA] });
@@ -99,7 +97,7 @@ describe("categorize_recipe tool", () => {
     expect(kh.client().saveRecipe).not.toHaveBeenCalled();
   });
 
-  it("an unknown recipe UID is an isError result with no structuredContent", async () => {
+  it("an unknown recipe UID is an isError result with no structuredContent", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe()], categories: [] });
 
     const result = await kh.callTool("categorize_recipe", { uid: "nope", categories: ["X"] });
@@ -110,7 +108,7 @@ describe("categorize_recipe tool", () => {
     expect(kh.client().saveRecipe).not.toHaveBeenCalled();
   });
 
-  it("commits the updated recipe to the store", async () => {
+  it("commits the updated recipe to the store", async ({ kh }) => {
     const catA = makeCategory({ name: "Dinner" });
     const catB = makeCategory({ name: "Quick" });
     const recipe = makeRecipe({ categories: [catA.uid] });
@@ -123,7 +121,7 @@ describe("categorize_recipe tool", () => {
     expect(stored?.categories).toEqual([catA.uid, catB.uid]);
   });
 
-  it("calls saveRecipe and notifySync exactly once on a successful categorize", async () => {
+  it("calls saveRecipe and notifySync exactly once on a successful categorize", async ({ kh }) => {
     const catA = makeCategory({ name: "Dinner" });
     const recipe = makeRecipe({ categories: [] });
     kh.seed({ recipes: [recipe], categories: [catA] });
@@ -135,7 +133,7 @@ describe("categorize_recipe tool", () => {
     expect(kh.client().notifySync).toHaveBeenCalledOnce();
   });
 
-  it("returns an error and does not commit when saveRecipe errs", async () => {
+  it("returns an error and does not commit when saveRecipe errs", async ({ kh }) => {
     const catA = makeCategory({ name: "Dinner" });
     const recipe = makeRecipe({ categories: [] });
     kh.seed({ recipes: [recipe], categories: [catA] });
@@ -151,7 +149,7 @@ describe("categorize_recipe tool", () => {
     expect(kh.state().recipe.store.get(recipe.uid)?.categories).toEqual([]);
   });
 
-  it("fires the cold-start guard before any API call", async () => {
+  it("fires the cold-start guard before any API call", async ({ kh }) => {
     // store never seeded — hasSynced is false
     const text = await kh.callToolText("categorize_recipe", { uid: "any-uid", categories: ["Dinner"] });
 

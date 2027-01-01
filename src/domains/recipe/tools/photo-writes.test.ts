@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { errAsync, okAsync } from "neverthrow";
 import sharp from "sharp";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, vi } from "vitest";
 
 import type { PaprikaConfig } from "../../../utils/config.js";
 import type { RecipeState } from "../module.js";
@@ -13,11 +13,13 @@ import type { Recipe } from "../types.js";
 
 import { makePhoto } from "../../../../test/domains/recipe/__fixtures__/photos.js";
 import { makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
 import { fetchImageBytes, isBlockedIp, ssrfLookup } from "../../../shared/photo-fetch.js";
 import { PhotoUidSchema, RecipeUidSchema } from "../ids.js";
 import { uploadPhotoInputSchema } from "./photo-writes.js";
+
+const it = kernelTest<RecipeState>("recipe");
 
 // The URL download is exercised end-to-end (real undici fetch + dispatcher) in
 // photo-fetch.test.ts. Here we stub fetchImageBytes to test upload_recipe_photo's
@@ -38,11 +40,9 @@ beforeAll(async () => {
 });
 
 describe("upload_recipe_photo", () => {
-  const kh = useKernelHarness<RecipeState>("recipe");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("uploads a base64 image: calls client.uploadPhoto with recipe photo fields + a first-photo entity", async () => {
+  it("uploads a base64 image: calls client.uploadPhoto with recipe photo fields + a first-photo entity", async ({
+    kh,
+  }) => {
     const recipe = makeRecipe({ uid: RECIPE_UID, name: "Test Recipe" });
     kh.seed({ recipes: [recipe], photos: [] });
     vi.mocked(kh.client().uploadPhoto).mockImplementation((r: Recipe, _photo: Photo, _thumb: Buffer, _full: Buffer) =>
@@ -79,7 +79,7 @@ describe("upload_recipe_photo", () => {
     expect(result.structuredContent).toEqual({ recipeUid: RECIPE_UID, photoUid: photo.uid });
   });
 
-  it("auto-assigns order_flag/name from the existing gallery (max + 1)", async () => {
+  it("auto-assigns order_flag/name from the existing gallery (max + 1)", async ({ kh }) => {
     const existing = [
       makePhoto({ recipeUid: RECIPE_UID, orderFlag: 0 }),
       makePhoto({ recipeUid: RECIPE_UID, orderFlag: 1 }),
@@ -96,7 +96,7 @@ describe("upload_recipe_photo", () => {
     expect(photo.name).toBe("3");
   });
 
-  it("downloads from a url and uploads (server fetches the bytes via fetchImageBytes)", async () => {
+  it("downloads from a url and uploads (server fetches the bytes via fetchImageBytes)", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ uid: RECIPE_UID, name: "Test Recipe" })], photos: [] });
     vi.mocked(kh.client().uploadPhoto).mockImplementation((r: Recipe, _photo: Photo, _thumb: Buffer, _full: Buffer) =>
       okAsync(r),
@@ -115,7 +115,7 @@ describe("upload_recipe_photo", () => {
     expect(kh.client().uploadPhoto).toHaveBeenCalledTimes(1);
   });
 
-  it("surfaces a fetchImageBytes download error (e.g. too large / SSRF-blocked) without uploading", async () => {
+  it("surfaces a fetchImageBytes download error (e.g. too large / SSRF-blocked) without uploading", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ uid: RECIPE_UID, name: "Test Recipe" })], photos: [] });
     vi.mocked(fetchImageBytes).mockResolvedValue({ error: "Image too large (exceeds 10485760 bytes)." });
 
@@ -129,7 +129,7 @@ describe("upload_recipe_photo", () => {
     expect(kh.client().uploadPhoto).not.toHaveBeenCalled();
   });
 
-  it("refuses a path source when no directories are allowed, without uploading", async () => {
+  it("refuses a path source when no directories are allowed, without uploading", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ uid: RECIPE_UID, name: "Test Recipe" })], photos: [] });
     const result = await kh.callTool("upload_recipe_photo", {
       recipe_uid: RECIPE_UID,
@@ -165,7 +165,7 @@ describe("upload_recipe_photo", () => {
     expect(uploadPhotoInputSchema.safeParse({ recipe_uid: RECIPE_UID, source: { path: "/a.jpg" } }).success).toBe(true);
   });
 
-  it("attaches a previewed image by generation_token (no regeneration, no base64)", async () => {
+  it("attaches a previewed image by generation_token (no regeneration, no base64)", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ uid: RECIPE_UID, name: "Test Recipe" })], photos: [] });
     vi.mocked(kh.client().uploadPhoto).mockImplementation((r: Recipe, _photo: Photo, _thumb: Buffer, _full: Buffer) =>
       okAsync(r),
@@ -196,7 +196,7 @@ describe("upload_recipe_photo", () => {
     expect(kh.infra().generatedImageStore.consume(token)).toBeNull();
   });
 
-  it("rejects an expired/unknown generation_token without uploading", async () => {
+  it("rejects an expired/unknown generation_token without uploading", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ uid: RECIPE_UID, name: "Test Recipe" })], photos: [] });
     const result = await kh.callTool("upload_recipe_photo", {
       recipe_uid: RECIPE_UID,
@@ -207,7 +207,7 @@ describe("upload_recipe_photo", () => {
     expect(kh.client().uploadPhoto).not.toHaveBeenCalled();
   });
 
-  it("rejects a generation_token minted for a different recipe and preserves it", async () => {
+  it("rejects a generation_token minted for a different recipe and preserves it", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ uid: RECIPE_UID, name: "Test Recipe" })], photos: [] });
     const token = kh.infra().generatedImageStore.put({
       bytes: Buffer.from(jpegBase64, "base64"),
@@ -227,7 +227,7 @@ describe("upload_recipe_photo", () => {
     expect(kh.infra().generatedImageStore.consume(token)).not.toBeNull();
   });
 
-  it("does NOT restore the token after an attach failure (avoids a duplicate photo on retry)", async () => {
+  it("does NOT restore the token after an attach failure (avoids a duplicate photo on retry)", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ uid: RECIPE_UID, name: "Test Recipe" })], photos: [] });
     const token = kh.infra().generatedImageStore.put({
       bytes: Buffer.from(jpegBase64, "base64"),
@@ -256,7 +256,7 @@ describe("upload_recipe_photo", () => {
     expect(getText(retry).toLowerCase()).toContain("expired");
   });
 
-  it("a token attaches at most once — a duplicate call gets the already-used error", async () => {
+  it("a token attaches at most once — a duplicate call gets the already-used error", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ uid: RECIPE_UID, name: "Test Recipe" })], photos: [] });
     vi.mocked(kh.client().uploadPhoto).mockImplementation((r: Recipe, _photo: Photo, _thumb: Buffer, _full: Buffer) =>
       okAsync(r),
@@ -284,7 +284,7 @@ describe("upload_recipe_photo", () => {
     expect(kh.client().uploadPhoto).toHaveBeenCalledTimes(1);
   });
 
-  it("caps a generated-token upload's full image at 2048px, but not a user-supplied one", async () => {
+  it("caps a generated-token upload's full image at 2048px, but not a user-supplied one", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ uid: RECIPE_UID, name: "Test Recipe" })], photos: [] });
     vi.mocked(kh.client().uploadPhoto).mockImplementation((r: Recipe, _photo: Photo, _thumb: Buffer, _full: Buffer) =>
       okAsync(r),
@@ -320,7 +320,7 @@ describe("upload_recipe_photo", () => {
     expect(Math.max(userMeta.width ?? 0, userMeta.height ?? 0)).toBeGreaterThan(2048);
   });
 
-  it("rejects non-image bytes via the magic-byte sniff", async () => {
+  it("rejects non-image bytes via the magic-byte sniff", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ uid: RECIPE_UID, name: "Test Recipe" })], photos: [] });
     const notAnImage = Buffer.from("this is plainly not an image at all").toString("base64");
     const result = await kh.callTool("upload_recipe_photo", {
@@ -332,7 +332,7 @@ describe("upload_recipe_photo", () => {
     expect(kh.client().uploadPhoto).not.toHaveBeenCalled();
   });
 
-  it("returns not-found for an unknown recipe without uploading", async () => {
+  it("returns not-found for an unknown recipe without uploading", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ uid: RECIPE_UID, name: "Test Recipe" })], photos: [] });
     const result = await kh.callTool("upload_recipe_photo", {
       recipe_uid: RecipeUidSchema.parse("nope"),
@@ -343,7 +343,7 @@ describe("upload_recipe_photo", () => {
     expect(kh.client().uploadPhoto).not.toHaveBeenCalled();
   });
 
-  it("refuses to upload until the photo catalog has synced (order_flag would be stale)", async () => {
+  it("refuses to upload until the photo catalog has synced (order_flag would be stale)", async ({ kh }) => {
     // Seed recipes but NOT photos — photo store hasSynced stays false.
     kh.seed({ recipes: [makeRecipe({ uid: RECIPE_UID, name: "Test Recipe" })] });
     const result = await kh.callTool("upload_recipe_photo", {
@@ -357,7 +357,7 @@ describe("upload_recipe_photo", () => {
 
 describe("upload_recipe_photo from a local path (config.photos.fileRoots)", () => {
   const photoDir = mkdtempSync(join(tmpdir(), "upload-path-"));
-  const kh = useKernelHarness<RecipeState>("recipe", {
+  const it = kernelTest<RecipeState>("recipe", {
     config: {
       transport: "stdio",
       sync: {
@@ -370,13 +370,11 @@ describe("upload_recipe_photo from a local path (config.photos.fileRoots)", () =
       photos: { fileRoots: [photoDir] },
     } as unknown as PaprikaConfig,
   });
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
   afterAll(() => {
     rmSync(photoDir, { recursive: true, force: true });
   });
 
-  it("reads the file and uploads it", async () => {
+  it("reads the file and uploads it", async ({ kh }) => {
     const file = join(photoDir, "dish.jpg");
     writeFileSync(file, Buffer.from(jpegBase64, "base64"));
     kh.seed({ recipes: [makeRecipe({ uid: RECIPE_UID, name: "Test Recipe" })], photos: [] });
@@ -388,7 +386,7 @@ describe("upload_recipe_photo from a local path (config.photos.fileRoots)", () =
     expect(kh.client().uploadPhoto).toHaveBeenCalledTimes(1);
   });
 
-  it("refuses a file outside the allowed directories, without uploading", async () => {
+  it("refuses a file outside the allowed directories, without uploading", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ uid: RECIPE_UID, name: "Test Recipe" })], photos: [] });
     const result = await kh.callTool("upload_recipe_photo", {
       recipe_uid: RECIPE_UID,
@@ -401,11 +399,7 @@ describe("upload_recipe_photo from a local path (config.photos.fileRoots)", () =
 });
 
 describe("delete_recipe_photo", () => {
-  const kh = useKernelHarness<RecipeState>("recipe");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("deletes an existing photo via the client tombstone", async () => {
+  it("deletes an existing photo via the client tombstone", async ({ kh }) => {
     const photo = makePhoto({ uid: PhotoUidSchema.parse("p-1"), recipeUid: RECIPE_UID });
     kh.seed({ recipes: [makeRecipe({ uid: RECIPE_UID })], photos: [photo] });
 
@@ -415,7 +409,7 @@ describe("delete_recipe_photo", () => {
     expect(getText(result)).toContain("Deleted photo");
   });
 
-  it("declining the confirm cancels without writing", async () => {
+  it("declining the confirm cancels without writing", async ({ kh }) => {
     const photo = makePhoto({ uid: PhotoUidSchema.parse("p-1"), recipeUid: RECIPE_UID });
     kh.seed({ recipes: [makeRecipe({ uid: RECIPE_UID })], photos: [photo] });
 
@@ -427,7 +421,7 @@ describe("delete_recipe_photo", () => {
     expect(kh.client().deletePhoto).not.toHaveBeenCalled();
   });
 
-  it("is idempotent: a retried delete reports 'already deleted' without re-POSTing", async () => {
+  it("is idempotent: a retried delete reports 'already deleted' without re-POSTing", async ({ kh }) => {
     const photo = makePhoto({ uid: PhotoUidSchema.parse("p-1"), recipeUid: RECIPE_UID });
     kh.seed({ recipes: [makeRecipe({ uid: RECIPE_UID })], photos: [photo] });
 
@@ -441,14 +435,14 @@ describe("delete_recipe_photo", () => {
     expect(kh.client().deletePhoto).not.toHaveBeenCalled();
   });
 
-  it("returns not-found for an unknown photo UID", async () => {
+  it("returns not-found for an unknown photo UID", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ uid: RECIPE_UID })], photos: [] });
     const result = await kh.callTool("delete_recipe_photo", { photo_uid: "ghost" });
     expect(getText(result)).toContain("No photo found");
     expect(kh.client().deletePhoto).not.toHaveBeenCalled();
   });
 
-  it("refuses to delete until the photo catalog has synced", async () => {
+  it("refuses to delete until the photo catalog has synced", async ({ kh }) => {
     // Seed recipes but NOT photos — photo store hasSynced stays false.
     kh.seed({ recipes: [makeRecipe({ uid: RECIPE_UID })] });
     const result = await kh.callTool("delete_recipe_photo", { photo_uid: "p-1" });

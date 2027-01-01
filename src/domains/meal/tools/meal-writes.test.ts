@@ -1,5 +1,5 @@
 import { okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { MealTypeUid } from "../../meal-type/ids.js";
 import type { RecipeUid } from "../../recipe/ids.js";
@@ -9,9 +9,11 @@ import type { MealState } from "../module.js";
 import { makeMealType } from "../../../../test/domains/meal-type/__fixtures__/meal-types.js";
 import { makeMeal } from "../../../../test/domains/meal/__fixtures__/meals.js";
 import { makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getJson, getText } from "../../../../test/support/tool-test-utils.js";
 import { addMealsInputSchema, updateMealInputSchema } from "./meal-writes.js";
+
+const it = kernelTest<MealState>("meal");
 
 type MealRowText = { uid: string; name: string; recipeUid: string | null; typeName: string | null };
 type MealRowsText = { items: ReadonlyArray<MealRowText> };
@@ -39,11 +41,7 @@ function makeBuiltins() {
 // ---------------------------------------------------------------------------
 
 describe("plan_meals tool — success paths", () => {
-  const kh = useKernelHarness<MealState>("meal");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("recipe_uid + date + type → auto-resolved recipe name in markdown and MealStore", async () => {
+  it("recipe_uid + date + type → auto-resolved recipe name in markdown and MealStore", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     kh.seed({
       meals: [],
@@ -88,7 +86,7 @@ describe("plan_meals tool — success paths", () => {
     expect(structured.items[0]!.typeName).toBe("Dinner");
   });
 
-  it("name only (no recipe_uid) → freeform meal with recipeUid: null", async () => {
+  it("name only (no recipe_uid) → freeform meal with recipeUid: null", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     kh.seed({
       meals: [],
@@ -117,7 +115,7 @@ describe("plan_meals tool — success paths", () => {
     expect(storedMeal?.recipeUid).toBeNull();
   });
 
-  it("5-item batch → single saveMeals call, 5 meal rows", async () => {
+  it("5-item batch → single saveMeals call, 5 meal rows", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     kh.seed({ meals: [], mealTypes: makeBuiltins(), recipes: [] });
 
@@ -146,7 +144,7 @@ describe("plan_meals tool — success paths", () => {
     expect(result.success).toBe(false);
   });
 
-  it("scale flows through to wire payload and MealStore", async () => {
+  it("scale flows through to wire payload and MealStore", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     kh.seed({ meals: [], mealTypes: makeBuiltins(), recipes: [] });
 
@@ -165,7 +163,9 @@ describe("plan_meals tool — success paths", () => {
     expect(storedMeal?.scale).toBe("2");
   });
 
-  it("date with time-of-day → normalized to midnight; date-only + datetime on same day share a date sequence", async () => {
+  it("date with time-of-day → normalized to midnight; date-only + datetime on same day share a date sequence", async ({
+    kh,
+  }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     kh.seed({ meals: [], mealTypes: makeBuiltins(), recipes: [] });
 
@@ -188,7 +188,7 @@ describe("plan_meals tool — success paths", () => {
     expect(savedPayload[1]?.orderFlag).toBe(1);
   });
 
-  it("offset-bearing date input → stored at the input's local calendar day, not UTC-shifted", async () => {
+  it("offset-bearing date input → stored at the input's local calendar day, not UTC-shifted", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     kh.seed({ meals: [], mealTypes: makeBuiltins(), recipes: [] });
 
@@ -200,7 +200,7 @@ describe("plan_meals tool — success paths", () => {
     expect(savedPayload[0]?.date).toBe("2026-06-15 00:00:00");
   });
 
-  it("two items on the same date → orderFlag 0 and 1", async () => {
+  it("two items on the same date → orderFlag 0 and 1", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     kh.seed({ meals: [], mealTypes: makeBuiltins(), recipes: [] });
 
@@ -217,7 +217,9 @@ describe("plan_meals tool — success paths", () => {
     expect(savedPayload[1]?.orderFlag).toBe(1);
   });
 
-  it("two items on the same date but different meal types → orderFlag 0 and 1 (per-date, not per-type)", async () => {
+  it("two items on the same date but different meal types → orderFlag 0 and 1 (per-date, not per-type)", async ({
+    kh,
+  }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     kh.seed({ meals: [], mealTypes: makeBuiltins(), recipes: [] });
 
@@ -239,7 +241,7 @@ describe("plan_meals tool — success paths", () => {
     expect(savedPayload[1]?.orderFlag).toBe(1);
   });
 
-  it("adding to an empty date → orderFlag: 0", async () => {
+  it("adding to an empty date → orderFlag: 0", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     kh.seed({ meals: [], mealTypes: makeBuiltins(), recipes: [] });
 
@@ -251,7 +253,9 @@ describe("plan_meals tool — success paths", () => {
     expect(savedPayload[0]?.orderFlag).toBe(0);
   });
 
-  it("{name: 'Dinner'}, {uid: <Dinner UID>}, {builtin: 2} all produce the same wire type and typeUid", async () => {
+  it("{name: 'Dinner'}, {uid: <Dinner UID>}, {builtin: 2} all produce the same wire type and typeUid", async ({
+    kh,
+  }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     kh.seed({ meals: [], mealTypes: makeBuiltins(), recipes: [] });
 
@@ -291,7 +295,7 @@ describe("plan_meals tool — success paths", () => {
     expect(mealByName.typeUid).toBe(DINNER_UID);
   });
 
-  it("existing meal with orderFlag 5 in bucket → new meal gets orderFlag 6", async () => {
+  it("existing meal with orderFlag 5 in bucket → new meal gets orderFlag 6", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     kh.seed({
       meals: [
@@ -315,7 +319,7 @@ describe("plan_meals tool — success paths", () => {
     expect(savedPayload[0]?.orderFlag).toBe(6);
   });
 
-  it("custom meal type → wire payload sets type_uid + sends vestigial type:0", async () => {
+  it("custom meal type → wire payload sets type_uid + sends vestigial type:0", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     kh.seed({
       meals: [],
@@ -344,11 +348,7 @@ describe("plan_meals tool — success paths", () => {
 // ---------------------------------------------------------------------------
 
 describe("plan_meals tool — failure paths", () => {
-  const kh = useKernelHarness<MealState>("meal");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("unparseable date → error text names index and bad date value", async () => {
+  it("unparseable date → error text names index and bad date value", async ({ kh }) => {
     kh.seed({ meals: [], mealTypes: makeBuiltins(), recipes: [] });
     const storeBefore = kh.state().store.size;
 
@@ -370,7 +370,7 @@ describe("plan_meals tool — failure paths", () => {
     expect(result.success).toBe(false);
   });
 
-  it("unknown recipe_uid (not in local store) → per-index error, saveMeals NOT called", async () => {
+  it("unknown recipe_uid (not in local store) → per-index error, saveMeals NOT called", async ({ kh }) => {
     kh.seed({ meals: [], mealTypes: makeBuiltins(), recipes: [] });
     const storeBefore = kh.state().store.size;
 
@@ -385,7 +385,7 @@ describe("plan_meals tool — failure paths", () => {
     expect(kh.state().store.size).toBe(storeBefore);
   });
 
-  it("multiple invalid items → all errors enumerated, header 'Could not add 3 meals:'", async () => {
+  it("multiple invalid items → all errors enumerated, header 'Could not add 3 meals:'", async ({ kh }) => {
     kh.seed({ meals: [], mealTypes: makeBuiltins(), recipes: [] });
     const storeBefore = kh.state().store.size;
 
@@ -427,15 +427,11 @@ describe("plan_meals tool — failure paths", () => {
 const TEST_MEAL_UID = "test-meal-uid-update-1" as MealUid;
 
 describe("update_meal — success paths", () => {
-  const kh = useKernelHarness<MealState>("meal");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
   it("date is rejected on the update payload — rescheduling is promoted to reschedule_meal", () => {
     expect(updateMealInputSchema.safeParse({ uid: TEST_MEAL_UID, update: { date: "2026-06-15" } }).success).toBe(false);
   });
 
-  it("type update → typeUid becomes LUNCH_UID and type integer becomes 1", async () => {
+  it("type update → typeUid becomes LUNCH_UID and type integer becomes 1", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     const original = makeMeal({ uid: TEST_MEAL_UID, typeUid: DINNER_UID, type: 2 });
     kh.seed({ meals: [original], mealTypes: makeBuiltins(), recipes: [makeRecipe({ uid: TACOS_UID, name: "Tacos" })] });
@@ -455,7 +451,7 @@ describe("update_meal — success paths", () => {
     expect(structured.typeName).toBe("Lunch");
   });
 
-  it("freeform meal + recipe_uid → auto-resolved name from store, recipeUid set", async () => {
+  it("freeform meal + recipe_uid → auto-resolved name from store, recipeUid set", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     const original = makeMeal({ uid: TEST_MEAL_UID, recipeUid: null, name: "Some Freeform Meal" });
     kh.seed({ meals: [original], mealTypes: makeBuiltins(), recipes: [makeRecipe({ uid: TACOS_UID, name: "Tacos" })] });
@@ -476,7 +472,7 @@ describe("update_meal — success paths", () => {
     expect(result.success).toBe(false);
   });
 
-  it("recipe meal + recipe_uid: null + name → demoted to freeform, new name set", async () => {
+  it("recipe meal + recipe_uid: null + name → demoted to freeform, new name set", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     const original = makeMeal({ uid: TEST_MEAL_UID, recipeUid: TACOS_UID, name: "Tacos" });
     kh.seed({ meals: [original], mealTypes: makeBuiltins(), recipes: [makeRecipe({ uid: TACOS_UID, name: "Tacos" })] });
@@ -489,7 +485,7 @@ describe("update_meal — success paths", () => {
     expect(stored?.name).toBe("Leftover Chili");
   });
 
-  it("scale: null → clears scale in MealStore AND on wire payload", async () => {
+  it("scale: null → clears scale in MealStore AND on wire payload", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     const original = makeMeal({ uid: TEST_MEAL_UID, scale: "2", recipeUid: null });
     kh.seed({ meals: [original], mealTypes: makeBuiltins(), recipes: [] });
@@ -504,7 +500,7 @@ describe("update_meal — success paths", () => {
     expect(payload[0]?.scale).toBeNull();
   });
 
-  it("update to a custom meal type → wire payload sets type_uid + sends vestigial type:0", async () => {
+  it("update to a custom meal type → wire payload sets type_uid + sends vestigial type:0", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     const original = makeMeal({ uid: TEST_MEAL_UID, typeUid: DINNER_UID, type: 2 });
     kh.seed({
@@ -531,7 +527,7 @@ describe("update_meal — success paths", () => {
     expect(payload[0]?.type).toBe(0);
   });
 
-  it("changing only the meal type (same date) → orderFlag preserved (per-date, not per-type)", async () => {
+  it("changing only the meal type (same date) → orderFlag preserved (per-date, not per-type)", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     const sameDateExisting = makeMeal({
       uid: "existing-breakfast-uid" as MealUid,
@@ -557,7 +553,7 @@ describe("update_meal — success paths", () => {
     expect(stored?.orderFlag).toBe(1); // unchanged — same date, no re-sequence
   });
 
-  it("update without changing date → orderFlag preserved (keep-the-position)", async () => {
+  it("update without changing date → orderFlag preserved (keep-the-position)", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     const original = makeMeal({
       uid: TEST_MEAL_UID,
@@ -577,7 +573,7 @@ describe("update_meal — success paths", () => {
     expect(stored?.scale).toBe("2");
   });
 
-  it("name-only update on a recipe-linked meal → runtime rejection ('demote first'); no POST", async () => {
+  it("name-only update on a recipe-linked meal → runtime rejection ('demote first'); no POST", async ({ kh }) => {
     const recipeLinked = makeMeal({
       uid: TEST_MEAL_UID,
       recipeUid: TACOS_UID,
@@ -605,7 +601,7 @@ describe("update_meal — success paths", () => {
     expect(store.get(TEST_MEAL_UID)?.name).toBe("Tacos");
   });
 
-  it("no-effective-change update_meal call → short-circuits without POST or notifySync", async () => {
+  it("no-effective-change update_meal call → short-circuits without POST or notifySync", async ({ kh }) => {
     const original = makeMeal({
       uid: TEST_MEAL_UID,
       typeUid: DINNER_UID,
@@ -636,11 +632,7 @@ describe("update_meal — success paths", () => {
 // ---------------------------------------------------------------------------
 
 describe("update_meal — failure/edge paths", () => {
-  const kh = useKernelHarness<MealState>("meal");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("unknown UID → 'No meal found...' error, no POST", async () => {
+  it("unknown UID → 'No meal found...' error, no POST", async ({ kh }) => {
     kh.seed({ meals: [], mealTypes: makeBuiltins(), recipes: [] });
 
     const result = await kh.callTool("update_meal", { uid: "UNKNOWN-UID" as MealUid, update: { name: "Anything" } });
@@ -655,7 +647,7 @@ describe("update_meal — failure/edge paths", () => {
     expect(kh.client().saveMeals).not.toHaveBeenCalled();
   });
 
-  it("miss after store.delete() → widened miss message, no POST", async () => {
+  it("miss after store.delete() → widened miss message, no POST", async ({ kh }) => {
     const meal = makeMeal({ uid: TEST_MEAL_UID });
     kh.seed({ meals: [meal], mealTypes: makeBuiltins(), recipes: [] });
     kh.state().store.delete(TEST_MEAL_UID);
@@ -669,7 +661,7 @@ describe("update_meal — failure/edge paths", () => {
     expect(kh.client().saveMeals).not.toHaveBeenCalled();
   });
 
-  it("freeform meal + recipe_uid: null + no other fields → no POST, returns existing row", async () => {
+  it("freeform meal + recipe_uid: null + no other fields → no POST, returns existing row", async ({ kh }) => {
     const meal = makeMeal({ uid: TEST_MEAL_UID, recipeUid: null, typeUid: DINNER_UID, type: 2 });
     kh.seed({ meals: [meal], mealTypes: makeBuiltins(), recipes: [] });
 
@@ -688,7 +680,7 @@ describe("update_meal — failure/edge paths", () => {
     expect(structured.recipeUid).toBeNull();
   });
 
-  it("recipe meal + recipe_uid: null + no name → demotion error, no POST", async () => {
+  it("recipe meal + recipe_uid: null + no name → demotion error, no POST", async ({ kh }) => {
     const meal = makeMeal({ uid: TEST_MEAL_UID, recipeUid: TACOS_UID, name: "Tacos" });
     kh.seed({ meals: [meal], mealTypes: makeBuiltins(), recipes: [] });
 
@@ -704,7 +696,7 @@ describe("update_meal — failure/edge paths", () => {
     expect(kh.client().saveMeals).not.toHaveBeenCalled();
   });
 
-  it("already-freeform meal + recipe_uid: null + scale: '2' → scale updates, no demotion error", async () => {
+  it("already-freeform meal + recipe_uid: null + scale: '2' → scale updates, no demotion error", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     const meal = makeMeal({ uid: TEST_MEAL_UID, recipeUid: null, name: "Cereal", scale: null });
     kh.seed({ meals: [meal], mealTypes: makeBuiltins(), recipes: [] });
@@ -728,11 +720,7 @@ describe("update_meal — failure/edge paths", () => {
 const DELETE_MEAL_UID = "delete-meal-uid-1" as MealUid;
 
 describe("delete_meal", () => {
-  const kh = useKernelHarness<MealState>("meal");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("happy path — wire payload has deleted: true, store removes UID, returns success message", async () => {
+  it("happy path — wire payload has deleted: true, store removes UID, returns success message", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     const meal = makeMeal({ uid: DELETE_MEAL_UID, name: "Tacos", date: "2026-06-15 18:00:00", deleted: false });
     kh.seed({ meals: [meal], mealTypes: makeBuiltins(), recipes: [] });
@@ -750,7 +738,7 @@ describe("delete_meal", () => {
     expect(store.get(DELETE_MEAL_UID)).toBeUndefined();
   });
 
-  it("declining the confirm cancels without writing", async () => {
+  it("declining the confirm cancels without writing", async ({ kh }) => {
     const meal = makeMeal({ uid: DELETE_MEAL_UID, name: "Tacos", date: "2026-06-15 18:00:00", deleted: false });
     kh.seed({ meals: [meal], mealTypes: makeBuiltins(), recipes: [] });
 
@@ -762,7 +750,7 @@ describe("delete_meal", () => {
     expect(kh.client().saveMeals).not.toHaveBeenCalled();
   });
 
-  it("retry after delete returns miss message, saveMeals NOT called again", async () => {
+  it("retry after delete returns miss message, saveMeals NOT called again", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     const meal = makeMeal({ uid: DELETE_MEAL_UID, name: "Tacos", date: "2026-06-15 18:00:00", deleted: false });
     kh.seed({ meals: [meal], mealTypes: makeBuiltins(), recipes: [] });
@@ -776,7 +764,7 @@ describe("delete_meal", () => {
     expect(vi.mocked(kh.client().saveMeals).mock.calls.length).toBe(1);
   });
 
-  it("unknown UID — 'No meal found...' error, saveMeals NOT called", async () => {
+  it("unknown UID — 'No meal found...' error, saveMeals NOT called", async ({ kh }) => {
     kh.seed({ meals: [], mealTypes: makeBuiltins(), recipes: [] });
 
     const result = await kh.callTool("delete_meal", { uid: "UNKNOWN" as MealUid });
@@ -792,11 +780,7 @@ describe("delete_meal", () => {
 // ---------------------------------------------------------------------------
 
 describe("plan_meals / update_meal — meal-type auto-create", () => {
-  const kh = useKernelHarness<MealState>("meal");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("plan_meals: unknown type {name} auto-creates a custom type and schedules the meal with it", async () => {
+  it("plan_meals: unknown type {name} auto-creates a custom type and schedules the meal with it", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     vi.mocked(kh.client().saveMealType).mockImplementation((mt) => okAsync(mt));
     kh.seed({ meals: [], mealTypes: makeBuiltins(), recipes: [makeRecipe({ uid: TACOS_UID, name: "Tacos" })] });
@@ -819,7 +803,7 @@ describe("plan_meals / update_meal — meal-type auto-create", () => {
     expect(savedMeal.typeUid).toBe(createdType.uid);
   });
 
-  it("plan_meals: same new {name} across items (case-insensitive) creates the type once", async () => {
+  it("plan_meals: same new {name} across items (case-insensitive) creates the type once", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     vi.mocked(kh.client().saveMealType).mockImplementation((mt) => okAsync(mt));
     kh.seed({ meals: [], mealTypes: makeBuiltins(), recipes: [] });
@@ -834,7 +818,7 @@ describe("plan_meals / update_meal — meal-type auto-create", () => {
     expect(kh.client().saveMealType).toHaveBeenCalledOnce();
   });
 
-  it("plan_meals: a batch rejected in validation creates NO meal type (pure-validate-first)", async () => {
+  it("plan_meals: a batch rejected in validation creates NO meal type (pure-validate-first)", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     vi.mocked(kh.client().saveMealType).mockImplementation((mt) => okAsync(mt));
     kh.seed({ meals: [], mealTypes: makeBuiltins(), recipes: [] });
@@ -853,7 +837,7 @@ describe("plan_meals / update_meal — meal-type auto-create", () => {
     expect(kh.client().saveMeals).not.toHaveBeenCalled();
   });
 
-  it("plan_meals: unknown {uid} still errors (auto-create is name-only)", async () => {
+  it("plan_meals: unknown {uid} still errors (auto-create is name-only)", async ({ kh }) => {
     vi.mocked(kh.client().saveMealType).mockImplementation((mt) => okAsync(mt));
     kh.seed({ meals: [], mealTypes: makeBuiltins(), recipes: [] });
 
@@ -866,7 +850,7 @@ describe("plan_meals / update_meal — meal-type auto-create", () => {
     expect(kh.client().saveMealType).not.toHaveBeenCalled();
   });
 
-  it("update_meal: unknown type {name} auto-creates it", async () => {
+  it("update_meal: unknown type {name} auto-creates it", async ({ kh }) => {
     const mealUid = "meal-update-brunch" as MealUid;
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     vi.mocked(kh.client().saveMealType).mockImplementation((mt) => okAsync(mt));
@@ -882,7 +866,7 @@ describe("plan_meals / update_meal — meal-type auto-create", () => {
     expect(vi.mocked(kh.client().saveMealType).mock.calls[0]![0].name).toBe("Brunch");
   });
 
-  it("update_meal: a rejected update (unknown recipe) with a new type {name} creates NO type", async () => {
+  it("update_meal: a rejected update (unknown recipe) with a new type {name} creates NO type", async ({ kh }) => {
     const mealUid = "meal-reject-orphan" as MealUid;
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     vi.mocked(kh.client().saveMealType).mockImplementation((mt) => okAsync(mt));

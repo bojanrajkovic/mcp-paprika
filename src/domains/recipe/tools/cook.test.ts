@@ -1,11 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import type { RecipeUid } from "../ids.js";
 import type { CookRecipeInput } from "./cook.js";
 
 import { makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { type KernelHarness, kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getJson, getText } from "../../../../test/support/tool-test-utils.js";
+
+const it = kernelTest("recipe");
 
 // A minimal flat (no-intermediate) parse for the given recipe UID. Typed as the tool's own
 // CookRecipeInput so the test tracks the schema; the cast covers the not-found / cold-start
@@ -40,18 +42,14 @@ function flatArgs(uid: string): CookRecipeInput {
 }
 
 describe("cook_recipe tool", () => {
-  const kh = useKernelHarness("recipe");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
   // A named type isn't assignable to Record<string, unknown> without an index signature
   // (only fresh object literals are), so spread into a literal at the call boundary.
-  const callCook = (args: CookRecipeInput) => kh.callTool("cook_recipe", { ...args });
+  const callCook = (kh: KernelHarness, args: CookRecipeInput) => kh.callTool("cook_recipe", { ...args });
 
-  it("echoes the validated parse and enriches it with the stored recipe's identity", async () => {
+  it("echoes the validated parse and enriches it with the stored recipe's identity", async ({ kh }) => {
     const recipe = makeRecipe({ name: "Pound Cake", servings: "8", totalTime: "1 hr", prepTime: "15 min" });
     kh.seed({ recipes: [recipe] });
-    const result = await callCook(flatArgs(recipe.uid));
+    const result = await callCook(kh, flatArgs(recipe.uid));
     expect(result.isError).toBeUndefined();
     // The model's parse passes straight through; the server adds name/servings/totalTime/prepTime.
     const sc = result.structuredContent as {
@@ -79,7 +77,7 @@ describe("cook_recipe tool", () => {
     expect(getJson<{ name: string }>(result).name).toBe("Pound Cake");
   });
 
-  it("preserves a produces/usesIntermediate chain and carries it in the text JSON", async () => {
+  it("preserves a produces/usesIntermediate chain and carries it in the text JSON", async ({ kh }) => {
     const recipe = makeRecipe({ name: "Pork Satay" });
     kh.seed({ recipes: [recipe] });
     const args = {
@@ -109,7 +107,7 @@ describe("cook_recipe tool", () => {
       ],
       prep: { activeMin: 20, passiveWaitMin: 45 },
     };
-    const result = await callCook(args);
+    const result = await callCook(kh, args);
     expect(result.isError).toBeUndefined();
     expect(result.structuredContent).toMatchObject({
       steps: [{ produces: "Spice Paste" }, { usesIntermediate: ["Spice Paste"] }],
@@ -122,71 +120,71 @@ describe("cook_recipe tool", () => {
     expect(json.steps.some((s) => s.usesIntermediate.includes("Spice Paste"))).toBe(true);
   });
 
-  it("rejects an ingredientRef out of range with a remediation hint", async () => {
+  it("rejects an ingredientRef out of range with a remediation hint", async ({ kh }) => {
     const recipe = makeRecipe();
     kh.seed({ recipes: [recipe] });
     const args = flatArgs(recipe.uid);
     args.steps[0]!.ingredientRefs = [5]; // only 2 ingredients (indices 0–1)
-    const result = await callCook(args);
+    const result = await callCook(kh, args);
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toBeUndefined();
     expect(getText(result)).toContain("valid indices 0–1");
   });
 
-  it("rejects an intermediate not produced by an earlier step", async () => {
+  it("rejects an intermediate not produced by an earlier step", async ({ kh }) => {
     const recipe = makeRecipe();
     kh.seed({ recipes: [recipe] });
     const args = flatArgs(recipe.uid);
     args.steps[1]!.usesIntermediate = ["Glaze"]; // never produced
-    const result = await callCook(args);
+    const result = await callCook(kh, args);
     expect(result.isError).toBe(true);
     expect(getText(result)).toContain('uses the intermediate "Glaze"');
   });
 
-  it("rejects an intermediate referenced before it is produced (later step produces it)", async () => {
+  it("rejects an intermediate referenced before it is produced (later step produces it)", async ({ kh }) => {
     const recipe = makeRecipe();
     kh.seed({ recipes: [recipe] });
     const args = flatArgs(recipe.uid);
     // Step 1 uses "X", step 2 produces it — must be an EARLIER step.
     args.steps[0]!.usesIntermediate = ["X"];
     args.steps[1]!.produces = "X";
-    const result = await callCook(args);
+    const result = await callCook(kh, args);
     expect(result.isError).toBe(true);
     expect(getText(result)).toContain('uses the intermediate "X"');
   });
 
-  it("rejects duplicate produces names", async () => {
+  it("rejects duplicate produces names", async ({ kh }) => {
     const recipe = makeRecipe();
     kh.seed({ recipes: [recipe] });
     const args = flatArgs(recipe.uid);
     args.steps[0]!.produces = "Base";
     args.steps[1]!.produces = "Base";
-    const result = await callCook(args);
+    const result = await callCook(kh, args);
     expect(result.isError).toBe(true);
     expect(getText(result)).toContain('both produce "Base"');
   });
 
-  it("rejects a prep-phase step that follows a cook-phase step", async () => {
+  it("rejects a prep-phase step that follows a cook-phase step", async ({ kh }) => {
     const recipe = makeRecipe();
     kh.seed({ recipes: [recipe] });
     const args = flatArgs(recipe.uid);
     args.steps[0]!.phase = "cook";
     args.steps[1]!.phase = "prep"; // a prep step after cooking has started — would reorder the recipe
-    const result = await callCook(args);
+    const result = await callCook(kh, args);
     expect(result.isError).toBe(true);
     expect(getText(result)).toContain('tagged "prep"');
   });
 
-  it("returns an isError naming read_recipe when the UID is not in the store", async () => {
+  it("returns an isError naming read_recipe when the UID is not in the store", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe()] }); // seed something so the store is past cold-start
-    const result = await callCook(flatArgs("nonexistent-uid"));
+    const result = await callCook(kh, flatArgs("nonexistent-uid"));
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toBeUndefined();
     expect(getText(result)).toContain("read_recipe");
   });
 
-  it("cold-start (empty store) returns the cold-start guard error", async () => {
-    const text = getText(await callCook(flatArgs("anything")));
+  it("cold-start (empty store) returns the cold-start guard error", async ({ kh }) => {
+    const text = getText(await callCook(kh, flatArgs("anything")));
     expect(text.toLowerCase()).toContain("try again");
   });
 });

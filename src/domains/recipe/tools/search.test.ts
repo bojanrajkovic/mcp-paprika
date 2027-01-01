@@ -1,9 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 
 import { makeCategory, makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
 import { searchRecipesInputSchema } from "./search.js";
+
+const it = kernelTest("recipe");
 
 type SearchRecipesPayload = {
   context: { source: string; query?: string };
@@ -24,11 +26,7 @@ type SearchRecipesPayload = {
 };
 
 describe("search_recipes tool", () => {
-  const kh = useKernelHarness("recipe");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("emits structured recipe rows plus the total match count", async () => {
+  it("emits structured recipe rows plus the total match count", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Tomato Soup" }), makeRecipe({ name: "Tomato Pasta" })] });
     const result = await kh.callTool("search_recipes", { query: "tomato", limit: 1 });
     expect(result.isError).toBeFalsy();
@@ -38,27 +36,27 @@ describe("search_recipes tool", () => {
     expect(String(payload.items[0]!["name"])).toContain("Tomato");
   });
 
-  it("requires at least one criterion (isError)", async () => {
+  it("requires at least one criterion (isError)", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Anything" })] });
     const result = await kh.callTool("search_recipes", {});
     expect(result.isError).toBe(true);
     expect(getText(result).toLowerCase()).toContain("at least one");
   });
 
-  it("non-empty store with matching query returns formatted results", async () => {
+  it("non-empty store with matching query returns formatted results", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Chocolate Cake" })] });
     const text = await kh.callToolText("search_recipes", { query: "chocolate", limit: 20 });
     expect(text).toContain("Chocolate Cake");
   });
 
-  it("time fields are rendered when populated", async () => {
+  it("time fields are rendered when populated", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Pasta Carbonara", prepTime: "10 min", totalTime: "25 min" })] });
     const payload = await kh.callToolJson<SearchRecipesPayload>("search_recipes", { query: "pasta", limit: 20 });
     expect(payload.items[0]!.prepTime).toBe("10 min");
     expect(payload.items[0]!.totalTime).toBe("25 min");
   });
 
-  it("limit defaults to 20 when store has many matches", async () => {
+  it("limit defaults to 20 when store has many matches", async ({ kh }) => {
     kh.seed({
       recipes: Array.from({ length: 25 }, (_, i) => makeRecipe({ name: `Recipe ${String(i + 1)}` })),
     });
@@ -69,7 +67,7 @@ describe("search_recipes tool", () => {
     expect(payload.total).toBe(25);
   });
 
-  it("limit caps result count", async () => {
+  it("limit caps result count", async ({ kh }) => {
     kh.seed({
       recipes: Array.from({ length: 10 }, (_, i) => makeRecipe({ name: `Recipe ${String(i + 1)}` })),
     });
@@ -78,20 +76,20 @@ describe("search_recipes tool", () => {
     expect(payload.total).toBe(10);
   });
 
-  it("category names appear in formatted results", async () => {
+  it("category names appear in formatted results", async ({ kh }) => {
     const category = makeCategory({ name: "Dessert" });
     kh.seed({ recipes: [makeRecipe({ name: "Cake", categories: [category.uid] })], categories: [category] });
     const text = await kh.callToolText("search_recipes", { query: "cake", limit: 20 });
     expect(text).toContain("Dessert");
   });
 
-  it("empty store returns cold-start guard message", async () => {
+  it("empty store returns cold-start guard message", async ({ kh }) => {
     // store never seeded — size === 0, hasSynced false
     const text = await kh.callToolText("search_recipes", { query: "anything", limit: 20 });
     expect(text.toLowerCase()).toContain("try again");
   });
 
-  it("no matching recipes returns empty-result message (not an error)", async () => {
+  it("no matching recipes returns empty-result message (not an error)", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Pasta Carbonara" })] });
     const payload = await kh.callToolJson<SearchRecipesPayload>("search_recipes", { query: "sushi", limit: 20 });
     // No match is a valid empty success returning {items:[], total:0}, not an isError.
@@ -99,37 +97,37 @@ describe("search_recipes tool", () => {
     expect(payload.total).toBe(0);
   });
 
-  it("rating appears in search hit when greater than 0", async () => {
+  it("rating appears in search hit when greater than 0", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Chocolate Cake", rating: 5 })] });
     const payload = await kh.callToolJson<SearchRecipesPayload>("search_recipes", { query: "chocolate", limit: 20 });
     expect(payload.items[0]!.rating).toBe(5);
   });
 
-  it("rating is absent from search hit when 0", async () => {
+  it("rating is absent from search hit when 0", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Chocolate Cake", rating: 0 })] });
     const payload = await kh.callToolJson<SearchRecipesPayload>("search_recipes", { query: "chocolate", limit: 20 });
     expect(payload.items[0]!.rating).toBe(0);
   });
 
-  it("pinned marker appears in search hit when isPinned is true", async () => {
+  it("pinned marker appears in search hit when isPinned is true", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Chocolate Cake", isPinned: true })] });
     const payload = await kh.callToolJson<SearchRecipesPayload>("search_recipes", { query: "chocolate", limit: 20 });
     expect(payload.items[0]!.isPinned).toBe(true);
   });
 
-  it("pinned marker is absent from search hit when isPinned is false", async () => {
+  it("pinned marker is absent from search hit when isPinned is false", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Chocolate Cake", isPinned: false })] });
     const payload = await kh.callToolJson<SearchRecipesPayload>("search_recipes", { query: "chocolate", limit: 20 });
     expect(payload.items[0]!.isPinned).toBe(false);
   });
 
-  it("on-grocery-list marker appears in search hit when onGroceryList is true", async () => {
+  it("on-grocery-list marker appears in search hit when onGroceryList is true", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Chocolate Cake", onGroceryList: true })] });
     const payload = await kh.callToolJson<SearchRecipesPayload>("search_recipes", { query: "chocolate", limit: 20 });
     expect(payload.items[0]!.onGroceryList).toBe(true);
   });
 
-  it("on-grocery-list marker is absent from search hit when onGroceryList is false", async () => {
+  it("on-grocery-list marker is absent from search hit when onGroceryList is false", async ({ kh }) => {
     kh.seed({ recipes: [makeRecipe({ name: "Chocolate Cake", onGroceryList: false })] });
     const payload = await kh.callToolJson<SearchRecipesPayload>("search_recipes", { query: "chocolate", limit: 20 });
     expect(payload.items[0]!.onGroceryList).toBe(false);
@@ -140,7 +138,7 @@ describe("search_recipes tool", () => {
   // ---------------------------------------------------------------------------
 
   describe("ingredient filtering", () => {
-    it("mode=all returns only recipes containing all ingredients", async () => {
+    it("mode=all returns only recipes containing all ingredients", async ({ kh }) => {
       kh.seed({
         recipes: [
           makeRecipe({ name: "Pasta", ingredients: "pasta, tomato, garlic" }),
@@ -158,7 +156,7 @@ describe("search_recipes tool", () => {
       expect(text).not.toContain("Garlic Bread");
     });
 
-    it("mode=any returns recipes containing any ingredient", async () => {
+    it("mode=any returns recipes containing any ingredient", async ({ kh }) => {
       kh.seed({
         recipes: [
           makeRecipe({ name: "Pasta", ingredients: "pasta, tomato, garlic" }),
@@ -176,7 +174,7 @@ describe("search_recipes tool", () => {
       expect(text).not.toContain("Rice");
     });
 
-    it("explicit mode=all mirrors the default and excludes recipes with only one ingredient", async () => {
+    it("explicit mode=all mirrors the default and excludes recipes with only one ingredient", async ({ kh }) => {
       kh.seed({
         recipes: [
           makeRecipe({ name: "HasBoth", ingredients: "tomato, garlic" }),
@@ -192,7 +190,7 @@ describe("search_recipes tool", () => {
       expect(text).not.toContain("HasOne");
     });
 
-    it("no matching recipes returns empty-result message", async () => {
+    it("no matching recipes returns empty-result message", async ({ kh }) => {
       kh.seed({ recipes: [makeRecipe({ name: "Pasta", ingredients: "pasta, tomato" })] });
       const payload = await kh.callToolJson<SearchRecipesPayload>("search_recipes", {
         ingredients: ["sushi"],
@@ -204,7 +202,7 @@ describe("search_recipes tool", () => {
       expect(payload.total).toBe(0);
     });
 
-    it("limit caps ingredient-only results", async () => {
+    it("limit caps ingredient-only results", async ({ kh }) => {
       kh.seed({
         recipes: Array.from({ length: 25 }, (_, i) =>
           makeRecipe({ name: `Recipe ${String(i + 1)}`, ingredients: "tomato" }),
@@ -225,7 +223,7 @@ describe("search_recipes tool", () => {
   // ---------------------------------------------------------------------------
 
   describe("time filtering", () => {
-    it("maxTotal returns only recipes with totalTime at or below the constraint", async () => {
+    it("maxTotal returns only recipes with totalTime at or below the constraint", async ({ kh }) => {
       kh.seed({
         recipes: [
           makeRecipe({ name: "Quick", totalTime: "20 min" }),
@@ -239,7 +237,7 @@ describe("search_recipes tool", () => {
       expect(text).not.toContain("Slow");
     });
 
-    it("maxPrep returns only recipes with prepTime at or below the constraint", async () => {
+    it("maxPrep returns only recipes with prepTime at or below the constraint", async ({ kh }) => {
       kh.seed({
         recipes: [
           makeRecipe({ name: "QuickPrep", prepTime: "10 min" }),
@@ -251,7 +249,7 @@ describe("search_recipes tool", () => {
       expect(text).not.toContain("LongPrep");
     });
 
-    it("maxCook returns only recipes with cookTime at or below the constraint", async () => {
+    it("maxCook returns only recipes with cookTime at or below the constraint", async ({ kh }) => {
       kh.seed({
         recipes: [
           makeRecipe({ name: "QuickCook", cookTime: "15 min" }),
@@ -263,7 +261,7 @@ describe("search_recipes tool", () => {
       expect(text).not.toContain("SlowCook");
     });
 
-    it("time-only results are ordered by total time ascending", async () => {
+    it("time-only results are ordered by total time ascending", async ({ kh }) => {
       kh.seed({
         recipes: [
           makeRecipe({ name: "Slow", totalTime: "60 min" }),
@@ -276,7 +274,7 @@ describe("search_recipes tool", () => {
       expect(text.indexOf("Medium")).toBeLessThan(text.indexOf("Slow"));
     });
 
-    it("limit is applied after time filtering", async () => {
+    it("limit is applied after time filtering", async ({ kh }) => {
       kh.seed({
         recipes: Array.from({ length: 10 }, (_, i) =>
           makeRecipe({ name: `Recipe ${String(i + 1)}`, totalTime: "20 min" }),
@@ -287,7 +285,7 @@ describe("search_recipes tool", () => {
       expect(payload.total).toBe(10);
     });
 
-    it("no recipes matching time constraints returns empty-result message", async () => {
+    it("no recipes matching time constraints returns empty-result message", async ({ kh }) => {
       kh.seed({ recipes: [makeRecipe({ name: "Slow", totalTime: "4 hours" })] });
       const payload = await kh.callToolJson<SearchRecipesPayload>("search_recipes", {
         maxTotal: "10 minutes",
@@ -298,7 +296,7 @@ describe("search_recipes tool", () => {
       expect(payload.total).toBe(0);
     });
 
-    it("invalid duration string returns a user-friendly error (isError)", async () => {
+    it("invalid duration string returns a user-friendly error (isError)", async ({ kh }) => {
       kh.seed({ recipes: [makeRecipe({ name: "Quick", totalTime: "20 min" })] });
       const result = await kh.callTool("search_recipes", { maxTotal: "not a time", limit: 20 });
       // Unparseable input is a bad-input error (exempt from the SDK's output validation).
@@ -306,7 +304,7 @@ describe("search_recipes tool", () => {
       expect(getText(result).toLowerCase()).toContain("invalid");
     });
 
-    it("unparseable recipe time is kept but flagged 'Time unverified' (advisory)", async () => {
+    it("unparseable recipe time is kept but flagged 'Time unverified' (advisory)", async ({ kh }) => {
       kh.seed({
         recipes: [
           makeRecipe({ name: "CleanRecipe", totalTime: "20 min" }),
@@ -328,14 +326,14 @@ describe("search_recipes tool", () => {
       expect(vague!.totalTime).toBe("overnight");
     });
 
-    it("recipes whose times all parse carry no advisory flag", async () => {
+    it("recipes whose times all parse carry no advisory flag", async ({ kh }) => {
       kh.seed({ recipes: [makeRecipe({ name: "AllClean", totalTime: "20 min" })] });
       const text = await kh.callToolText("search_recipes", { maxTotal: "30 minutes", limit: 20 });
       expect(text).toContain("AllClean");
       expect(text).not.toContain("Time unverified");
     });
 
-    it("'+'-suffixed time ('5+ hours') parses and is correctly excluded", async () => {
+    it("'+'-suffixed time ('5+ hours') parses and is correctly excluded", async ({ kh }) => {
       kh.seed({
         recipes: [
           makeRecipe({ name: "QuickReal", totalTime: "20 min" }),
@@ -354,7 +352,7 @@ describe("search_recipes tool", () => {
   // ---------------------------------------------------------------------------
 
   describe("combined criteria — AND-intersection", () => {
-    it("query + ingredients AND-combine (recipe matching query but not ingredients is excluded)", async () => {
+    it("query + ingredients AND-combine (recipe matching query but not ingredients is excluded)", async ({ kh }) => {
       kh.seed({
         recipes: [
           makeRecipe({ name: "Pasta Aglio", ingredients: "pasta, garlic, olive oil" }),
@@ -373,7 +371,7 @@ describe("search_recipes tool", () => {
       expect(text).not.toContain("Garlic Bread");
     });
 
-    it("query + time AND-combine (slow match excluded even if query matches)", async () => {
+    it("query + time AND-combine (slow match excluded even if query matches)", async ({ kh }) => {
       kh.seed({
         recipes: [
           makeRecipe({ name: "Quick Soup", totalTime: "20 min" }),
@@ -385,7 +383,7 @@ describe("search_recipes tool", () => {
       expect(text).not.toContain("Slow Soup");
     });
 
-    it("ingredients + time AND-combine correctly", async () => {
+    it("ingredients + time AND-combine correctly", async ({ kh }) => {
       kh.seed({
         recipes: [
           // has chicken AND is quick → included
@@ -414,13 +412,13 @@ describe("search_recipes tool", () => {
 
   describe("at-least-one-criterion rule", () => {
     // The rule is enforced in the handler, not on the schema.
-    it("an all-empty call is rejected by the handler", async () => {
+    it("an all-empty call is rejected by the handler", async ({ kh }) => {
       kh.seed({ recipes: [makeRecipe({ name: "X" })] });
       const text = await kh.callToolText("search_recipes", {});
       expect(text).toContain("Provide at least one");
     });
 
-    it("empty query with no other criteria is rejected by the handler", async () => {
+    it("empty query with no other criteria is rejected by the handler", async ({ kh }) => {
       kh.seed({ recipes: [makeRecipe({ name: "X" })] });
       const text = await kh.callToolText("search_recipes", { query: "" });
       expect(text).toContain("Provide at least one");

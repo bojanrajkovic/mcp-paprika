@@ -1,5 +1,5 @@
 import { errAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { MealTypeState } from "../../meal-type/module.js";
 import type { MealType } from "../../meal-type/types.js";
@@ -7,16 +7,15 @@ import type { MealType } from "../../meal-type/types.js";
 import { makeMealType } from "../../../../test/domains/meal-type/__fixtures__/meal-types.js";
 import { makeMeal } from "../../../../test/domains/meal/__fixtures__/meals.js";
 import { makeMenu, makeMenuItem } from "../../../../test/domains/menu/__fixtures__/menus.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { type KernelHarness, kernelTest } from "../../../../test/support/kernel-harness.js";
+
+const it = kernelTest("meal-planner");
 
 describe("delete_meal_type tool", () => {
-  const kh = useKernelHarness("meal-planner");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  const mealTypeState = (): MealTypeState => kh.stateOf("meal-type") as MealTypeState;
+  const mealTypeState = (kh: KernelHarness): MealTypeState => kh.stateOf("meal-type") as MealTypeState;
 
   function seedBase(
+    kh: KernelHarness,
     mealType: MealType,
     extra?: { meals?: Parameters<typeof kh.seed>[0]["meals"]; menuItems?: Parameters<typeof kh.seed>[0]["menuItems"] },
   ): void {
@@ -29,20 +28,20 @@ describe("delete_meal_type tool", () => {
     });
   }
 
-  it("returns sync-not-ready before the catalogs are warm", async () => {
+  it("returns sync-not-ready before the catalogs are warm", async ({ kh }) => {
     const text = await kh.callToolText("delete_meal_type", { uid: "mt-x" });
     expect(text.toLowerCase()).toContain("not yet synced");
   });
 
-  it("returns not-found for an unknown UID", async () => {
-    seedBase(makeMealType({ name: "Brunch" }));
+  it("returns not-found for an unknown UID", async ({ kh }) => {
+    seedBase(kh, makeMealType({ name: "Brunch" }));
     const text = await kh.callToolText("delete_meal_type", { uid: "nope" });
     expect(text).toContain('No meal type found with UID "nope"');
   });
 
-  it("deletes an unreferenced type with no impact note", async () => {
+  it("deletes an unreferenced type with no impact note", async ({ kh }) => {
     const brunch = makeMealType({ name: "Brunch", originalType: null });
-    seedBase(brunch);
+    seedBase(kh, brunch);
 
     const text = await kh.callToolText("delete_meal_type", { uid: brunch.uid });
 
@@ -51,12 +50,12 @@ describe("delete_meal_type tool", () => {
     expect(saveMealTypes).toHaveBeenCalledOnce();
     const saved = saveMealTypes.mock.calls[0]![0] as ReadonlyArray<MealType>;
     expect(saved[0]).toMatchObject({ uid: brunch.uid, deleted: true });
-    expect(mealTypeState().store.get(brunch.uid)).toBeUndefined();
+    expect(mealTypeState(kh).store.get(brunch.uid)).toBeUndefined();
   });
 
-  it("declining the confirm cancels without writing", async () => {
+  it("declining the confirm cancels without writing", async ({ kh }) => {
     const brunch = makeMealType({ name: "Brunch", originalType: null });
-    seedBase(brunch);
+    seedBase(kh, brunch);
     kh.setElicitResponder(() => ({ action: "decline" }));
 
     const text = await kh.callToolText("delete_meal_type", { uid: brunch.uid });
@@ -65,10 +64,10 @@ describe("delete_meal_type tool", () => {
     expect(kh.client().saveMealTypes).not.toHaveBeenCalled();
   });
 
-  it("warns-and-proceeds over meal and menu-item references on a custom type", async () => {
+  it("warns-and-proceeds over meal and menu-item references on a custom type", async ({ kh }) => {
     const brunch = makeMealType({ name: "Brunch", originalType: null });
     const menu = makeMenu();
-    seedBase(brunch, {
+    seedBase(kh, brunch, {
       meals: [makeMeal({ typeUid: brunch.uid }), makeMeal({ typeUid: brunch.uid })],
       menuItems: [makeMenuItem({ menuUid: menu.uid, typeUid: brunch.uid })],
     });
@@ -77,24 +76,24 @@ describe("delete_meal_type tool", () => {
 
     expect(text).toContain('Deleted meal type "Brunch".');
     expect(text).toContain("2 meals and 1 menu item referenced it");
-    expect(mealTypeState().store.get(brunch.uid)).toBeUndefined();
+    expect(mealTypeState(kh).store.get(brunch.uid)).toBeUndefined();
   });
 
-  it("refuses to delete a built-in type — {builtin} resolution cannot be restored", async () => {
+  it("refuses to delete a built-in type — {builtin} resolution cannot be restored", async ({ kh }) => {
     const dinner = makeMealType({ name: "Dinner", originalType: 2 });
-    seedBase(dinner);
+    seedBase(kh, dinner);
 
     const text = await kh.callToolText("delete_meal_type", { uid: dinner.uid });
 
     expect(text).toContain('Cannot delete "Dinner"');
     expect(text).toContain("built-in");
     expect(kh.client().saveMealTypes).not.toHaveBeenCalled();
-    expect(mealTypeState().store.get(dinner.uid)).toBeDefined();
+    expect(mealTypeState(kh).store.get(dinner.uid)).toBeDefined();
   });
 
-  it("surfaces a save failure and keeps the type", async () => {
+  it("surfaces a save failure and keeps the type", async ({ kh }) => {
     const brunch = makeMealType({ name: "Brunch", originalType: null });
-    seedBase(brunch);
+    seedBase(kh, brunch);
     vi.mocked(kh.client().saveMealTypes).mockReturnValue(
       errAsync({ kind: "http", status: 500, message: "boom" } as never),
     );
@@ -102,6 +101,6 @@ describe("delete_meal_type tool", () => {
     const text = await kh.callToolText("delete_meal_type", { uid: brunch.uid });
 
     expect(text).toContain('Failed to delete meal type "Brunch"');
-    expect(mealTypeState().store.get(brunch.uid)).toBeDefined();
+    expect(mealTypeState(kh).store.get(brunch.uid)).toBeDefined();
   });
 });

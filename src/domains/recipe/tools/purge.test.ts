@@ -1,13 +1,15 @@
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { RecipeUid } from "../ids.js";
 import type { RecipeState } from "../module.js";
 
 import { makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
 import { PaprikaAPIError } from "../../../paprika/errors.js";
+
+const it = kernelTest<RecipeState>("recipe");
 
 // purge_recipe fetches authoritative state via client.getRecipe (NOT the local
 // store, which can lag app-side trash actions). The store only needs hasSynced so
@@ -16,12 +18,8 @@ import { PaprikaAPIError } from "../../../paprika/errors.js";
 const notFound = (uid: string): PaprikaAPIError => new PaprikaAPIError("Not found", 404, `/api/v2/sync/recipe/${uid}/`);
 
 describe("purge_recipe tool", () => {
-  const kh = useKernelHarness<RecipeState>("recipe");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
   describe("permanently deletes a trashed recipe (authoritative lookup)", () => {
-    it("trashed recipe hard-deleted with confirmation", async () => {
+    it("trashed recipe hard-deleted with confirmation", async ({ kh }) => {
       const trashed = makeRecipe({ name: "Old Soup", inTrash: true });
       const tombstone = { ...trashed, inTrash: true, deleted: true };
       vi.mocked(kh.client().getRecipe).mockReturnValue(okAsync(trashed));
@@ -36,7 +34,7 @@ describe("purge_recipe tool", () => {
       expect(text.toLowerCase()).toContain("permanently deleted");
     });
 
-    it("saveRecipe sent with both in_trash and deleted true", async () => {
+    it("saveRecipe sent with both in_trash and deleted true", async ({ kh }) => {
       const trashed = makeRecipe({ name: "Old Soup", inTrash: true });
       vi.mocked(kh.client().getRecipe).mockReturnValue(okAsync(trashed));
       vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync({ ...trashed, inTrash: true, deleted: true }));
@@ -48,7 +46,7 @@ describe("purge_recipe tool", () => {
       expect(kh.client().notifySync).toHaveBeenCalledOnce();
     });
 
-    it("commit removes recipe from store", async () => {
+    it("commit removes recipe from store", async ({ kh }) => {
       const trashed = makeRecipe({ name: "Old Soup", inTrash: true });
       vi.mocked(kh.client().getRecipe).mockReturnValue(okAsync(trashed));
       vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync({ ...trashed, inTrash: true, deleted: true }));
@@ -60,7 +58,7 @@ describe("purge_recipe tool", () => {
       expect(kh.state().recipe.store.get(trashed.uid)).toBeUndefined();
     });
 
-    it("deletes a recipe trashed app-side that the local store would miss", async () => {
+    it("deletes a recipe trashed app-side that the local store would miss", async ({ kh }) => {
       // The local store has NO knowledge of this UID (trashed in the app, not yet
       // synced), but the authoritative getRecipe returns it with inTrash:true —
       // so it still deletes.
@@ -75,7 +73,7 @@ describe("purge_recipe tool", () => {
       expect(kh.client().saveRecipe).toHaveBeenCalledOnce();
     });
 
-    it("declining the confirm cancels without writing", async () => {
+    it("declining the confirm cancels without writing", async ({ kh }) => {
       const trashed = makeRecipe({ name: "Old Soup", inTrash: true });
       vi.mocked(kh.client().getRecipe).mockReturnValue(okAsync(trashed));
       kh.seed({ recipes: [makeRecipe({ name: "Keeper" })] }); // flips hasSynced
@@ -90,7 +88,7 @@ describe("purge_recipe tool", () => {
   });
 
   describe("guards against destroying live recipes", () => {
-    it("a live (non-trashed) recipe is refused with a trash_recipe-first hint", async () => {
+    it("a live (non-trashed) recipe is refused with a trash_recipe-first hint", async ({ kh }) => {
       const live = makeRecipe({ name: "Dinner Tonight", inTrash: false });
       vi.mocked(kh.client().getRecipe).mockReturnValue(okAsync(live));
       kh.seed({ recipes: [live] }); // store agrees it's live
@@ -103,7 +101,7 @@ describe("purge_recipe tool", () => {
       expect(kh.client().saveRecipe).not.toHaveBeenCalled();
     });
 
-    it("404 from getRecipe returns a not-found / already-deleted message", async () => {
+    it("404 from getRecipe returns a not-found / already-deleted message", async ({ kh }) => {
       vi.mocked(kh.client().getRecipe).mockReturnValue(errAsync(notFound("nonexistent-uid")));
       kh.seed({ recipes: [makeRecipe({ name: "Keeper" })] }); // flips hasSynced
 
@@ -114,7 +112,7 @@ describe("purge_recipe tool", () => {
       expect(kh.client().saveRecipe).not.toHaveBeenCalled();
     });
 
-    it("idempotent — a second purge_recipe on the same UID reports already-deleted", async () => {
+    it("idempotent — a second purge_recipe on the same UID reports already-deleted", async ({ kh }) => {
       const trashed = makeRecipe({ name: "Old Soup", inTrash: true });
       // First lookup returns the trashed recipe; after it's purged, the second lookup 404s.
       vi.mocked(kh.client().getRecipe)
@@ -132,7 +130,7 @@ describe("purge_recipe tool", () => {
   });
 
   describe("failure handling", () => {
-    it("saveRecipe errs — error surfaced, no false 'deleted'", async () => {
+    it("saveRecipe errs — error surfaced, no false 'deleted'", async ({ kh }) => {
       const trashed = makeRecipe({ name: "Old Soup", inTrash: true });
       vi.mocked(kh.client().getRecipe).mockReturnValue(okAsync(trashed));
       vi.mocked(kh.client().saveRecipe).mockReturnValue(errAsync(new Error("API timeout")));
@@ -147,7 +145,7 @@ describe("purge_recipe tool", () => {
       // (trashed was not in the seeded store anyway, but the guard still holds.)
     });
 
-    it("a transient (non-404) lookup error does NOT masquerade as already-deleted", async () => {
+    it("a transient (non-404) lookup error does NOT masquerade as already-deleted", async ({ kh }) => {
       vi.mocked(kh.client().getRecipe).mockReturnValue(
         errAsync(new PaprikaAPIError("Server error", 503, "/api/v2/sync/recipe/x/")),
       );
@@ -163,7 +161,7 @@ describe("purge_recipe tool", () => {
   });
 
   describe("cold-start guard", () => {
-    it("store not yet synced returns the cold-start message without fetching", async () => {
+    it("store not yet synced returns the cold-start message without fetching", async ({ kh }) => {
       // store never seeded — hasSynced false
       const result = await kh.callTool("purge_recipe", { uid: "any-uid" });
       const text = getText(result);
@@ -174,7 +172,7 @@ describe("purge_recipe tool", () => {
   });
 
   describe("read-path reconcile to authoritative state (canonical pull)", () => {
-    it("not-in-trash heals a stale local copy still marked trashed", async () => {
+    it("not-in-trash heals a stale local copy still marked trashed", async ({ kh }) => {
       // The store lags: it holds the recipe as inTrash:true, but Paprika says it's live
       // (restored in the app). purge refuses (it's not trashed) AND aligns local to the
       // authoritative truth — same hash, only inTrash differs — without a Paprika write.
@@ -193,7 +191,7 @@ describe("purge_recipe tool", () => {
       expect(kh.state().recipe.store.get(uid)?.inTrash).toBe(false);
     });
 
-    it("404 drops a stale local phantom the store still held", async () => {
+    it("404 drops a stale local phantom the store still held", async ({ kh }) => {
       // Purged elsewhere (or never synced as deleted): the store still lists it, but
       // getRecipe 404s. Reconcile removes it so a later read/search can't serve a phantom.
       const uid = "recipe-phantom-purge" as RecipeUid;

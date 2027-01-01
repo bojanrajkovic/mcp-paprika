@@ -1,5 +1,5 @@
 import { okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { MealTypeUid } from "../../meal-type/ids.js";
 import type { RecipeUid } from "../../recipe/ids.js";
@@ -10,9 +10,11 @@ import type { Meal } from "../types.js";
 import { makeMealType } from "../../../../test/domains/meal-type/__fixtures__/meal-types.js";
 import { makeMeal } from "../../../../test/domains/meal/__fixtures__/meals.js";
 import { makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
 import { rescheduleMealInputSchema } from "./reschedule-meal.js";
+
+const it = kernelTest<MealState>("meal");
 
 const BREAKFAST_UID = "breakfast-uid" as MealTypeUid;
 const LUNCH_UID = "lunch-uid" as MealTypeUid;
@@ -31,11 +33,9 @@ function makeBuiltins() {
 }
 
 describe("reschedule_meal tool", () => {
-  const kh = useKernelHarness<MealState>("meal");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("moves a meal to a new (empty) date — date updated, orderFlag reset to the destination's start", async () => {
+  it("moves a meal to a new (empty) date — date updated, orderFlag reset to the destination's start", async ({
+    kh,
+  }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     const original = makeMeal({
       uid: TEST_MEAL_UID,
@@ -68,7 +68,7 @@ describe("reschedule_meal tool", () => {
     expect(structured.date).toBe("2026-06-15");
   });
 
-  it("moving onto a populated date — orderFlag becomes the destination date's max+1 (per-date)", async () => {
+  it("moving onto a populated date — orderFlag becomes the destination date's max+1 (per-date)", async ({ kh }) => {
     // order_flag sequences per DATE: the moved meal must not collide with a meal
     // already holding flag 0 on the destination date.
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
@@ -103,7 +103,7 @@ describe("reschedule_meal tool", () => {
     expect(payload[0]?.orderFlag).toBe(1);
   });
 
-  it("same date + type co-change — POSTs with the type applied and orderFlag preserved", async () => {
+  it("same date + type co-change — POSTs with the type applied and orderFlag preserved", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     const original = makeMeal({
       uid: TEST_MEAL_UID,
@@ -126,7 +126,7 @@ describe("reschedule_meal tool", () => {
     expect(kh.client().saveMeals).toHaveBeenCalledOnce();
   });
 
-  it("same date + no type change — idempotent no-op (no POST or notifySync)", async () => {
+  it("same date + no type change — idempotent no-op (no POST or notifySync)", async ({ kh }) => {
     const original = makeMeal({
       uid: TEST_MEAL_UID,
       typeUid: DINNER_UID,
@@ -153,7 +153,7 @@ describe("reschedule_meal tool", () => {
     expect(structured.name).toBe("Taco Tuesday");
   });
 
-  it("reports a not-found UID without saving", async () => {
+  it("reports a not-found UID without saving", async ({ kh }) => {
     kh.seed({
       mealTypes: makeBuiltins(),
       recipes: [makeRecipe({ uid: TACOS_UID, name: "Tacos" })],
@@ -171,7 +171,7 @@ describe("reschedule_meal tool", () => {
     expect(kh.client().saveMeals).not.toHaveBeenCalled();
   });
 
-  it("rejects an unparseable date without saving", async () => {
+  it("rejects an unparseable date without saving", async ({ kh }) => {
     kh.seed({
       mealTypes: makeBuiltins(),
       recipes: [makeRecipe({ uid: TACOS_UID, name: "Tacos" })],
@@ -201,11 +201,7 @@ describe("reschedule_meal tool", () => {
 });
 
 describe("reschedule_meal — meal-type auto-create no-orphan", () => {
-  const kh = useKernelHarness<MealState>("meal");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it("a rejected reschedule (bad date) with a new type {name} creates NO type", async () => {
+  it("a rejected reschedule (bad date) with a new type {name} creates NO type", async ({ kh }) => {
     vi.mocked(kh.client().saveMeals).mockImplementation((items) => okAsync([...items]));
     vi.mocked(kh.client().saveMealType).mockImplementation((mt) => okAsync(mt));
     kh.seed({

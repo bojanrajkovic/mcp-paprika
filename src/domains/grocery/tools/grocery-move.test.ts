@@ -1,5 +1,5 @@
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import type { PantryItemUid } from "../../pantry/ids.js";
 import type { GroceryItemUid, GroceryListUid } from "../ids.js";
@@ -7,18 +7,16 @@ import type { GroceryState } from "../module.js";
 
 import { makeGroceryItem } from "../../../../test/domains/grocery/__fixtures__/grocery-items.js";
 import { makeGroceryList } from "../../../../test/domains/grocery/__fixtures__/grocery-lists.js";
-import { useKernelHarness } from "../../../../test/support/kernel-harness.js";
+import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getJson, getText } from "../../../../test/support/tool-test-utils.js";
 import { NO_AISLE_UID } from "../../aisle/ids.js";
+
+const it = kernelTest<GroceryState>("grocery");
 
 const WEEKLY_LIST = makeGroceryList({ uid: "LIST-1" as GroceryListUid, name: "Weekly" });
 
 describe("move_grocery_items_to_pantry tool", () => {
-  const kh = useKernelHarness<GroceryState>("grocery");
-  beforeEach(kh.setup);
-  afterEach(kh.teardown);
-
-  it.each([
+  it.for([
     { answer: "decline", respond: () => ({ action: "decline" as const }), text: "still on the grocery list" },
     {
       answer: "no answer",
@@ -27,7 +25,7 @@ describe("move_grocery_items_to_pantry tool", () => {
       },
       text: "nothing was changed",
     },
-  ])("leaves the item on the grocery list and says why ($answer)", async ({ respond, text }) => {
+  ])("leaves the item on the grocery list and says why ($answer)", async ({ respond, text }, { kh }) => {
     const item = makeGroceryItem({
       uid: "ITEM-1" as GroceryItemUid,
       ingredient: "Apples",
@@ -48,7 +46,9 @@ describe("move_grocery_items_to_pantry tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("moves the latest copy of an item, and skips an item that was deleted while the question was open", async () => {
+  it("moves the latest copy of an item, and skips an item that was deleted while the question was open", async ({
+    kh,
+  }) => {
     const renamed = makeGroceryItem({ uid: "ITEM-1" as GroceryItemUid, ingredient: "Apples", listUid: "LIST-1" });
     const gone = makeGroceryItem({ uid: "ITEM-2" as GroceryItemUid, ingredient: "Milk", listUid: "LIST-1" });
     kh.seed({ pantry: [], groceryLists: [WEEKLY_LIST], groceryItems: [renamed, gone] });
@@ -69,7 +69,7 @@ describe("move_grocery_items_to_pantry tool", () => {
     ]);
   });
 
-  it("returns without saving when every item was deleted while the question was open", async () => {
+  it("returns without saving when every item was deleted while the question was open", async ({ kh }) => {
     const item = makeGroceryItem({ uid: "ITEM-1" as GroceryItemUid, listUid: "LIST-1" });
     kh.seed({ pantry: [], groceryLists: [WEEKLY_LIST], groceryItems: [item] });
     kh.setElicitResponder(() => {
@@ -86,7 +86,7 @@ describe("move_grocery_items_to_pantry tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("single UID creates pantry item then deletes grocery item", async () => {
+  it("single UID creates pantry item then deletes grocery item", async ({ kh }) => {
     const item = makeGroceryItem({
       uid: "ITEM-1" as GroceryItemUid,
       ingredient: "Apples",
@@ -179,7 +179,7 @@ describe("move_grocery_items_to_pantry tool", () => {
     expect(structured.items[0]!.ingredient).toBe("Apples");
   });
 
-  it("batch of 3 UIDs calls savePantryItems once then saveGroceryItems once (create-first)", async () => {
+  it("batch of 3 UIDs calls savePantryItems once then saveGroceryItems once (create-first)", async ({ kh }) => {
     const items = [
       makeGroceryItem({ uid: "BATCH-1" as GroceryItemUid, ingredient: "Apples", listUid: "LIST-1" }),
       makeGroceryItem({ uid: "BATCH-2" as GroceryItemUid, ingredient: "Milk", listUid: "LIST-1" }),
@@ -239,7 +239,7 @@ describe("move_grocery_items_to_pantry tool", () => {
     expect(grocerySelf.items.store.get("BATCH-3" as GroceryItemUid)).toBeUndefined();
   });
 
-  it("already-deleted UID returns already-deleted without calling saves", async () => {
+  it("already-deleted UID returns already-deleted without calling saves", async ({ kh }) => {
     const item = makeGroceryItem({ uid: "TOMB-1" as GroceryItemUid, ingredient: "Milk" });
     kh.seed({ pantry: [], groceryLists: [WEEKLY_LIST], groceryItems: [item] });
     // Remove the item from the store after seeding
@@ -256,7 +256,7 @@ describe("move_grocery_items_to_pantry tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("partial failure returns structured message with created pantry UIDs", async () => {
+  it("partial failure returns structured message with created pantry UIDs", async ({ kh }) => {
     const item = makeGroceryItem({
       uid: "PFAIL-1" as GroceryItemUid,
       ingredient: "Butter",
@@ -311,7 +311,7 @@ describe("move_grocery_items_to_pantry tool", () => {
     expect(structured.items.map((i) => i.uid)).toEqual(["PANTRY-UID-PFAIL"]);
   });
 
-  it("pantry-not-synced guard returns pantry sync message", async () => {
+  it("pantry-not-synced guard returns pantry sync message", async ({ kh }) => {
     // grocery stores synced, pantry omitted → hasSynced false
     kh.seed({ groceryLists: [WEEKLY_LIST], groceryItems: [] });
 
@@ -323,7 +323,7 @@ describe("move_grocery_items_to_pantry tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("grocery-not-synced guard returns grocery sync message", async () => {
+  it("grocery-not-synced guard returns grocery sync message", async ({ kh }) => {
     // pantry synced, grocery omitted → groceryStartGuard fires
     kh.seed({ pantry: [] });
 
@@ -335,7 +335,7 @@ describe("move_grocery_items_to_pantry tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("unknown UID returns not-found message without touching saves", async () => {
+  it("unknown UID returns not-found message without touching saves", async ({ kh }) => {
     kh.seed({ pantry: [], groceryLists: [WEEKLY_LIST], groceryItems: [] });
 
     const result = await kh.callTool("move_grocery_items_to_pantry", { uids: ["NEVER-EXISTED"] });
@@ -349,7 +349,7 @@ describe("move_grocery_items_to_pantry tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
-  it("duplicate UIDs are deduplicated — only one pantry item created per unique UID", async () => {
+  it("duplicate UIDs are deduplicated — only one pantry item created per unique UID", async ({ kh }) => {
     const item = makeGroceryItem({
       uid: "DUP-1" as GroceryItemUid,
       ingredient: "Butter",
@@ -388,7 +388,7 @@ describe("move_grocery_items_to_pantry tool", () => {
     expect(savedGrocery).toHaveLength(1);
   });
 
-  it("pantry-create failure returns structured error without deleting grocery items", async () => {
+  it("pantry-create failure returns structured error without deleting grocery items", async ({ kh }) => {
     const item = makeGroceryItem({
       uid: "PFAIL-3" as GroceryItemUid,
       ingredient: "Chicken",
@@ -412,7 +412,7 @@ describe("move_grocery_items_to_pantry tool", () => {
     expect(kh.state().items.store.get("PFAIL-3" as GroceryItemUid)).toBeDefined();
   });
 
-  it("partial failure message includes the pantry UIDs returned by savePantryItems", async () => {
+  it("partial failure message includes the pantry UIDs returned by savePantryItems", async ({ kh }) => {
     const item = makeGroceryItem({
       uid: "PFAIL-2" as GroceryItemUid,
       ingredient: "Cheese",
