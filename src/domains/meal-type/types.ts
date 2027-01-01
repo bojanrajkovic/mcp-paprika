@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { DiskCacheDescriptor } from "../../cache/disk-cache.js";
 
+import { makeSchemaEquals } from "../../entity/index.js";
 import { MealTypeUidSchema } from "./ids.js";
 
 // MealTypeStoredSchema — validates camelCase JSON read back from disk. No transform.
@@ -34,6 +35,9 @@ export const mealTypeDiskDescriptor: DiskCacheDescriptor<MealType> = {
   parse: (raw) => MealTypeStoredSchema.parse(raw),
   getKey: (mt) => mt.uid,
 };
+
+// Compares every stored field except `deleted`.
+export const mealTypesEqual = makeSchemaEquals(MealTypeStoredSchema);
 
 // MealTypeSchema — accepts snake_case wire format, transforms to camelCase MealType.
 export const MealTypeSchema = z

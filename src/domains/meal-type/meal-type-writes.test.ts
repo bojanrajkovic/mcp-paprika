@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Infra } from "../../kernel/registry.js";
 import type { MealTypeApi } from "./api.js";
 import type { MealTypeUid } from "./ids.js";
-import type { MealTypeState } from "./module.js";
+import type { MealTypeState, MealTypeWrites } from "./module.js";
 import type { MealType } from "./types.js";
 
 import { makeMealType } from "../../../test/domains/meal-type/__fixtures__/meal-types.js";
@@ -31,6 +31,7 @@ describe("meal-type ensureMealType + pending-write reconcile", () => {
   let infra: Infra;
   let state: MealTypeState;
   let api: MealTypeApi;
+  let writes: MealTypeWrites;
   const listMealTypes = vi.fn();
   const saveMealType = vi.fn();
   const notifySync = vi.fn();
@@ -46,6 +47,7 @@ describe("meal-type ensureMealType + pending-write reconcile", () => {
     const built = await mod.build(infra, {});
     state = built.state as MealTypeState;
     api = built.api as MealTypeApi;
+    writes = built.writes as MealTypeWrites;
   });
 
   afterEach(async () => {
@@ -118,6 +120,32 @@ describe("meal-type ensureMealType + pending-write reconcile", () => {
     await mealTypeSync(state).reconcile({ state, deps: {}, infra });
     expect(state.store.resolveByName("Brunch")?.uid).toBe(created.uid);
     expect(state.store.isPendingUpsert(created.uid)).toBe(false); // cleared
+  });
+
+  it("keeps a deleted type out of the store and cache while Paprika's list still has it", async () => {
+    const [kept, deleted] = builtins() as [MealType, MealType];
+    state.store.load([kept, deleted]);
+    listMealTypes.mockReturnValue(okAsync([kept, deleted]));
+    (await api.deleteMealType(deleted.uid))._unsafeUnwrap();
+
+    (await mealTypeSync(state).reconcile({ state, deps: {}, infra }))._unsafeUnwrap();
+
+    expect(state.store.getAll()).toEqual([kept]);
+    expect((await state.cache.getAll())._unsafeUnwrap()).toEqual([kept]);
+  });
+
+  it("keeps a renamed type's new name when Paprika returns the old name twice", async () => {
+    const [old] = builtins() as [MealType];
+    const renamed = { ...old, name: "Brunch" };
+    state.store.load([old]);
+    listMealTypes.mockReturnValue(okAsync([old]));
+    (await writes.commitMealTypes([renamed]))._unsafeUnwrap();
+
+    for (let i = 0; i < 2; i++) {
+      (await mealTypeSync(state).reconcile({ state, deps: {}, infra }))._unsafeUnwrap();
+    }
+
+    expect(state.store.getAll()).toEqual([renamed]);
   });
 
   describe("resolveOrCreate (contract method)", () => {
