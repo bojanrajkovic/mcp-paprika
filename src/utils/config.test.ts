@@ -655,6 +655,40 @@ describe("Configuration loading", () => {
         );
       });
 
+      describe("MCP_OIDC_SCOPES", () => {
+        beforeEach(() => {
+          process.env["PAPRIKA_EMAIL"] = "user@test.com";
+          process.env["PAPRIKA_PASSWORD"] = "secret";
+          process.env["MCP_TRANSPORT"] = "http";
+          process.env["MCP_PUBLIC_URL"] = "https://m.example.com";
+          process.env["MCP_OIDC_PRESET"] = "google";
+          process.env["MCP_OIDC_CLIENT_ID"] = "client123";
+          process.env["MCP_OIDC_CLIENT_SECRET"] = "secret456";
+          process.env["MCP_ALLOWED_EMAILS"] = "alice@example.com";
+        });
+
+        it.each([
+          {
+            result: "adds openid to a list without it",
+            value: "email,profile",
+            scopes: ["openid", "email", "profile"],
+          },
+          {
+            result: "includes openid once when the list already has it",
+            value: "email,openid",
+            scopes: ["openid", "email"],
+          },
+          { result: "accepts a space-separated list", value: "email openid", scopes: ["openid", "email"] },
+          { result: "leaves an empty list empty, so the default scopes apply", value: "", scopes: [] },
+        ])("$result", ({ value, scopes }) => {
+          process.env["MCP_OIDC_SCOPES"] = value;
+          loadConfig(tempDir).match(
+            (config) => expect(config.oauth?.scopes).toEqual(scopes),
+            (error) => expect.fail(`expected Ok, got Err: ${error.reason}`),
+          );
+        });
+      });
+
       describe("MCP_CLIENT_IP_HEADER", () => {
         beforeEach(() => {
           process.env["PAPRIKA_EMAIL"] = "user@test.com";
