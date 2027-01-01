@@ -1,12 +1,9 @@
-import { Writable } from "node:stream";
 import { gunzipSync } from "node:zlib";
 
 import { BrokenCircuitError } from "cockatiel";
 import { delay, http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { ResultAsync } from "neverthrow";
-import pino from "pino";
-import type { Logger } from "pino";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 
@@ -42,7 +39,7 @@ import { PantryItemUidSchema } from "../domains/pantry/ids.js";
 import { CategoryUidSchema, RecipeUidSchema } from "../domains/recipe/ids.js";
 import { RecipeSchema } from "../domains/recipe/types.js";
 import { CircuitOpenError } from "../utils/errors.js";
-import { REDACT_PATHS, toMessage } from "../utils/log.js";
+import { toMessage } from "../utils/log.js";
 import { PaprikaClient } from "./client.js";
 import { PaprikaAPIError, PaprikaAuthError, PaprikaError } from "./errors.js";
 import { computeRecipeHash } from "./recipe-hash.js";
@@ -1663,33 +1660,14 @@ describe("PaprikaClient", () => {
   describe("no token leaks in captured log records", () => {
     it("captured records from a failing request contain no bearer token values", async () => {
       const secretToken = "supersecret-bearer-token-xyz-unique";
-      const records: Array<Record<string, unknown>> = [];
-      const captureStream = new Writable({
-        write(chunk: Buffer, _enc: BufferEncoding, cb: () => void) {
-          records.push(JSON.parse(chunk.toString("utf8")) as Record<string, unknown>);
-          cb();
-        },
-      });
-      // Use a logger with redact config matching createLogger's REDACT_PATHS
-      const redactLog = pino(
-        {
-          level: "trace",
-          redact: {
-            paths: REDACT_PATHS as Array<string>,
-            censor: "[Redacted]",
-          },
-        },
-        captureStream,
-      ) as Logger;
-
+      const { log, records } = makePinoCapture();
       server.use(
         http.get(`${API_BASE}/recipes/`, () => {
           return HttpResponse.json({}, { status: 400 });
         }),
       );
 
-      // Build a client with the redact-enabled logger
-      const client = new PaprikaClient("test@example.com", secretToken, redactLog);
+      const client = new PaprikaClient("test@example.com", secretToken, log);
       // Authenticate so the token is set (but since auth URL is not stubbed, it will fail)
       // Instead, directly make a request — the token is set as password, not auth token yet.
       // Just verify that no field in any record contains the secret token.
@@ -1698,35 +1676,6 @@ describe("PaprikaClient", () => {
       // Serialize all records to string and verify no leak
       const allRecordsAsJson = JSON.stringify(records);
       expect(allRecordsAsJson).not.toContain(secretToken);
-    });
-
-    it("pino redact censors authorization header when logged directly", () => {
-      const records: Array<Record<string, unknown>> = [];
-      const captureStream = new Writable({
-        write(chunk: Buffer, _enc: BufferEncoding, cb: () => void) {
-          records.push(JSON.parse(chunk.toString("utf8")) as Record<string, unknown>);
-          cb();
-        },
-      });
-      const redactLog = pino(
-        {
-          level: "trace",
-          redact: {
-            paths: REDACT_PATHS as Array<string>,
-            censor: "[Redacted]",
-          },
-        },
-        captureStream,
-      ) as Logger;
-
-      // Log a payload with an authorization header directly to the test logger
-      redactLog.warn({ headers: { authorization: "Bearer super-secret-token" } }, "test-redact-check");
-
-      expect(records).toHaveLength(1);
-      const record = records[0]!;
-      const headers = record["headers"] as Record<string, unknown>;
-      expect(headers["authorization"]).toBe("[Redacted]");
-      expect(JSON.stringify(record)).not.toContain("super-secret-token");
     });
   });
 

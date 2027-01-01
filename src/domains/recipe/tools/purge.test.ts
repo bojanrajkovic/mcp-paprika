@@ -48,7 +48,7 @@ describe("purge_recipe tool", () => {
       expect(kh.client().notifySync).toHaveBeenCalledOnce();
     });
 
-    it("commit removes recipe from store and notifies clients (Content entity)", async () => {
+    it("commit removes recipe from store", async () => {
       const trashed = makeRecipe({ name: "Old Soup", inTrash: true });
       vi.mocked(kh.client().getRecipe).mockReturnValue(okAsync(trashed));
       vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync({ ...trashed, inTrash: true, deleted: true }));

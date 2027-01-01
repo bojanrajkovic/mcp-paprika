@@ -201,7 +201,7 @@ Before the full capture, verify the pipeline works:
 
 2. **Filter** to relevant endpoints (drop `/sync/status/` and `/sync/notify/` noise)
 
-3. **Sanitize credentials.** Strip these fields (from `src/utils/log.ts` REDACT_PATHS):
+3. **Sanitize credentials.** Strip these fields:
    - `authorization` headers → `[REDACTED]`
    - JWT tokens (pattern: `eyJ...`) → `[REDACTED_JWT]`
    - Email addresses → `[REDACTED_EMAIL]`

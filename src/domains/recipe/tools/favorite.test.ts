@@ -37,7 +37,7 @@ describe("favorite_recipe tool", () => {
     expect(kh.client().notifySync).toHaveBeenCalledOnce();
   });
 
-  it("commits the updated recipe to the store and notifies (Content entity)", async () => {
+  it("commits the updated recipe to the store", async () => {
     const recipe = makeRecipe({ onFavorites: false });
     const updated = makeRecipe({ uid: recipe.uid, onFavorites: true });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));
@@ -129,7 +129,7 @@ describe("unfavorite_recipe tool", () => {
     expect(kh.client().notifySync).toHaveBeenCalledOnce();
   });
 
-  it("commits the updated recipe to the store and notifies (Content entity)", async () => {
+  it("commits the updated recipe to the store", async () => {
     const recipe = makeRecipe({ onFavorites: true });
     const updated = makeRecipe({ uid: recipe.uid, onFavorites: false });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));

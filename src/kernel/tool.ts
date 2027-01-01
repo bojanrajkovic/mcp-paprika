@@ -162,15 +162,14 @@ const MAX_LOGGED_STRING = 256;
  * shapes are rewritten:
  * - **URL-shaped strings** are stripped to protocol + host + path with the
  *   query replaced by a marker: credentials embed INSIDE url strings (userinfo
- *   `user:pass@host`, presigned-URL signatures in the query), where the
- *   key-name-based `REDACT_PATHS` cannot see, and a short signed URL would
- *   sail under the length gate.
+ *   `user:pass@host`, presigned-URL signatures in the query). The length limit
+ *   below doesn't shorten a short signed URL, so the log would include its
+ *   signature.
  * - **Oversized strings** (past {@link MAX_LOGGED_STRING}) become a length
  *   marker — a ~13 MB base64 image or a full recipe's directions is payload,
  *   not correlation data.
- * Sensitive key NAMES (`generation_token`, `token`, …) are the root logger's
- * job — `REDACT_PATHS` in `utils/log.ts` censors them on every log site, not
- * just this one.
+ *
+ * The root logger in `utils/log.ts` hides `generation_token`.
  */
 function loggableArgs(value: unknown): unknown {
   if (typeof value === "string") return loggableString(value);
@@ -307,9 +306,8 @@ export function defineTool<
         log.info({ tool: spec.name }, "tool invoked");
         // Args ride a separate debug line: per-call correlation (which UID, which
         // list) is recoverable by raising the level, without putting recipe-sized
-        // payloads in info logs. Size-bounded (oversized strings become length
-        // markers) and the root logger's REDACT_PATHS censors credential-named
-        // fields; the level guard keeps the walk off the default-level path.
+        // payloads in info logs. `loggableArgs` replaces oversized strings with
+        // length markers. The level check skips that work unless debug logging is on.
         if (log.isLevelEnabled("debug")) log.debug({ tool: spec.name, args: loggableArgs(args) }, "tool args");
         const op = startOperation(
           getTracer(),

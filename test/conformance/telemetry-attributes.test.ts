@@ -3,21 +3,18 @@ import { sep } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { REDACT_PATHS } from "../../src/utils/log.js";
-
 /**
  * ADR-0011 conformance — the custom telemetry namespace stays disciplined.
  *
  * Telemetry attributes travel further than logs (a collector, a dashboard, a
- * third-party backend), so the bar is STRICTER than `REDACT_PATHS`-censored
- * logging: identity and payload material must never be an attribute KEY at
+ * third-party backend), so the bar is STRICTER than for logs: identity and payload material must never be an attribute KEY at
  * all. This gate scans every `"mcp_paprika.…"` string literal in `src/` and
  * enforces two rules:
  *
  * 1. **Shape** — lowercase dot/underscore segments only (no camelCase, no
  *    free text smuggled into a name).
  * 2. **No sensitive terminal segment** — the final segment must not be one of
- *    the credential/identity key names the logger redacts (token, password,
+ *    the credential/identity key names below (token, password,
  *    authorization, email, sub, …). A name like `mcp_paprika.user_email`
  *    fails here before it ever ships.
  *
@@ -39,14 +36,17 @@ function sourceFiles(): Array<string> {
 const NAME_RE = /"(mcp_paprika\.[^"]*)"/g;
 const WELL_FORMED = /^mcp_paprika(\.[a-z0-9_]+)+$/;
 
-// Identity/credential key names that must never terminate a telemetry name.
-// Derived from REDACT_PATHS leaf key names — `(\*\.)+` strips EVERY leading
-// wildcard level (`*.*.token` → `token`), not just one, so the derivation
-// holds even if the un-wildcarded entries are ever cleaned out of the redact
-// list — plus the identity claims the auth log lines carry but telemetry
-// must not.
+// Identity/credential key names that must never terminate a telemetry name,
+// including the identity claims that the auth log lines carry.
 const SENSITIVE_SEGMENTS: ReadonlySet<string> = new Set([
-  ...REDACT_PATHS.map((p) => p.replace(/^(\*\.)+/, "").toLowerCase()),
+  "authorization",
+  "password",
+  "token",
+  "client_secret",
+  "access_token",
+  "refresh_token",
+  "id_token",
+  "generation_token",
   "email",
   "sub",
   "client_id",

@@ -7,7 +7,6 @@ import type { CacheError } from "../cache/disk-cache.js";
 import type { GeneratedImageStore } from "../features/generated-image-store.js";
 import type { PaprikaClient } from "../paprika/client.js";
 import type { IndexEventEmitter } from "../server/index-events.js";
-import type { Notifier } from "../server/notifier.js";
 import type { PaprikaConfig } from "../utils/config.js";
 import type { ResourceDef, ResourceSpec } from "./resource.js";
 import type { ErasedSync, SyncContribution, SyncCycle, SyncTrigger } from "./sync.js";
@@ -92,7 +91,6 @@ export interface HasSynced {
 export interface Infra {
   readonly client: PaprikaClient;
   readonly cacheDir: string;
-  readonly notifier: Notifier;
   readonly log: Logger;
   /** The root's single parsed config — modules read it instead of re-`loadConfig()`-ing. */
   readonly config: PaprikaConfig;
@@ -129,9 +127,9 @@ export interface BootCtx<State, Deps extends DomainId> {
  * server and the module's write chokepoints.
  *
  * `writes` is the third per-module seam (alongside `state` and `deps`): the
- * commit/persist closures the module's own tools invoke. They are assembled in
- * `.build` because they close over `infra` (the Paprika client / notifier), so they
- * cannot live in the `.state`-typed object — keeping `state` a pure state interface.
+ * commit/persist closures the module's own tools invoke. They close over
+ * the Paprika client in `infra`, so `.build` assembles them. Keeping them out of the
+ * `.state`-typed object leaves `state` a pure state interface.
  * `Writes` defaults to empty, so a read-only tool keeps a two-generic ctx and never
  * mentions it.
  */

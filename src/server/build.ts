@@ -2,10 +2,9 @@ import { createRequire } from "node:module";
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { err, ok } from "neverthrow";
-import pino, { type Logger } from "pino";
+import type { Logger } from "pino";
 
 import type { PaprikaConfig } from "../utils/config.js";
-import type { Notifier } from "./notifier.js";
 
 import { PaprikaClient } from "../paprika/client.js";
 import { PaprikaCredentialsRejectedError } from "../paprika/errors.js";
@@ -13,7 +12,7 @@ import { diskTokenCache } from "../paprika/token-cache.js";
 import { setDiagLogTarget } from "../telemetry/scope.js";
 import { BRANDING, iconSvgDataUri } from "../utils/branding.js";
 import { unwrapAtBoot } from "../utils/errors.js";
-import { createLogger, type LoggerOptions, PINO_BASE, resolvePrimaryDestination } from "../utils/log.js";
+import { createLogger } from "../utils/log.js";
 import { getCacheDir } from "../utils/xdg.js";
 
 const SERVER_NAME = "mcp-paprika";
@@ -42,31 +41,21 @@ Orientation:
  * is the real fast-fail for bad credentials (a rejected login aborts boot
  * via `unwrapAtBoot`, whereas `syncOnce()` swallows everything), so it stays
  * OUTSIDE the kernel (#158). The transports assemble the full kernel `Infra` from
- * this base plus `notifier`, `config`, `indexEvents`, and `generatedImageStore`.
+ * this base plus `config`, `indexEvents`, and `generatedImageStore`.
  *
  * `deferLogin` skips the login, and with it the fast-fail: stdio must connect its
  * transport before touching the network, and applies the fast-fail itself afterwards.
  */
 export async function buildInfraBase(
   config: PaprikaConfig,
-  notifier: Notifier,
   options: { readonly deferLogin?: boolean } = {},
 ): Promise<{ log: Logger; client: PaprikaClient; cacheDir: string }> {
-  const logOptions: LoggerOptions = {
+  const log = createLogger({
     transport: config.transport,
-    notifier,
     level: config.logging.level,
-    notifyLevel: config.logging.notifyLevel,
-    pretty: config.logging.pretty,
     ...(config.logging.file !== undefined ? { file: config.logging.file } : {}),
-  };
-  // Resolved once and shared: under stdio a second resolve would open a second
-  // handle on the same log file.
-  const primary = resolvePrimaryDestination(logOptions);
-  const log = createLogger(logOptions, primary);
-  // OTel diag lines follow the app logs to the same stream and level, through a bare
-  // logger so the app logger's notifier fan-out never forwards them to MCP clients.
-  setDiagLogTarget(pino({ ...PINO_BASE, level: logOptions.level }, primary));
+  });
+  setDiagLogTarget(log);
   log.info({ transport: config.transport }, "mcp-paprika starting");
 
   const cacheDir = getCacheDir();

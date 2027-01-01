@@ -29,7 +29,7 @@ function boot(requestTimeout = 12_000): ReturnType<typeof buildInfraBase> {
     sync: { recipeFetchConcurrency: 5 },
     logging: SILENT_LOGGING_CONFIG,
   });
-  return buildInfraBase(config, { loggingMessage: () => Promise.resolve() });
+  return buildInfraBase(config);
 }
 
 describe("buildInfraBase login", () => {

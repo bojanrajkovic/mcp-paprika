@@ -8,7 +8,6 @@ import type { Infra } from "./registry.js";
 import { collectToolSpecs } from "../../scripts/tool-specs.js";
 import { useTempDir } from "../../test/support/disk-caches.js";
 import { connectInMemoryMcp } from "../../test/support/in-memory-mcp.js";
-import { makeStubNotifier } from "../../test/support/tool-test-utils.js";
 import { GeneratedImageStore } from "../features/generated-image-store.js";
 import { PaprikaClient } from "../paprika/client.js";
 import { buildBrandedServer } from "../server/build.js";
@@ -79,7 +78,6 @@ async function buildRegisteredMcp() {
   const infra: Infra = {
     client: new PaprikaClient("test@example.com", "password"),
     cacheDir: tmp.dir(),
-    notifier: makeStubNotifier().notifier,
     log: SILENT_LOG,
     config: KERNEL_TEST_CONFIG,
     indexEvents: createIndexEvents(SILENT_LOG),

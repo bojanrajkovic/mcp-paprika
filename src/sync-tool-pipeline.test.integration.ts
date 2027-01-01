@@ -8,7 +8,7 @@ import type { PaprikaConfig } from "./utils/config.js";
 
 import { makeCategory, makeSnakeCaseRecipe } from "../test/domains/recipe/__fixtures__/recipes.js";
 import { useTempDir } from "../test/support/disk-caches.js";
-import { getText, makeStubNotifier, makeTestServer } from "../test/support/tool-test-utils.js";
+import { getText, makeTestServer } from "../test/support/tool-test-utils.js";
 import { GeneratedImageStore } from "./features/generated-image-store.js";
 import { buildKernel } from "./kernel/registry.js";
 import { PaprikaClient } from "./paprika/client.js";
@@ -55,7 +55,7 @@ afterEach(async () => {
   await tmp.teardown();
 });
 
-// A kernel Infra over the MSW-backed real PaprikaClient: features off, a stub notifier,
+// A kernel Infra over the MSW-backed real PaprikaClient: features off,
 // silent logs, the per-test temp cache dir. `buildKernel(infra)` constructs every module
 // (each hydrates its own cache), runs the INITIAL sync cycle against MSW, and returns a
 // per-session registrar — the production composition path the transports use. These tests
@@ -74,7 +74,6 @@ async function buildKernelHarness(): Promise<{
   const infra: Infra = {
     client: new PaprikaClient("test@example.com", "password"),
     cacheDir: tmp.dir(),
-    notifier: makeStubNotifier().notifier,
     log: SILENT_LOG,
     config: KERNEL_TEST_CONFIG,
     indexEvents: createIndexEvents(SILENT_LOG),

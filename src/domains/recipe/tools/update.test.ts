@@ -114,7 +114,7 @@ describe("update_recipe tool", () => {
     expect(callArgs?.notes).toBe("test note");
   });
 
-  it("commits the saved recipe to the store and fires the Content resource-list notifier", async () => {
+  it("commits the saved recipe to the store", async () => {
     const recipe = makeRecipe({ name: "Old Name" });
     const updated = makeRecipe({ ...recipe, name: "Updated Name" });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(updated));

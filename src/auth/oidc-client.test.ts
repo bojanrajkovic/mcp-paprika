@@ -12,7 +12,6 @@ import { describe, expect, it } from "vitest";
 import { makeEs256Jwt, makeHs256Jwt, makeRsaJwt } from "../../test/auth/__fixtures__/jose-keys.js";
 import { useMswServer } from "../../test/support/msw.js";
 import { makePinoCapture } from "../../test/support/tool-test-utils.js";
-import { REDACT_PATHS } from "../utils/log.js";
 import { OAuthMetadataValidationError } from "./errors.js";
 import { createJwksFor, loadDiscovery, verifyIdToken } from "./oidc-client.js";
 import { nowSeconds } from "./tokens.js";
@@ -290,34 +289,6 @@ describe("loadDiscovery", () => {
       expect(errorRecord?.["url"]).toBe(discoveryUrl);
       expect(errorRecord?.["attempt"]).toBe(1);
       expect(errorRecord?.["err"]).toBeDefined();
-    });
-
-    it("no token-like values appear in any oidc-client log record", async () => {
-      server.use(
-        http.get(discoveryUrl, () =>
-          HttpResponse.json({
-            issuer: "https://idp.example.com",
-            authorization_endpoint: "https://idp.example.com/authorize",
-            token_endpoint: "https://idp.example.com/token",
-            jwks_uri: "https://idp.example.com/jwks",
-            id_token_signing_alg_values_supported: ["RS256"],
-          }),
-        ),
-      );
-
-      const { log, records } = makePinoCapture();
-      (await loadDiscovery(discoveryUrl, allowedAlgs, log))._unsafeUnwrap();
-
-      // Verify REDACT_PATHS are not present as keys in any log record
-      for (const record of records) {
-        for (const path of REDACT_PATHS) {
-          // Top-level path keys (e.g. "authorization" → check for "authorization" key)
-          const topLevelKey = path.split(".")[0];
-          if (topLevelKey !== undefined) {
-            expect(record[topLevelKey], `log record should not contain '${topLevelKey}' (REDACT_PATH)`).toBeUndefined();
-          }
-        }
-      }
     });
   });
 });

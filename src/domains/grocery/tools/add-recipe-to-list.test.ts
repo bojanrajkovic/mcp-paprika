@@ -83,7 +83,7 @@ describe("add_recipe_to_grocery_list tool", () => {
     const structured = result.structuredContent as { listUid: string; items: ReadonlyArray<{ uid: string }> };
     expect(structured.listUid).toBe(defaultList.uid);
     expect(structured.items.map((i) => i.uid)).toEqual(saved.map((i) => i.uid));
-    // Committed to the store + Content notification fired.
+    // Committed to the store.
     expect(kh.state().items.store.getByListUid(defaultList.uid)).toHaveLength(2);
   });
 

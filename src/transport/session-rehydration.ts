@@ -52,7 +52,7 @@ export interface RequestOrigin {
 interface RehydrationDeps {
   readonly kernel: Pick<Kernel, "registerAll">;
   readonly store: SessionDiskCache;
-  /** The live session map. `startHttp` owns it: /healthz, the notifier, and shutdown read it too. */
+  /** The live session map. `startHttp` owns it: /healthz and shutdown read it too. */
   readonly sessions: Map<string, Session>;
   /** `startHttp`'s single eviction point, so a session closed here records the same counters as any other. */
   readonly endSession: (id: string) => void;

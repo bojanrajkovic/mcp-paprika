@@ -8,7 +8,6 @@ import { buildKernel, registeredModules } from "../kernel/registry.js";
 import { PaprikaCredentialsRejectedError } from "../paprika/errors.js";
 import { buildBrandedServer, buildInfraBase } from "../server/build.js";
 import { createIndexEvents } from "../server/index-events.js";
-import { createServerRef, singleServerNotifier } from "../server/notifier.js";
 import { startBackgroundSync } from "../server/sync-loop.js";
 import { shutdownTelemetry } from "../telemetry/bootstrap.js";
 import { clientAttrs, clientFingerprint, recordClientConnection } from "../telemetry/client-fingerprint.js";
@@ -49,29 +48,21 @@ function warnIfUnusedHttpConfig(env: NodeJS.ProcessEnv): void {
 export async function startStdio(config: PaprikaConfig): Promise<TransportHandle> {
   warnIfUnusedHttpConfig(process.env);
 
-  // A ServerRef breaks the chicken-and-egg between the kernel's process-wide state
-  // (built with the notifier) and the McpServer (built after, then bound to the
-  // notifier via the ref): the ref is created first, its getter handed to the
-  // notifier, and set once the server exists. See src/server/notifier.ts.
-  const serverRef = createServerRef();
-  const notifier = singleServerNotifier(serverRef.get);
-
   // Nothing here may wait on the network before the transport connects. An MCP client
   // gives a server a fixed time to answer (often 30-60s) and drops all its tools past
   // that, while Paprika can stall a login or a sync for longer. So: build from the disk
   // cache, connect, and only then log in and sync (below).
-  const { log, client, cacheDir } = await buildInfraBase(config, notifier, { deferLogin: true });
+  const { log, client, cacheDir } = await buildInfraBase(config, { deferLogin: true });
   const indexEvents = createIndexEvents(log);
   const generatedImageStore = new GeneratedImageStore();
   const kernel = await buildKernel(
-    { client, cacheDir, notifier, log, config, indexEvents, generatedImageStore },
+    { client, cacheDir, log, config, indexEvents, generatedImageStore },
     registeredModules(),
     { deferBoot: true },
   );
 
   const server = buildBrandedServer();
   kernel.registerAll(server);
-  serverRef.set(server);
 
   const tlog = log.child({ component: "transport-stdio" });
 

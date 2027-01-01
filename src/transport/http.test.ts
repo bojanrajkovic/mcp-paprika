@@ -1205,11 +1205,6 @@ describe("accessLog middleware placement — integration", () => {
   it("POST /mcp without session id emits an access-log record for /mcp", async () => {
     // Confirms accessLog also runs for /mcp (not just /healthz). A POST /mcp
     // with no session id and a non-initialize body returns 400 — info level.
-    // The 5xx fan-out path (error level → notifier multistream) is covered
-    // by structural inspection: accessLog is constructed from
-    // `app.log.child({component: "transport-http"})` and `app.log` carries
-    // the notifier-backed multistream, so error records automatically fan out.
-    // The multistream wiring itself is tested in src/utils/log.test.ts.
     const { log, records } = makePinoCapture();
     const opts: StartHttpOptions = { _testLog: log };
     const handle = await startHttp(makeConfig(), opts);
@@ -1236,10 +1231,7 @@ describe("accessLog middleware placement — integration", () => {
     // accessLog on a fresh Hono app, then registering a route that throws.
     // Hono's default error handler converts the throw into a 500 response;
     // accessLog observes c.res.status === 500 after next() returns and emits
-    // an error-level record. This proves the placement-via-router contract
-    // for the 5xx path (fan-out condition: error level >= default notifyLevel
-    // "warn", structurally guaranteed by the multistream that app.log carries
-    // in production).
+    // an error-level record.
     const { log, records } = makePinoCapture();
     const app = new Hono();
     app.use("*", accessLog(log));

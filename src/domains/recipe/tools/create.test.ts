@@ -117,14 +117,14 @@ describe("create_recipe tool", () => {
     expect(kh.client().notifySync).toHaveBeenCalledOnce();
   });
 
-  it("commits the saved recipe to the store and notifies (Content entity)", async () => {
+  it("commits the saved recipe to the store", async () => {
     const savedRecipe = makeRecipe({ name: "Saved Recipe" });
     vi.mocked(kh.client().saveRecipe).mockReturnValue(okAsync(savedRecipe));
     kh.seed({ recipes: [makeRecipe()] });
 
     await kh.callTool("create_recipe", { name: "Saved Recipe", ingredients: "ingredients", directions: "directions" });
 
-    // The recipe is committed to the (real) store, and the Content resource-list fires.
+    // The recipe is committed to the (real) store.
     expect(kh.state().recipe.store.get(savedRecipe.uid)).toEqual(savedRecipe);
   });
 
