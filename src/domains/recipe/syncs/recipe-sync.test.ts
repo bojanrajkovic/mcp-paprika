@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { it as base, beforeEach, describe, expect, vi } from "vitest";
 
 import type { Infra } from "../../../kernel/registry.js";
 import type { RecipeSyncResult } from "../../../paprika/sync-types.js";
@@ -11,7 +11,7 @@ import type { RecipeState } from "../module.js";
 import type { Recipe } from "../types.js";
 
 import { makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { useTempDir } from "../../../../test/support/disk-caches.js";
+import { tempDir } from "../../../../test/support/disk-caches.js";
 import { makeKernelInfra } from "../../../../test/support/kernel-harness.js";
 import { registeredModules } from "../../../kernel/registry.js";
 import { PaprikaError } from "../../../paprika/errors.js";
@@ -19,6 +19,8 @@ import { PartialSyncError } from "../../../paprika/sync-types.js";
 import { diffRecipes, recipesSync } from "./recipe-sync.js";
 // Side-effect: populate the module registry so the recipe module is resolvable.
 import "../../../kernel/modules.generated.js";
+
+const it = base.extend("dir", tempDir);
 
 describe("diffRecipes", () => {
   it("sorts recipes into added, changed, and removed by comparing hashes", () => {
@@ -65,7 +67,6 @@ describe("diffRecipes", () => {
  * a mock client, seeds the store/cache, then runs `recipesSync(state).reconcile(ctx)`.
  */
 describe("recipe diff-and-fetch reconcile", () => {
-  const tmp = useTempDir("paprika-recipe-sync-");
   let infra: Infra;
   let state: RecipeState;
   const listRecipes = vi.fn();
@@ -91,17 +92,12 @@ describe("recipe diff-and-fetch reconcile", () => {
     state = (await recipeModule.build(infra, {})).state as RecipeState;
   }
 
-  beforeEach(async () => {
-    await tmp.setup();
+  it.beforeEach(async ({ dir }) => {
     listRecipes.mockReset();
     fetchRecipes.mockReset();
     serve();
-    infra = makeKernelInfra({ cacheDir: tmp.dir(), client: { listRecipes, fetchRecipes } });
+    infra = makeKernelInfra({ cacheDir: dir, client: { listRecipes, fetchRecipes } });
     await buildModule();
-  });
-
-  afterEach(async () => {
-    await tmp.teardown();
   });
 
   // recipesSync's reconcile always resolves ok with a RecipeSyncResult; the
@@ -228,8 +224,8 @@ describe("recipe diff-and-fetch reconcile", () => {
       expect(fetchRecipes).not.toHaveBeenCalled();
     });
 
-    it("ignores the index.json that version 2.1.0 and earlier wrote", async () => {
-      await writeFile(join(tmp.dir(), "recipes", "index.json"), "{ damaged");
+    it("ignores the index.json that version 2.1.0 and earlier wrote", async ({ dir }) => {
+      await writeFile(join(dir, "recipes", "index.json"), "{ damaged");
       await buildModule();
 
       await reconcile();

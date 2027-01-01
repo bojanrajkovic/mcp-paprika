@@ -6,15 +6,17 @@
 import { randomUUID } from "node:crypto";
 
 import { InvalidClientMetadataError } from "@modelcontextprotocol/sdk/server/auth/errors.js";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { it as base, describe, expect } from "vitest";
 
-import { useTempDir } from "../../test/support/disk-caches.js";
+import { tempDir } from "../../test/support/disk-caches.js";
 import { makePinoCapture } from "../../test/support/tool-test-utils.js";
 import { SILENT_LOG } from "../utils/log.js";
 import { DiskClientRegistrationStore } from "./client-registration.js";
 import { type AuthCache, buildAuthCaches } from "./disk.js";
 import { OAuthClientNotFoundError } from "./errors.js";
 import { hashTokenForStorage } from "./tokens.js";
+
+const it = base.extend("dir", tempDir);
 
 // ============================================================================
 // Test Fixtures
@@ -39,18 +41,12 @@ function makeWireRegistration(): Record<string, unknown> {
 // ============================================================================
 
 describe("DiskClientRegistrationStore", () => {
-  const tmp = useTempDir("paprika-client-reg-");
   let cache: AuthCache;
   let store: DiskClientRegistrationStore;
 
-  beforeEach(async () => {
-    await tmp.setup();
-    cache = (await buildAuthCaches(tmp.dir()))._unsafeUnwrap();
+  it.beforeEach(async ({ dir }) => {
+    cache = (await buildAuthCaches(dir))._unsafeUnwrap();
     store = new DiskClientRegistrationStore(cache, "https://m.example.com", SILENT_LOG);
-  });
-
-  afterEach(async () => {
-    await tmp.teardown();
   });
 
   describe("registerClient", () => {
@@ -186,14 +182,16 @@ describe("DiskClientRegistrationStore", () => {
   });
 
   describe("persistence across restart", () => {
-    it("registerClient → flush → fresh DiskCache+store → getClient returns same record; registrationAccessTokenHash preserved", async () => {
+    it("registerClient → flush → fresh DiskCache+store → getClient returns same record; registrationAccessTokenHash preserved", async ({
+      dir,
+    }) => {
       // A DCR'd client persists across process restart; registration_access_token_hash is preserved
       // Register in first instance
       const metaIn = makeWireRegistration();
       const original = await store.registerClient(metaIn);
 
       // Simulate restart: create fresh DiskCache instance pointing to the same directory
-      const cache2 = (await buildAuthCaches(tmp.dir()))._unsafeUnwrap();
+      const cache2 = (await buildAuthCaches(dir))._unsafeUnwrap();
       const store2 = new DiskClientRegistrationStore(cache2, "https://m.example.com", SILENT_LOG);
 
       // Read from fresh instance
@@ -275,7 +273,7 @@ describe("DiskClientRegistrationStore", () => {
   });
 
   describe("deleteClient", () => {
-    it("removes from cache; flush persists deletion", async () => {
+    it("removes from cache; flush persists deletion", async ({ dir }) => {
       const metaIn = makeWireRegistration();
       const registered = await store.registerClient(metaIn);
 
@@ -291,7 +289,7 @@ describe("DiskClientRegistrationStore", () => {
       expect(retrieved).toBeUndefined();
 
       // Verify it's gone after restart (persisted)
-      const cache2 = (await buildAuthCaches(tmp.dir()))._unsafeUnwrap();
+      const cache2 = (await buildAuthCaches(dir))._unsafeUnwrap();
       const store2 = new DiskClientRegistrationStore(cache2, "https://m.example.com", SILENT_LOG);
       retrieved = await store2.getClient(registered.client_id);
       expect(retrieved).toBeUndefined();

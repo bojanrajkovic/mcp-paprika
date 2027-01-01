@@ -1,5 +1,5 @@
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { it as base, describe, expect, vi } from "vitest";
 
 import type { Infra } from "../../kernel/registry.js";
 import type { MealTypeApi } from "./api.js";
@@ -8,12 +8,14 @@ import type { MealTypeState, MealTypeWrites } from "./module.js";
 import type { MealType } from "./types.js";
 
 import { makeMealType } from "../../../test/domains/meal-type/__fixtures__/meal-types.js";
-import { useTempDir } from "../../../test/support/disk-caches.js";
+import { tempDir } from "../../../test/support/disk-caches.js";
 import { makeKernelInfra } from "../../../test/support/kernel-harness.js";
 import { registeredModules } from "../../kernel/registry.js";
 // Side-effect: populate the module registry so the meal-type module is resolvable.
 import "../../kernel/modules.generated.js";
 import { mealTypeSync } from "./sync.js";
+
+const it = base.extend("dir", tempDir);
 
 /**
  * Drives the meal-type write path against the real module: `ensureMealType`
@@ -27,7 +29,6 @@ const builtins = (): MealType[] => [
 ];
 
 describe("meal-type ensureMealType + pending-write reconcile", () => {
-  const tmp = useTempDir("paprika-mealtype-");
   let infra: Infra;
   let state: MealTypeState;
   let api: MealTypeApi;
@@ -36,22 +37,17 @@ describe("meal-type ensureMealType + pending-write reconcile", () => {
   const saveMealType = vi.fn();
   const notifySync = vi.fn();
 
-  beforeEach(async () => {
-    await tmp.setup();
+  it.beforeEach(async ({ dir }) => {
     listMealTypes.mockReset().mockReturnValue(okAsync([]));
     saveMealType.mockReset().mockImplementation((mt: MealType) => okAsync(mt));
     notifySync.mockReset().mockReturnValue(okAsync(undefined));
-    infra = makeKernelInfra({ cacheDir: tmp.dir(), client: { listMealTypes, saveMealType, notifySync } });
+    infra = makeKernelInfra({ cacheDir: dir, client: { listMealTypes, saveMealType, notifySync } });
     const mod = registeredModules().find((m) => m.id === "meal-type");
     if (mod === undefined) throw new Error("meal-type module not registered");
     const built = await mod.build(infra, {});
     state = built.state as MealTypeState;
     api = built.api as MealTypeApi;
     writes = built.writes as MealTypeWrites;
-  });
-
-  afterEach(async () => {
-    await tmp.teardown();
   });
 
   it("creates a custom type on a name miss (order_flag = max+1, originalType null), marks it pending", async () => {

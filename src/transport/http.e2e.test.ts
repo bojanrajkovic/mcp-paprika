@@ -18,7 +18,7 @@
 import { createHash, randomBytes } from "node:crypto";
 
 import { fromAny } from "@total-typescript/shoehorn";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, it as base, beforeEach, describe, expect, vi } from "vitest";
 
 import type { PaprikaConfig } from "../utils/config.js";
 
@@ -26,8 +26,10 @@ import { createOidcStub } from "../../test/auth/__fixtures__/oidc-stub.js";
 import { useMswServer } from "../../test/support/msw.js";
 import { failLoudOnUpstream, paprikaSyncMockHandlers } from "../../test/support/paprika-msw.js";
 import { SILENT_LOGGING_CONFIG } from "../../test/support/tool-test-utils.js";
-import { useXdgIsolation } from "../../test/support/xdg-isolation.js";
+import { xdgDir } from "../../test/support/xdg-isolation.js";
 import { type HttpTransportHandle, startHttp } from "./http.js";
+
+const it = base.extend("dir", { auto: true }, xdgDir);
 
 // ============================================================================
 // Constants
@@ -210,12 +212,8 @@ describe("HTTP e2e: full claude.ai connector flow", () => {
   let handle: HttpTransportHandle;
   let port: number;
   let oidcStub: ReturnType<typeof createOidcStub>;
-  const xdg = useXdgIsolation("mcp-paprika-e2e");
 
   beforeEach(async () => {
-    // Redirect getCacheDir() / getConfigDir() to an isolated temp dir
-    await xdg.setup();
-
     // Register MSW handlers before startHttp, so that MSW intercepts the discovery
     // and Paprika auth requests sent during startup.
     oidcStub = createOidcStub({
@@ -232,7 +230,6 @@ describe("HTTP e2e: full claude.ai connector flow", () => {
 
   afterEach(async () => {
     await handle.shutdown();
-    await xdg.teardown();
   });
 
   // --------------------------------------------------------------------------

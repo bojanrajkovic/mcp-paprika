@@ -1,9 +1,9 @@
 import { errAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, it as base, describe, expect, vi } from "vitest";
 
 import { ALLOWLIST, makeAuthCodeState, makeAuthRequestState } from "../../test/auth/__fixtures__/oauth-state.js";
 import { makeOAuthClient, makeOAuthToken } from "../../test/auth/__fixtures__/oauth.js";
-import { useTempDir } from "../../test/support/disk-caches.js";
+import { tempDir } from "../../test/support/disk-caches.js";
 import { SILENT_LOG } from "../utils/log.js";
 import { AuthCodeStore } from "./auth-code-store.js";
 import { AuthRequestStore } from "./auth-request-store.js";
@@ -15,24 +15,23 @@ import { PendingAuthorizationStore } from "./pending-authorization-store.js";
 import { TokenStore } from "./token-store.js";
 import { nowSeconds } from "./tokens.js";
 
+const it = base.extend("dir", tempDir);
+
 // ---------------------------------------------------------------------------
 // Test fixture setup
 // ---------------------------------------------------------------------------
 
-const tmp = useTempDir("mcp-paprika-cleanup-test-");
 let cache: AuthCache;
 let clientStore: DiskClientRegistrationStore;
 let tokenStore: TokenStore;
 
-beforeEach(async () => {
-  await tmp.setup();
-  cache = (await buildAuthCaches(tmp.dir()))._unsafeUnwrap();
+it.beforeEach(async ({ dir }) => {
+  cache = (await buildAuthCaches(dir))._unsafeUnwrap();
   clientStore = new DiskClientRegistrationStore(cache, "https://example.com", SILENT_LOG);
   tokenStore = new TokenStore(cache, ALLOWLIST);
 });
 
-afterEach(async () => {
-  await tmp.teardown();
+afterEach(() => {
   vi.restoreAllMocks();
 });
 

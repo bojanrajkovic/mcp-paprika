@@ -1,66 +1,34 @@
-/**
- * F9: XDG base-directory isolation composable for tests.
- *
- * Many tests rely on `DiskCache` which reads `XDG_CACHE_HOME` / `XDG_CONFIG_HOME`
- * at runtime to locate the on-disk store. Without isolation, parallel or
- * sequential test runs can collide on the real user cache directory.
- *
- * `useXdgIsolation` creates a fresh `mkdtemp` directory per invocation, redirects
- * both XDG env vars into it, and restores them on teardown. The caller wires
- * `setup` / `teardown` into whichever lifecycle hooks suit their test structure
- * (`beforeEach`/`afterEach`, `beforeAll`/`afterAll`, or custom).
- *
- * @example
- *   const xdg = useXdgIsolation("mcp-paprika-my-test");
- *   beforeEach(async () => { await xdg.setup(); });
- *   afterEach(async () => { await xdg.teardown(); });
- */
-
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-export type XdgIsolation = {
-  /** Creates a temp dir and points XDG_CACHE_HOME + XDG_CONFIG_HOME at it. Returns the temp dir path. */
-  readonly setup: () => Promise<string>;
-  /** Restores the original XDG vars and removes the temp dir. */
-  readonly teardown: () => Promise<void>;
-  /** Returns the current temp dir path (empty string if setup hasn't been called). */
-  readonly dir: () => string;
-};
+import type { FixtureOptions } from "./disk-caches.js";
+
+const VARIABLES = ["XDG_CACHE_HOME", "XDG_CONFIG_HOME"] as const;
 
 /**
- * Creates a paired `setup` / `teardown` that isolates `XDG_CACHE_HOME` and
- * `XDG_CONFIG_HOME` inside a fresh temporary directory.
+ * Creates an empty folder and sets `XDG_CACHE_HOME` and `XDG_CONFIG_HOME` to its path, so a test can't
+ * change your real cache or configuration. After the test, this Vitest fixture restores both variables
+ * and deletes the folder.
  *
- * @param prefix - Directory name prefix passed to `mkdtemp`; defaults to "mcp-paprika-test"
+ * By default, Vitest runs a fixture only for the tests that use it. Set `auto` to run `xdgDir` for
+ * every test:
+ *
+ * ```ts
+ * const it = base.extend("dir", { auto: true }, xdgDir);
+ * ```
  */
-export function useXdgIsolation(prefix = "mcp-paprika-test"): XdgIsolation {
-  let tempDir = "";
-  let savedCache: string | undefined;
-  let savedConfig: string | undefined;
+export async function xdgDir({}: object, { onCleanup }: FixtureOptions): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "mcp-paprika-test-"));
+  const saved = VARIABLES.map((name) => [name, process.env[name]] as const);
+  onCleanup(async () => {
+    for (const [name, value] of saved) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    await rm(dir, { recursive: true, force: true });
+  });
 
-  return {
-    async setup(): Promise<string> {
-      tempDir = await mkdtemp(join(tmpdir(), `${prefix}-`));
-      savedCache = process.env["XDG_CACHE_HOME"];
-      savedConfig = process.env["XDG_CONFIG_HOME"];
-      process.env["XDG_CACHE_HOME"] = tempDir;
-      process.env["XDG_CONFIG_HOME"] = tempDir;
-      return tempDir;
-    },
-
-    async teardown(): Promise<void> {
-      if (savedCache === undefined) delete process.env["XDG_CACHE_HOME"];
-      else process.env["XDG_CACHE_HOME"] = savedCache;
-      if (savedConfig === undefined) delete process.env["XDG_CONFIG_HOME"];
-      else process.env["XDG_CONFIG_HOME"] = savedConfig;
-      await rm(tempDir, { recursive: true, force: true });
-      tempDir = "";
-    },
-
-    dir(): string {
-      return tempDir;
-    },
-  };
+  for (const name of VARIABLES) process.env[name] = dir;
+  return dir;
 }

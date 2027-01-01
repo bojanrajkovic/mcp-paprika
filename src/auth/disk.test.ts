@@ -2,23 +2,17 @@ import { randomUUID } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { it as base, describe, expect } from "vitest";
 
 import { makeOAuthClient, makeOAuthToken } from "../../test/auth/__fixtures__/oauth.js";
-import { makeCache, makeOAuthClientCache, useTempDir } from "../../test/support/disk-caches.js";
+import { makeCache, makeOAuthClientCache, tempDir } from "../../test/support/disk-caches.js";
 import { buildAuthCaches, oauthTokensDiskDescriptor } from "./disk.js";
 
-const tmp = useTempDir("mcp-paprika-auth-disk-");
-beforeEach(async () => {
-  await tmp.setup();
-});
-afterEach(async () => {
-  await tmp.teardown();
-});
+const it = base.extend("dir", tempDir);
 
 describe("OAuthClientDiskCache", () => {
-  it("put + flush round-trips across instances", async () => {
-    const cache = makeOAuthClientCache(tmp.dir());
+  it("put + flush round-trips across instances", async ({ dir }) => {
+    const cache = makeOAuthClientCache(dir);
     await cache.init();
     const clientId = randomUUID();
     const client = makeOAuthClient({ clientId });
@@ -26,19 +20,19 @@ describe("OAuthClientDiskCache", () => {
     expect((await cache.get(clientId))._unsafeUnwrap()).toEqual(client);
     await cache.flush();
 
-    const cache2 = makeOAuthClientCache(tmp.dir());
+    const cache2 = makeOAuthClientCache(dir);
     await cache2.init();
     expect((await cache2.get(clientId))._unsafeUnwrap()).toEqual(client);
   });
 
-  it("on-disk JSON contains the registrationAccessTokenHash and no plaintext fields", async () => {
-    const cache = makeOAuthClientCache(tmp.dir());
+  it("on-disk JSON contains the registrationAccessTokenHash and no plaintext fields", async ({ dir }) => {
+    const cache = makeOAuthClientCache(dir);
     await cache.init();
     const clientId = randomUUID();
     await cache.put(makeOAuthClient({ clientId, registrationAccessTokenHash: "a".repeat(64) }));
     await cache.flush();
 
-    const raw = await readFile(join(tmp.dir(), "oauthClients", `${clientId}.json`), "utf-8");
+    const raw = await readFile(join(dir, "oauthClients", `${clientId}.json`), "utf-8");
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     expect(parsed["registrationAccessTokenHash"]).toMatch(/^[0-9a-f]{64}$/);
     expect(parsed).not.toHaveProperty("client_secret");
@@ -47,15 +41,15 @@ describe("OAuthClientDiskCache", () => {
   });
 
   describe("tryPut cap", () => {
-    it("accepts the put while under the cap", async () => {
-      const cache = makeOAuthClientCache(tmp.dir());
+    it("accepts the put while under the cap", async ({ dir }) => {
+      const cache = makeOAuthClientCache(dir);
       await cache.init();
       const result = (await cache.tryPut(makeOAuthClient(), 5))._unsafeUnwrap();
       expect(result.ok).toBe(true);
     });
 
-    it("rejects new clients once the cap is reached but allows re-puts", async () => {
-      const cache = makeOAuthClientCache(tmp.dir());
+    it("rejects new clients once the cap is reached but allows re-puts", async ({ dir }) => {
+      const cache = makeOAuthClientCache(dir);
       await cache.init();
 
       const first = makeOAuthClient();
@@ -72,20 +66,20 @@ describe("OAuthClientDiskCache", () => {
 });
 
 describe("oauthTokens cache (descriptor through the generic DiskCache)", () => {
-  it("put + flush + get round-trips; filename equals tokenHash", async () => {
-    const cache = makeCache(tmp.dir(), oauthTokensDiskDescriptor);
+  it("put + flush + get round-trips; filename equals tokenHash", async ({ dir }) => {
+    const cache = makeCache(dir, oauthTokensDiskDescriptor);
     await cache.init();
     const token = makeOAuthToken();
     await cache.put(token);
     await cache.flush();
 
     expect((await cache.get(token.tokenHash))._unsafeUnwrap()).toEqual(token);
-    const entries = await readdir(join(tmp.dir(), "oauthTokens"));
+    const entries = await readdir(join(dir, "oauthTokens"));
     expect(entries).toContain(`${token.tokenHash}.json`);
   });
 
-  it("remove deletes the file and is idempotent", async () => {
-    const cache = makeCache(tmp.dir(), oauthTokensDiskDescriptor);
+  it("remove deletes the file and is idempotent", async ({ dir }) => {
+    const cache = makeCache(dir, oauthTokensDiskDescriptor);
     await cache.init();
     const token = makeOAuthToken();
     await cache.put(token);
@@ -98,10 +92,10 @@ describe("oauthTokens cache (descriptor through the generic DiskCache)", () => {
 });
 
 describe("buildAuthCaches", () => {
-  it("creates the oauthClients + oauthTokens subdirs and flushes both", async () => {
-    const cache = (await buildAuthCaches(tmp.dir()))._unsafeUnwrap();
-    expect((await stat(join(tmp.dir(), "oauthClients"))).isDirectory()).toBe(true);
-    expect((await stat(join(tmp.dir(), "oauthTokens"))).isDirectory()).toBe(true);
+  it("creates the oauthClients + oauthTokens subdirs and flushes both", async ({ dir }) => {
+    const cache = (await buildAuthCaches(dir))._unsafeUnwrap();
+    expect((await stat(join(dir, "oauthClients"))).isDirectory()).toBe(true);
+    expect((await stat(join(dir, "oauthTokens"))).isDirectory()).toBe(true);
 
     await cache.oauthClients.put(makeOAuthClient());
     await cache.oauthTokens.put(makeOAuthToken());

@@ -6,11 +6,11 @@ import { fromAny } from "@total-typescript/shoehorn";
 import { Hono } from "hono";
 import type { JWTVerifyGetKey } from "jose";
 import { errAsync, okAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { it as base, describe, expect, vi } from "vitest";
 
 import { ALLOWLIST, makeVerifiedIdentity } from "../../test/auth/__fixtures__/oauth-state.js";
 import { makeDefaultOidcStub, makeDiscoveryDoc } from "../../test/auth/__fixtures__/oidc-stub.js";
-import { useTempDir } from "../../test/support/disk-caches.js";
+import { tempDir } from "../../test/support/disk-caches.js";
 import { useMswServer } from "../../test/support/msw.js";
 import { makePinoCapture } from "../../test/support/tool-test-utils.js";
 import { SILENT_LOG } from "../utils/log.js";
@@ -30,6 +30,8 @@ import {
 } from "./routes.js";
 import { TokenStore } from "./token-store.js";
 import { nowSeconds } from "./tokens.js";
+
+const it = base.extend("dir", tempDir);
 
 // Pino numeric log levels for use in assertions (see pino docs: info=30, warn=40, error=50)
 const warnLevel = 40;
@@ -86,7 +88,6 @@ function makeRoutesConfig(ctx: RoutesCtx, overrides: RoutesOverrides = {}): Auth
 const oidcStub = makeDefaultOidcStub();
 
 describe("Auth Routes", () => {
-  const tmp = useTempDir("paprika-routes-");
   let cache: AuthCache;
   let app: Hono;
   let authRequests: AuthRequestStore;
@@ -99,9 +100,8 @@ describe("Auth Routes", () => {
   // oidcStub.handlers are passed as permanent handlers so resetHandlers() preserves them.
   const msw = useMswServer([...oidcStub.handlers], { onReset: () => oidcStub.resetOverrides() });
 
-  beforeEach(async () => {
-    await tmp.setup();
-    cache = (await buildAuthCaches(tmp.dir()))._unsafeUnwrap();
+  it.beforeEach(async ({ dir }) => {
+    cache = (await buildAuthCaches(dir))._unsafeUnwrap();
 
     clientStore = new DiskClientRegistrationStore(cache, "https://mcp.example.com", SILENT_LOG);
     tokenStore = new TokenStore(cache, ALLOWLIST);
@@ -125,10 +125,6 @@ describe("Auth Routes", () => {
         }),
       ),
     );
-  });
-
-  afterEach(async () => {
-    await tmp.teardown();
   });
 
   describe("GET /oauth/callback", () => {
