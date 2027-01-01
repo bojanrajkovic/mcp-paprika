@@ -1,10 +1,10 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { it as base, describe, expect } from "vitest";
 
 import type { CategoryUid, RecipeUid } from "./ids.js";
 
 import { makeCategory, makeRecipe } from "../../../test/domains/recipe/__fixtures__/recipes.js";
-import { makeCache, useTempDir } from "../../../test/support/disk-caches.js";
+import { makeCache, tempDir } from "../../../test/support/disk-caches.js";
 import { makeKernelInfra } from "../../../test/support/kernel-harness.js";
 import { getText, makeTestServer } from "../../../test/support/tool-test-utils.js";
 import { registeredModules } from "../../kernel/registry.js";
@@ -13,6 +13,8 @@ import { RecipeStore } from "./store.js";
 import { recipeDiskDescriptor } from "./types.js";
 // Side-effect: populate the kernel module registry so `registeredModules()` finds recipe.
 import "../../kernel/modules.generated.js";
+
+const it = base.extend("dir", tempDir);
 
 /**
  * Build the recipe module against a (pre-seeded) cache dir WITHOUT running a sync
@@ -35,18 +37,10 @@ async function coldStartRecipeTools(
   return callTool;
 }
 
-const tmp = useTempDir("mcp-paprika-cold-start-integration-");
-beforeEach(async () => {
-  await tmp.setup();
-});
-afterEach(async () => {
-  await tmp.teardown();
-});
-
 describe("recipe cache after a restart", () => {
   describe("Write-Flush-Restart-Hydrate round-trip", () => {
-    it("persists recipes to disk and reloads them from a cold-start cache instance", async () => {
-      const cache1 = makeCache(tmp.dir(), recipeDiskDescriptor);
+    it("persists recipes to disk and reloads them from a cold-start cache instance", async ({ dir }) => {
+      const cache1 = makeCache(dir, recipeDiskDescriptor);
       await cache1.init();
 
       const recipe1 = makeRecipe({
@@ -76,7 +70,7 @@ describe("recipe cache after a restart", () => {
       expect((await cache1.get(recipe2.uid))._unsafeUnwrap()).toEqual(recipe2);
 
       // Simulate restart
-      const cache2 = makeCache(tmp.dir(), recipeDiskDescriptor);
+      const cache2 = makeCache(dir, recipeDiskDescriptor);
       await cache2.init();
 
       expect((await cache2.get(recipe1.uid))._unsafeUnwrap()).toEqual(recipe1);
@@ -88,8 +82,8 @@ describe("recipe cache after a restart", () => {
       expect(allRecipes).toContainEqual(recipe2);
     });
 
-    it("hydrates a RecipeStore from the cold-start cache using the production pattern", async () => {
-      const cache1 = makeCache(tmp.dir(), recipeDiskDescriptor);
+    it("hydrates a RecipeStore from the cold-start cache using the production pattern", async ({ dir }) => {
+      const cache1 = makeCache(dir, recipeDiskDescriptor);
       await cache1.init();
 
       const recipe1 = makeRecipe({ uid: "recipe-soup-1" as RecipeUid, name: "Tomato Soup" });
@@ -99,7 +93,7 @@ describe("recipe cache after a restart", () => {
       await cache1.put(recipe2);
       await cache1.flush();
 
-      const cache2 = makeCache(tmp.dir(), recipeDiskDescriptor);
+      const cache2 = makeCache(dir, recipeDiskDescriptor);
       await cache2.init();
 
       const store = new RecipeStore();
@@ -116,8 +110,8 @@ describe("recipe cache after a restart", () => {
   });
 
   describe("Category persistence", () => {
-    it("persists category files to disk and reloads across cache instances", async () => {
-      const cache1 = makeCache(tmp.dir(), categoryDiskDescriptor);
+    it("persists category files to disk and reloads across cache instances", async ({ dir }) => {
+      const cache1 = makeCache(dir, categoryDiskDescriptor);
       await cache1.init();
 
       const category1 = makeCategory({
@@ -131,7 +125,7 @@ describe("recipe cache after a restart", () => {
       await cache1.put(category2);
       await cache1.flush();
 
-      const cache2 = makeCache(tmp.dir(), categoryDiskDescriptor);
+      const cache2 = makeCache(dir, categoryDiskDescriptor);
       await cache2.init();
 
       expect((await cache2.get(category1.uid))._unsafeUnwrap()).toEqual(category1);
@@ -140,8 +134,8 @@ describe("recipe cache after a restart", () => {
   });
 
   describe("Tools work against hydrated store", () => {
-    it("search_recipes works after cold-start hydration through the kernel recipe module", async () => {
-      const cache1 = makeCache(tmp.dir(), recipeDiskDescriptor);
+    it("search_recipes works after cold-start hydration through the kernel recipe module", async ({ dir }) => {
+      const cache1 = makeCache(dir, recipeDiskDescriptor);
       await cache1.init();
 
       const recipe1 = makeRecipe({
@@ -161,7 +155,7 @@ describe("recipe cache after a restart", () => {
 
       // Rebuild the recipe module against the persisted cache dir: its `.state` hydrates
       // the store from disk, exactly as on a warm restart, before any sync runs.
-      const callTool = await coldStartRecipeTools(tmp.dir());
+      const callTool = await coldStartRecipeTools(dir);
 
       const result = await callTool("search_recipes", { query: "carbonara", limit: 10 });
       const text = getText(result);
@@ -169,8 +163,8 @@ describe("recipe cache after a restart", () => {
       expect(text).not.toContain("Alfredo");
     });
 
-    it("search_recipes finds recipes by ingredient after cold start", async () => {
-      const cache1 = makeCache(tmp.dir(), recipeDiskDescriptor);
+    it("search_recipes finds recipes by ingredient after cold start", async ({ dir }) => {
+      const cache1 = makeCache(dir, recipeDiskDescriptor);
       await cache1.init();
 
       const recipe1 = makeRecipe({
@@ -188,7 +182,7 @@ describe("recipe cache after a restart", () => {
       await cache1.put(recipe2);
       await cache1.flush();
 
-      const callTool = await coldStartRecipeTools(tmp.dir());
+      const callTool = await coldStartRecipeTools(dir);
 
       const result = await callTool("search_recipes", { query: "mozzarella", limit: 10 });
       const text = getText(result);
@@ -198,8 +192,8 @@ describe("recipe cache after a restart", () => {
   });
 
   describe("Full end-to-end persistence scenario", () => {
-    it("handles a complete write-flush-restart-modify cycle", async () => {
-      const cache1 = makeCache(tmp.dir(), recipeDiskDescriptor);
+    it("handles a complete write-flush-restart-modify cycle", async ({ dir }) => {
+      const cache1 = makeCache(dir, recipeDiskDescriptor);
       await cache1.init();
       const recipe1 = makeRecipe({
         uid: "recipe-evolving" as RecipeUid,
@@ -209,7 +203,7 @@ describe("recipe cache after a restart", () => {
       await cache1.put(recipe1);
       await cache1.flush();
 
-      const cache2 = makeCache(tmp.dir(), recipeDiskDescriptor);
+      const cache2 = makeCache(dir, recipeDiskDescriptor);
       await cache2.init();
       const recipe1Updated = makeRecipe({
         uid: "recipe-evolving" as RecipeUid,
@@ -219,7 +213,7 @@ describe("recipe cache after a restart", () => {
       await cache2.put(recipe1Updated);
       await cache2.flush();
 
-      const cache3 = makeCache(tmp.dir(), recipeDiskDescriptor);
+      const cache3 = makeCache(dir, recipeDiskDescriptor);
       await cache3.init();
       const final = (await cache3.get(recipe1.uid))._unsafeUnwrap();
       expect(final).toEqual(recipe1Updated);
@@ -227,8 +221,8 @@ describe("recipe cache after a restart", () => {
       expect(final?.ingredients).toBe("updated ingredients");
     });
 
-    it("preserves all recipe data fields after round-trip", async () => {
-      const cache1 = makeCache(tmp.dir(), recipeDiskDescriptor);
+    it("preserves all recipe data fields after round-trip", async ({ dir }) => {
+      const cache1 = makeCache(dir, recipeDiskDescriptor);
       await cache1.init();
       const originalRecipe = makeRecipe({
         uid: "recipe-full-data" as RecipeUid,
@@ -248,7 +242,7 @@ describe("recipe cache after a restart", () => {
       await cache1.put(originalRecipe);
       await cache1.flush();
 
-      const cache2 = makeCache(tmp.dir(), recipeDiskDescriptor);
+      const cache2 = makeCache(dir, recipeDiskDescriptor);
       await cache2.init();
       const retrieved = (await cache2.get(originalRecipe.uid))._unsafeUnwrap();
 

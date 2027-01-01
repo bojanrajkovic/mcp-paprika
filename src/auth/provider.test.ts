@@ -1,13 +1,13 @@
 import { URL } from "node:url";
 
 import type { OAuthClientInformationFull } from "@modelcontextprotocol/sdk/shared/auth.js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { it as base, beforeEach, describe, expect, vi } from "vitest";
 
 import type { AuthCodeState } from "./types.js";
 
 import { ALLOWLIST, makeAuthCodeState, makeVerifiedIdentity } from "../../test/auth/__fixtures__/oauth-state.js";
 import { makeDefaultOidcStub, makeDiscoveryDoc } from "../../test/auth/__fixtures__/oidc-stub.js";
-import { useTempDir } from "../../test/support/disk-caches.js";
+import { tempDir } from "../../test/support/disk-caches.js";
 import { useMswServer } from "../../test/support/msw.js";
 import { makePinoCapture } from "../../test/support/tool-test-utils.js";
 import { SILENT_LOG } from "../utils/log.js";
@@ -19,6 +19,8 @@ import { PendingAuthorizationStore } from "./pending-authorization-store.js";
 import { MintingOAuthServerProvider } from "./provider.js";
 import { TokenStore } from "./token-store.js";
 import { ACCESS_TOKEN_TTL_SECONDS, hashTokenForStorage, MAX_INMEMORY_AUTH_ENTRIES, nowSeconds } from "./tokens.js";
+
+const it = base.extend("dir", tempDir);
 
 /**
  * Local helper that wraps makeAuthCodeState with this test file's defaults
@@ -46,7 +48,6 @@ function makeProviderAuthCode(
 const oidcStub = makeDefaultOidcStub();
 
 describe("MintingOAuthServerProvider", () => {
-  const tmp = useTempDir("paprika-provider-");
   let cache: AuthCache;
   let clientStore: DiskClientRegistrationStore;
   let tokenStore: TokenStore;
@@ -60,11 +61,9 @@ describe("MintingOAuthServerProvider", () => {
   // oidcStub.handlers are passed as permanent handlers so resetHandlers() preserves them.
   useMswServer([...oidcStub.handlers], { onReset: () => oidcStub.resetOverrides() });
 
-  beforeEach(async () => {
-    await tmp.setup();
-
+  it.beforeEach(async ({ dir }) => {
     // Initialize cache and stores
-    cache = (await buildAuthCaches(tmp.dir()))._unsafeUnwrap();
+    cache = (await buildAuthCaches(dir))._unsafeUnwrap();
 
     clientStore = new DiskClientRegistrationStore(cache, "https://mcp.example.com", SILENT_LOG);
     tokenStore = new TokenStore(cache, ALLOWLIST);
@@ -113,10 +112,6 @@ describe("MintingOAuthServerProvider", () => {
       client_name: "Test Client",
       redirect_uris: ["https://claude.ai/callback"],
     } as OAuthClientInformationFull;
-  });
-
-  afterEach(async () => {
-    await tmp.teardown();
   });
 
   describe("authorize", () => {

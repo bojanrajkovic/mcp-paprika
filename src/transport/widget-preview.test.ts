@@ -1,12 +1,14 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, it as base, describe, expect, vi } from "vitest";
 
-import { useTempDir } from "../../test/support/disk-caches.js";
+import { tempDir } from "../../test/support/disk-caches.js";
 import { SERVER_CAPS_KEY } from "../features/widgets/shared/server-caps-key.js";
 import { SILENT_LOG } from "../utils/log.js";
 import { buildWidgetPreviewRouter, SHIMMED_EXTAPPS_HELPERS, SHIMMED_HOST_METHODS } from "./widget-preview.js";
+
+const it = base.extend("dir", tempDir);
 
 const FIXTURE_HTML = `<!doctype html>
 <html lang="en">
@@ -39,19 +41,15 @@ interface PreviewApp {
 }
 
 describe("widget-preview route", () => {
-  const tmp = useTempDir("mcp-paprika-widget-preview-");
-
-  beforeEach(async () => {
-    await tmp.setup();
-    await writeFile(join(tmp.dir(), "demo.html"), FIXTURE_HTML, "utf8");
+  it.beforeEach(async ({ dir }) => {
+    await writeFile(join(dir, "demo.html"), FIXTURE_HTML, "utf8");
   });
-  afterEach(async () => {
+  afterEach(() => {
     vi.unstubAllGlobals();
-    await tmp.teardown();
   });
 
-  it("resolves the widget's ext-apps import to the host shim module via an import map", async () => {
-    const router = buildWidgetPreviewRouter(SILENT_LOG, { dir: tmp.dir() });
+  it("resolves the widget's ext-apps import to the host shim module via an import map", async ({ dir }) => {
+    const router = buildWidgetPreviewRouter(SILENT_LOG, { dir });
     const res = await router.request("/widget-preview?widget=demo");
 
     expect(res.status).toBe(200);
@@ -84,8 +82,8 @@ describe("widget-preview route", () => {
     expect(shim).toContain("supportsElicitation");
   });
 
-  it("never reflects ?payload= into the served HTML (the shim reads it client-side)", async () => {
-    const router = buildWidgetPreviewRouter(SILENT_LOG, { dir: tmp.dir() });
+  it("never reflects ?payload= into the served HTML (the shim reads it client-side)", async ({ dir }) => {
+    const router = buildWidgetPreviewRouter(SILENT_LOG, { dir });
     const res = await router.request(
       `/widget-preview?widget=demo&payload=${encodeURIComponent("<script>alert(1)</script>")}`,
     );
@@ -95,15 +93,15 @@ describe("widget-preview route", () => {
     expect(body).not.toContain("alert(1)");
   });
 
-  it("rejects an oversized payload (413) before serving", async () => {
-    const router = buildWidgetPreviewRouter(SILENT_LOG, { dir: tmp.dir() });
+  it("rejects an oversized payload (413) before serving", async ({ dir }) => {
+    const router = buildWidgetPreviewRouter(SILENT_LOG, { dir });
     const huge = "x".repeat(64 * 1024 + 1);
     const res = await router.request(`/widget-preview?widget=demo&payload=${huge}`);
     expect(res.status).toBe(413);
   });
 
-  it("answers 404 for an unknown widget and 400 when none is named", async () => {
-    const router = buildWidgetPreviewRouter(SILENT_LOG, { dir: tmp.dir() });
+  it("answers 404 for an unknown widget and 400 when none is named", async ({ dir }) => {
+    const router = buildWidgetPreviewRouter(SILENT_LOG, { dir });
 
     expect((await router.request("/widget-preview?widget=missing")).status).toBe(404);
     expect((await router.request("/widget-preview")).status).toBe(400);
@@ -143,8 +141,10 @@ describe("widget-preview route", () => {
     return Array.isArray(items) ? (items as { readonly uid: string }[]) : [];
   }
 
-  it("reads the payload from the fragment, preferring it over the query, with query-only as a fallback", async () => {
-    const mod = await loadShim(tmp.dir());
+  it("reads the payload from the fragment, preferring it over the query, with query-only as a fallback", async ({
+    dir,
+  }) => {
+    const mod = await loadShim(dir);
     const payload = { uid: "g-list", name: "Test", items: [] };
     const encoded = encodeURIComponent(JSON.stringify(payload));
 
@@ -169,8 +169,10 @@ describe("widget-preview route", () => {
     ]);
   });
 
-  it("re-dates read_meal_plan's meals into the requested window, falling back to the payload's own week", async () => {
-    const mod = await loadShim(tmp.dir());
+  it("re-dates read_meal_plan's meals into the requested window, falling back to the payload's own week", async ({
+    dir,
+  }) => {
+    const mod = await loadShim(dir);
     const payload = {
       weekStart: "2026-06-29",
       meals: [
@@ -219,8 +221,10 @@ describe("widget-preview route", () => {
     });
   });
 
-  it("echoes add_grocery_items rows with fresh uids and normalized defaults, visible on the next read", async () => {
-    const mod = await loadShim(tmp.dir());
+  it("echoes add_grocery_items rows with fresh uids and normalized defaults, visible on the next read", async ({
+    dir,
+  }) => {
+    const mod = await loadShim(dir);
     const payload = { uid: "g-list", name: "Test", items: [] };
     const app = makeApp(mod, payload);
 
@@ -240,8 +244,10 @@ describe("widget-preview route", () => {
     expect(rowsOf(read).map((i) => i.uid)).toContain(addedUid);
   });
 
-  it("clears an item marked purchased earlier in the same session, not just the initially-purchased ones", async () => {
-    const mod = await loadShim(tmp.dir());
+  it("clears an item marked purchased earlier in the same session, not just the initially-purchased ones", async ({
+    dir,
+  }) => {
+    const mod = await loadShim(dir);
     const payload = {
       uid: "g-list",
       name: "Test",
@@ -259,8 +265,8 @@ describe("widget-preview route", () => {
     expect(rowsOf(read).map((i) => i.uid)).toEqual(["i3"]);
   });
 
-  it("declines clear_purchased_grocery_items on confirm() cancel, leaving items unchanged", async () => {
-    const mod = await loadShim(tmp.dir());
+  it("declines clear_purchased_grocery_items on confirm() cancel, leaving items unchanged", async ({ dir }) => {
+    const mod = await loadShim(dir);
     const payload = {
       uid: "g-list",
       name: "Test",
@@ -278,8 +284,10 @@ describe("widget-preview route", () => {
     expect(confirmSpy).toHaveBeenCalledTimes(1);
   });
 
-  it("clears on confirm() accept, and proceeds without calling confirm when elicitation isn't flagged", async () => {
-    const mod = await loadShim(tmp.dir());
+  it("clears on confirm() accept, and proceeds without calling confirm when elicitation isn't flagged", async ({
+    dir,
+  }) => {
+    const mod = await loadShim(dir);
     const payload = {
       uid: "g-list",
       name: "Test",
@@ -307,8 +315,8 @@ describe("widget-preview route", () => {
     expect(noFlagRead.structuredContent?.["items"]).toEqual([]);
   });
 
-  it("flips pantry inStock and clears only items with inStock !== false", async () => {
-    const mod = await loadShim(tmp.dir());
+  it("flips pantry inStock and clears only items with inStock !== false", async ({ dir }) => {
+    const mod = await loadShim(dir);
     const payload = {
       items: [
         { uid: "p1", ingredient: "Flour", quantity: null, aisle: null, inStock: true, expirationDate: null },
@@ -332,8 +340,10 @@ describe("widget-preview route", () => {
     expect(rowsOf(afterClear).map((i) => i.uid)).toEqual(["p2"]);
   });
 
-  it("resolves read_recipe from all three payload shapes, with canned defaults for an unmatched uid", async () => {
-    const mod = await loadShim(tmp.dir());
+  it("resolves read_recipe from all three payload shapes, with canned defaults for an unmatched uid", async ({
+    dir,
+  }) => {
+    const mod = await loadShim(dir);
 
     const browse = makeApp(mod, {
       items: [{ uid: "r1", name: "Eggs Benedict", servings: "2", totalTime: "30 min", photoResourceUri: "ui://photo" }],
@@ -393,8 +403,8 @@ describe("widget-preview route", () => {
     });
   });
 
-  it("no-ops an unknown tool, and a payload-less App answers every tool without throwing", async () => {
-    const mod = await loadShim(tmp.dir());
+  it("no-ops an unknown tool, and a payload-less App answers every tool without throwing", async ({ dir }) => {
+    const mod = await loadShim(dir);
     const app = makeApp(mod, { uid: "g-list", name: "Test", items: [] });
     const unknown = await app.callServerTool({ name: "record_widget_timing", arguments: {} });
     expect(unknown).toEqual({ content: [] });

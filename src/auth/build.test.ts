@@ -10,27 +10,20 @@
 
 import { fromAny } from "@total-typescript/shoehorn";
 import { http, HttpResponse } from "msw";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { it as base, describe, expect } from "vitest";
 
 import type { PaprikaConfig } from "../utils/config.js";
 
 import { createOidcStub } from "../../test/auth/__fixtures__/oidc-stub.js";
 import { useMswServer } from "../../test/support/msw.js";
-import { useXdgIsolation } from "../../test/support/xdg-isolation.js";
+import { xdgDir } from "../../test/support/xdg-isolation.js";
 import { SILENT_LOG } from "../utils/log.js";
 import { buildAuthContext } from "./build.js";
 import { buildAuthCaches } from "./disk.js";
 
+const it = base.extend("dir", { auto: true }, xdgDir);
+
 const msw = useMswServer([], { onUnhandledFrame: "bypass" });
-const xdg = useXdgIsolation("mcp-paprika-build-auth");
-
-beforeEach(async () => {
-  await xdg.setup();
-});
-
-afterEach(async () => {
-  await xdg.teardown();
-});
 
 function makeStdioConfig(): PaprikaConfig {
   return fromAny({
@@ -64,9 +57,9 @@ function makeHttpConfig(oauthIssuer: string, redirectAllowlist: ReadonlyArray<st
 
 describe("buildAuthContext", () => {
   describe("BA.1: returns null for stdio transport", () => {
-    it("returns null when config.transport is 'stdio'", async () => {
+    it("returns null when config.transport is 'stdio'", async ({ dir }) => {
       // if config.transport !== "http" return null
-      const cache = (await buildAuthCaches(xdg.dir()))._unsafeUnwrap();
+      const cache = (await buildAuthCaches(dir))._unsafeUnwrap();
 
       const config = makeStdioConfig();
       const result = await buildAuthContext(config, cache, SILENT_LOG);
@@ -76,9 +69,9 @@ describe("buildAuthContext", () => {
   });
 
   describe("BA.2: throws for http + no oauth config (defensive guard)", () => {
-    it("throws Error when transport is http but oauth config is undefined", async () => {
+    it("throws Error when transport is http but oauth config is undefined", async ({ dir }) => {
       // defensive guard for http without oauth block
-      const cache = (await buildAuthCaches(xdg.dir()))._unsafeUnwrap();
+      const cache = (await buildAuthCaches(dir))._unsafeUnwrap();
 
       const config: PaprikaConfig = fromAny({
         paprika: { email: "test@example.com", password: "secret" },
@@ -95,7 +88,7 @@ describe("buildAuthContext", () => {
   });
 
   describe("BA.3: happy path — builds full AuthContext with OIDC stub", () => {
-    it("returns a fully-populated AuthContext with all required fields", async () => {
+    it("returns a fully-populated AuthContext with all required fields", async ({ dir }) => {
       // builds stores, provider, cleanup, and returns AuthContext
       const oidcStub = createOidcStub({
         issuer: "https://accounts.example.test",
@@ -105,7 +98,7 @@ describe("buildAuthContext", () => {
       });
       msw.use(...oidcStub.handlers);
 
-      const cache = (await buildAuthCaches(xdg.dir()))._unsafeUnwrap();
+      const cache = (await buildAuthCaches(dir))._unsafeUnwrap();
 
       const config = makeHttpConfig("https://accounts.example.test");
       const result = await buildAuthContext(config, cache, SILENT_LOG);
@@ -127,7 +120,7 @@ describe("buildAuthContext", () => {
       expect(result!.cleanup).toBeDefined();
     });
 
-    it("normalizes raw redirect-allowlist entries to canonical origins (#147)", async () => {
+    it("normalizes raw redirect-allowlist entries to canonical origins (#147)", async ({ dir }) => {
       const oidcStub = createOidcStub({
         issuer: "https://accounts.example.test",
         clientId: "test-client-id",
@@ -136,7 +129,7 @@ describe("buildAuthContext", () => {
       });
       msw.use(...oidcStub.handlers);
 
-      const cache = (await buildAuthCaches(xdg.dir()))._unsafeUnwrap();
+      const cache = (await buildAuthCaches(dir))._unsafeUnwrap();
 
       // Path + default port should collapse to the bare origin.
       const config = makeHttpConfig("https://accounts.example.test", [
@@ -148,7 +141,7 @@ describe("buildAuthContext", () => {
       expect(result!.config.redirectAllowlist).toEqual(["https://claude.ai", "https://claude.com"]);
     });
 
-    it("fails fast when a redirect-allowlist entry is malformed (#147)", async () => {
+    it("fails fast when a redirect-allowlist entry is malformed (#147)", async ({ dir }) => {
       const oidcStub = createOidcStub({
         issuer: "https://accounts.example.test",
         clientId: "test-client-id",
@@ -157,7 +150,7 @@ describe("buildAuthContext", () => {
       });
       msw.use(...oidcStub.handlers);
 
-      const cache = (await buildAuthCaches(xdg.dir()))._unsafeUnwrap();
+      const cache = (await buildAuthCaches(dir))._unsafeUnwrap();
 
       // http for a non-loopback host is not a permitted redirect origin.
       const config = makeHttpConfig("https://accounts.example.test", ["http://evil.example.com"]);
@@ -167,7 +160,7 @@ describe("buildAuthContext", () => {
   });
 
   describe("BA.4: throws when discovery returns 500", () => {
-    it("rejects when the OIDC discovery endpoint returns a non-2xx status", async () => {
+    it("rejects when the OIDC discovery endpoint returns a non-2xx status", async ({ dir }) => {
       // fail-fast startup operation — loadDiscovery throws on non-ok
       msw.use(
         http.get("https://accounts.example.test/.well-known/openid-configuration", () =>
@@ -175,7 +168,7 @@ describe("buildAuthContext", () => {
         ),
       );
 
-      const cache = (await buildAuthCaches(xdg.dir()))._unsafeUnwrap();
+      const cache = (await buildAuthCaches(dir))._unsafeUnwrap();
 
       const config = makeHttpConfig("https://accounts.example.test");
       await expect(buildAuthContext(config, cache, SILENT_LOG)).rejects.toThrow();

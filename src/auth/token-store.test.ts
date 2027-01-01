@@ -17,13 +17,13 @@
  */
 
 import { InvalidGrantError } from "@modelcontextprotocol/sdk/server/auth/errors.js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, it as base, describe, expect, vi } from "vitest";
 
 import type { DiskClientRegistrationStore } from "./client-registration.js";
 import type { AuthCache } from "./disk.js";
 
 import { ALLOWLIST, makeVerifiedIdentity } from "../../test/auth/__fixtures__/oauth-state.js";
-import { useTempDir } from "../../test/support/disk-caches.js";
+import { tempDir } from "../../test/support/disk-caches.js";
 import { SILENT_LOG } from "../utils/log.js";
 import { AuthCodeStore } from "./auth-code-store.js";
 import { AuthRequestStore } from "./auth-request-store.js";
@@ -31,6 +31,8 @@ import { DiskClientRegistrationStore as DiskClientRegistrationStoreImpl } from "
 import { buildAuthCaches } from "./disk.js";
 import { TokenStore } from "./token-store.js";
 import { ACCESS_TOKEN_TTL_SECONDS, hashTokenForStorage, nowSeconds, REFRESH_TOKEN_TTL_SECONDS } from "./tokens.js";
+
+const it = base.extend("dir", tempDir);
 
 function makeTokenStoreInput(overrides?: Partial<Parameters<TokenStore["issueAccessRefreshPair"]>[0]>) {
   return {
@@ -50,15 +52,13 @@ function makeWireRegistration(overrides?: Partial<Record<string, unknown>>) {
 }
 
 describe("TokenStore", () => {
-  const tmp = useTempDir("paprika-token-store-");
   let cache: AuthCache;
   let clientStore: DiskClientRegistrationStore;
   let store: TokenStore;
   let now: number;
 
-  beforeEach(async () => {
-    await tmp.setup();
-    cache = (await buildAuthCaches(tmp.dir()))._unsafeUnwrap();
+  it.beforeEach(async ({ dir }) => {
+    cache = (await buildAuthCaches(dir))._unsafeUnwrap();
     clientStore = new DiskClientRegistrationStoreImpl(cache, "https://m.example.com", SILENT_LOG);
 
     now = nowSeconds();
@@ -70,9 +70,8 @@ describe("TokenStore", () => {
     await clientStore.registerClient(makeWireRegistration());
   });
 
-  afterEach(async () => {
+  afterEach(() => {
     vi.clearAllMocks();
-    await tmp.teardown();
   });
 
   describe("issueAccessRefreshPair", () => {
@@ -494,12 +493,12 @@ describe("TokenStore", () => {
   });
 
   describe("access token persists across DiskCache restart", () => {
-    it("access token persists across restart", async () => {
+    it("access token persists across restart", async ({ dir }) => {
       const input = makeTokenStoreInput();
       const { access } = (await store.issueAccessRefreshPair(input))._unsafeUnwrap();
 
       // Simulate restart with fresh DiskCache and TokenStore on the same directory
-      const cache2 = (await buildAuthCaches(tmp.dir()))._unsafeUnwrap();
+      const cache2 = (await buildAuthCaches(dir))._unsafeUnwrap();
       const store2 = new TokenStore(cache2, ALLOWLIST);
 
       // token should persist and lookup should work
@@ -510,12 +509,12 @@ describe("TokenStore", () => {
   });
 
   describe("refresh token persists across restart; rotation works", () => {
-    it("refresh token persists across restart; rotation works post-restart", async () => {
+    it("refresh token persists across restart; rotation works post-restart", async ({ dir }) => {
       const input = makeTokenStoreInput();
       const { refresh: r1 } = (await store.issueAccessRefreshPair(input))._unsafeUnwrap();
 
       // Simulate restart with fresh DiskCache and TokenStore on the same directory
-      const cache2 = (await buildAuthCaches(tmp.dir()))._unsafeUnwrap();
+      const cache2 = (await buildAuthCaches(dir))._unsafeUnwrap();
       const store2 = new TokenStore(cache2, ALLOWLIST);
 
       // refresh token should persist
@@ -534,11 +533,11 @@ describe("TokenStore", () => {
   });
 
   describe("after the operator removes a person from the allowlist and restarts the server", () => {
-    it("rejects the person's access and refresh tokens", async () => {
+    it("rejects the person's access and refresh tokens", async ({ dir }) => {
       const input = makeTokenStoreInput();
       const { access, refresh } = (await store.issueAccessRefreshPair(input))._unsafeUnwrap();
 
-      const cache2 = (await buildAuthCaches(tmp.dir()))._unsafeUnwrap();
+      const cache2 = (await buildAuthCaches(dir))._unsafeUnwrap();
       const store2 = new TokenStore(cache2, { emails: new Set(["someone-else@example.com"]), subs: new Set() });
 
       expect((await store2.lookupAccessToken(access.plaintext))._unsafeUnwrap()).toBeNull();

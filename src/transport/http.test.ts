@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fromAny } from "@total-typescript/shoehorn";
 import { Hono } from "hono";
 import { http, HttpResponse } from "msw";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, it as base, describe, expect } from "vitest";
 
 import type { PaprikaConfig } from "../utils/config.js";
 
@@ -14,7 +14,7 @@ import { useMswServer } from "../../test/support/msw.js";
 import { failLoudOnUpstream, PAPRIKA_API_BASE, paprikaSyncMockHandlers } from "../../test/support/paprika-msw.js";
 import { installTestTelemetry } from "../../test/support/telemetry-test-utils.js";
 import { makePinoCapture, SILENT_LOGGING_CONFIG } from "../../test/support/tool-test-utils.js";
-import { useXdgIsolation } from "../../test/support/xdg-isolation.js";
+import { xdgDir } from "../../test/support/xdg-isolation.js";
 import { buildAuthCaches } from "../auth/disk.js";
 import { hashTokenForStorage } from "../auth/tokens.js";
 import { accessLog, type HttpTransportHandle, startHttp, type StartHttpOptions } from "./http.js";
@@ -119,7 +119,12 @@ const msw = useMswServer([...paprikaMockHandlers(), ...oidcStub.handlers], {
   onUnhandledFrame: failLoudOnUpstream,
   onReset: () => oidcStub.resetOverrides(),
 });
-const xdg = useXdgIsolation("mcp-paprika-http");
+
+const it = base.extend("dir", { auto: true }, xdgDir);
+
+// The OAuth tests share one server, so Vitest must keep the server's folder until every test in this
+// file finishes.
+const oauthIt = base.extend("dir", { scope: "file" }, xdgDir);
 
 function makeConfig(overrides: Partial<PaprikaConfig> = {}): PaprikaConfig {
   // transport: "stdio" — buildAuthContext returns null for stdio, so these tests
@@ -141,18 +146,6 @@ function makeConfig(overrides: Partial<PaprikaConfig> = {}): PaprikaConfig {
     ...overrides,
   } as PaprikaConfig;
 }
-
-beforeEach(async () => {
-  // Note: msw.resetHandlers() is called by the composable's afterEach hook.
-  // Paprika handlers are permanent (passed to setupServer), so no need to re-add.
-  // OIDC stub handlers are also permanent, but resetOverrides() is called via
-  // composable's onReset callback to clear any per-test handler overrides.
-  await xdg.setup();
-});
-
-afterEach(async () => {
-  await xdg.teardown();
-});
 
 /** Parse a single SSE `event: message\ndata: {...}` frame and return the parsed JSON. */
 function parseSseFrame(text: string): unknown {
@@ -778,34 +771,18 @@ function makeClaudeAiRegistration(): Record<string, unknown> {
 }
 
 describe("HTTP transport — OAuth mounted", () => {
-  // Single server instance shared across all OAuth wire tests.
-  // This is an integration setup — uses beforeAll/afterAll with one handle.
-  //
-  // We manage a dedicated tempdir here (not relying on the outer beforeEach)
-  // because the OAuth server is created once in beforeAll and must point at a
-  // stable cache directory for its entire lifetime.  The outer beforeEach
-  // tempdir is scoped per-test and gets deleted by afterEach — after C1 fixed
-  // XDG_CACHE_HOME to be read dynamically, the server's DiskCache would point
-  // at a deleted directory from test 2 onward if we didn't own the lifecycle.
+  let oauthDir: string;
   let oauthHandle: HttpTransportHandle;
   let oauthPort: number;
-  const oauthXdg = useXdgIsolation("mcp-paprika-oauth");
 
-  beforeAll(async () => {
-    // Allocate a dedicated tempdir that lives for the whole OAuth suite.
-    await oauthXdg.setup();
-
-    // Note: oidcStub handlers are already registered at module scope as permanent
-    // handlers via useMswServer(), so the OAuth tests inherit them.
-    const config = makeOAuthConfig();
-    oauthHandle = await startHttp(config);
+  oauthIt.beforeAll(async ({ dir }) => {
+    oauthDir = dir;
+    oauthHandle = await startHttp(makeOAuthConfig());
     oauthPort = oauthHandle.port;
   });
 
   afterAll(async () => {
     await oauthHandle.shutdown();
-    // Restore env vars and clean up the dedicated tempdir.
-    await oauthXdg.teardown();
   });
 
   describe("OAuth authorization server metadata", () => {
@@ -957,7 +934,7 @@ describe("HTTP transport — OAuth mounted", () => {
       // Seed the cache directly via DiskCache (bypassing HTTP rate-limit) so the cap
       // check sees >= 50 existing clients.  buildClientCap reads cache.getAllOAuthClients()
       // on every POST /register — fresh disk files are visible on the very next call.
-      const cacheDir = join(oauthXdg.dir(), "mcp-paprika");
+      const cacheDir = join(oauthDir, "mcp-paprika");
       const seedCache = (await buildAuthCaches(cacheDir))._unsafeUnwrap();
 
       // Count existing clients (from other tests in this suite).
@@ -986,7 +963,7 @@ describe("HTTP transport — OAuth mounted", () => {
     /** Seeds an access token for `subject` straight into the auth cache the server reads. */
     async function seedToken(subject: string): Promise<string> {
       const plaintext = `test-token-${randomUUID()}`;
-      const cache = (await buildAuthCaches(join(oauthXdg.dir(), "mcp-paprika")))._unsafeUnwrap();
+      const cache = (await buildAuthCaches(join(oauthDir, "mcp-paprika")))._unsafeUnwrap();
       (
         await cache.oauthTokens.put(
           makeOAuthToken({

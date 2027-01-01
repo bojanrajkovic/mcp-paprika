@@ -1,32 +1,26 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
-import { afterEach, beforeEach, describe, expect } from "vitest";
+import { describe, expect } from "vitest";
 
 import { renderToolReference } from "../../scripts/tool-specs.js";
-import { useTempDir } from "../../test/support/disk-caches.js";
+import { tempDir } from "../../test/support/disk-caches.js";
 import { makeKernelInfra } from "../../test/support/kernel-harness.js";
-import { it } from "../../test/support/tool-specs.js";
+import { it as base } from "../../test/support/tool-specs.js";
 import { registeredModules } from "./registry.js";
 // Side-effect: every domain/feature module self-registers, so `registeredModules()`
 // is populated and we can build the full registered surface.
 import "./modules.generated.js";
 
+const it = base.extend("dir", tempDir);
+
 const README = fileURLToPath(new URL("../../docs/tools/README.md", import.meta.url));
 
 describe("tool reference (docs/tools/README.md)", () => {
-  const tmp = useTempDir("paprika-tool-ref-");
-  beforeEach(async () => {
-    await tmp.setup();
-  });
-  afterEach(async () => {
-    await tmp.teardown();
-  });
-
-  it("documents EXACTLY the tools the kernel registers (no drift)", async ({ specs }) => {
+  it("documents EXACTLY the tools the kernel registers (no drift)", async ({ dir, specs }) => {
     // What the kernel registers: every module's built `tools`, which carry the same
     // `spec` the generator reads — built without a sync cycle (construction only).
-    const infra = makeKernelInfra({ cacheDir: tmp.dir() });
+    const infra = makeKernelInfra({ cacheDir: dir });
     const registered = new Set<string>();
     for (const m of registeredModules()) {
       const built = await m.build(infra, {});

@@ -1,13 +1,13 @@
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect } from "vitest";
 
 import type { PaprikaConfig } from "../utils/config.js";
 import type { Infra } from "./registry.js";
 
-import { useTempDir } from "../../test/support/disk-caches.js";
+import { tempDir } from "../../test/support/disk-caches.js";
 import { connectInMemoryMcp } from "../../test/support/in-memory-mcp.js";
-import { it } from "../../test/support/tool-specs.js";
+import { it as base } from "../../test/support/tool-specs.js";
 import { GeneratedImageStore } from "../features/generated-image-store.js";
 import { PaprikaClient } from "../paprika/client.js";
 import { buildBrandedServer } from "../server/build.js";
@@ -16,6 +16,8 @@ import { SILENT_LOG } from "../utils/log.js";
 import { buildKernel } from "./registry.js";
 // Side-effect: register every kernel module so buildKernel's default module list is populated.
 import "./modules.generated.js";
+
+const it = base.extend("dir", tempDir);
 
 /**
  * The GENERAL structured-output × SDK conformance gate (ADR-0013).
@@ -35,7 +37,6 @@ import "./modules.generated.js";
 const API_BASE = "https://paprikaapp.com/api/v2/sync";
 
 const server = setupServer();
-const tmp = useTempDir("paprika-structured-conformance-");
 
 beforeAll(() => {
   server.listen();
@@ -44,7 +45,6 @@ afterAll(() => {
   server.close();
 });
 beforeEach(async () => {
-  await tmp.setup();
   server.resetHandlers();
   // Every entity endpoint returns empty, so the initial sync marks each store synced
   // (so the read tools' cold-start guards pass) with no data.
@@ -65,19 +65,16 @@ beforeEach(async () => {
     server.use(http.get(`${API_BASE}/${path}/`, () => HttpResponse.json({ result: [] })));
   }
 });
-afterEach(async () => {
-  await tmp.teardown();
-});
 
 const KERNEL_TEST_CONFIG = {
   transport: "stdio",
   sync: { enabled: true, pendingWriteTtl: 60_000, interval: 60_000, recipeFetchConcurrency: 4, bootTimeout: 60_000 },
 } as unknown as PaprikaConfig;
 
-async function buildRegisteredMcp() {
+async function buildRegisteredMcp(dir: string) {
   const infra: Infra = {
     client: new PaprikaClient("test@example.com", "password"),
-    cacheDir: tmp.dir(),
+    cacheDir: dir,
     log: SILENT_LOG,
     config: KERNEL_TEST_CONFIG,
     indexEvents: createIndexEvents(SILENT_LOG),
@@ -91,6 +88,7 @@ async function buildRegisteredMcp() {
 
 describe("structured output: every schema validates through the SDK (full surface)", () => {
   it("every schema-bearing tool advertises its outputSchema in tools/list (toJsonSchema serializes)", async ({
+    dir,
     specs,
   }) => {
     const schemaBearing = specs
@@ -99,7 +97,7 @@ describe("structured output: every schema validates through the SDK (full surfac
       .sort();
     expect(schemaBearing.length).toBeGreaterThan(0); // sanity: the tool list loaded
 
-    const mcp = await buildRegisteredMcp();
+    const mcp = await buildRegisteredMcp(dir);
     try {
       const { tools } = await mcp.client.listTools();
       const advertised = new Map(tools.map((t) => [t.name, t]));
@@ -112,8 +110,8 @@ describe("structured output: every schema validates through the SDK (full surfac
     }
   });
 
-  it("representative reads validate their real empty-success payload through validateToolOutput", async () => {
-    const mcp = await buildRegisteredMcp();
+  it("representative reads validate their real empty-success payload through validateToolOutput", async ({ dir }) => {
+    const mcp = await buildRegisteredMcp(dir);
     try {
       // Span the schema shapes: paginated list, plain `{ items }` catalog, the meal row.
       // Each is synced-but-empty, so it returns its empty-success structuredContent, which

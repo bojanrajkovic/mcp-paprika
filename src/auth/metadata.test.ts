@@ -1,8 +1,8 @@
 import { Hono } from "hono";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { it as base, describe, expect } from "vitest";
 
 import { ALLOWLIST } from "../../test/auth/__fixtures__/oauth-state.js";
-import { useTempDir } from "../../test/support/disk-caches.js";
+import { tempDir } from "../../test/support/disk-caches.js";
 import { BRANDING, FAVICON_PATH } from "../utils/branding.js";
 import { SILENT_LOG } from "../utils/log.js";
 import { AuthCodeStore } from "./auth-code-store.js";
@@ -14,14 +14,14 @@ import { PendingAuthorizationStore } from "./pending-authorization-store.js";
 import { MintingOAuthServerProvider } from "./provider.js";
 import { TokenStore } from "./token-store.js";
 
+const it = base.extend("dir", tempDir);
+
 describe("OAuth Metadata Customization", () => {
-  const tmp = useTempDir("paprika-metadata-");
   let cache: AuthCache;
   let provider: MintingOAuthServerProvider;
 
-  beforeEach(async () => {
-    await tmp.setup();
-    cache = (await buildAuthCaches(tmp.dir()))._unsafeUnwrap();
+  it.beforeEach(async ({ dir }) => {
+    cache = (await buildAuthCaches(dir))._unsafeUnwrap();
 
     const clientStore = new DiskClientRegistrationStore(cache, "https://mcp.example.com", SILENT_LOG);
     const tokenStore = new TokenStore(cache, ALLOWLIST);
@@ -57,10 +57,6 @@ describe("OAuth Metadata Customization", () => {
       "https://mcp.example.com",
       SILENT_LOG,
     );
-  });
-
-  afterEach(async () => {
-    await tmp.teardown();
   });
 
   describe("buildCustomizedAuthorizationServerMetadata", () => {

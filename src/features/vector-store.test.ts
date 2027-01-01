@@ -3,19 +3,21 @@ import { join } from "node:path";
 
 import { fromAny } from "@total-typescript/shoehorn";
 import { errAsync, okAsync, ResultAsync } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { it as base, beforeEach, describe, expect, vi } from "vitest";
 import type { Mocked } from "vitest";
 
 import type { RecipeUid } from "../domains/recipe/ids.js";
 import type { EmbeddingClient, EmbeddingFailure } from "./embeddings.js";
 
 import { makeRecipe } from "../../test/domains/recipe/__fixtures__/recipes.js";
-import { useTempDir } from "../../test/support/disk-caches.js";
+import { tempDir } from "../../test/support/disk-caches.js";
 import { makePinoCapture } from "../../test/support/tool-test-utils.js";
 import { recipeToEmbeddingText } from "./embeddings.js";
 import { VectorIndexError } from "./json-vector-index.js";
 import { VectorStoreError } from "./vector-store-errors.js";
 import { contentHash, VectorStore } from "./vector-store.js";
+
+const it = base.extend("dir", tempDir);
 
 describe("VectorStore contentHash", () => {
   describe("SHA-256 stability", () => {
@@ -140,20 +142,13 @@ async function stubIndexDefaults(): Promise<void> {
 }
 
 describe("VectorStore init", () => {
-  const tmp = useTempDir("paprika-vector-store-");
-
   beforeEach(async () => {
-    await tmp.setup();
     vi.clearAllMocks();
     await stubIndexDefaults();
   });
 
-  afterEach(async () => {
-    await tmp.teardown();
-  });
-
   describe("First run - creates index and empty hash map", () => {
-    it("creates the vector index when none exists", async () => {
+    it("creates the vector index when none exists", async ({ dir }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
       const mockCreateIndex = vi.spyOn((JsonVectorIndex as any).prototype, "createIndex");
@@ -162,7 +157,7 @@ describe("VectorStore init", () => {
       mockCreateIndex.mockReturnValue(okAsync(undefined));
 
       const embedder = makeMockEmbedder();
-      const store = new VectorStore(tmp.dir(), embedder, "test-model", 1);
+      const store = new VectorStore(dir, embedder, "test-model", 1);
       (await store.init())._unsafeUnwrap();
 
       expect(mockIsIndexCreated).toHaveBeenCalled();
@@ -172,14 +167,14 @@ describe("VectorStore init", () => {
   });
 
   describe("Subsequent run - loads existing hash map and opens index", () => {
-    it("loads valid hash-index.json and does not recreate index", async () => {
+    it("loads valid hash-index.json and does not recreate index", async ({ dir }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
 
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
       const mockCreateIndex = vi.spyOn((JsonVectorIndex as any).prototype, "createIndex");
 
       // Write valid hash-index.json before init
-      const vectorsDir = join(tmp.dir(), "vectors");
+      const vectorsDir = join(dir, "vectors");
       await mkdir(vectorsDir, { recursive: true });
       const hashIndexPath = join(vectorsDir, "hash-index.json");
       const validIndex = { "recipe-1": "hash-abc", "recipe-2": "hash-def" };
@@ -189,7 +184,7 @@ describe("VectorStore init", () => {
       mockCreateIndex.mockReturnValue(okAsync(undefined));
 
       const embedder = makeMockEmbedder();
-      const store = new VectorStore(tmp.dir(), embedder, "test-model", 1);
+      const store = new VectorStore(dir, embedder, "test-model", 1);
       (await store.init())._unsafeUnwrap();
 
       // Verify index was already created so createIndex not called
@@ -201,13 +196,13 @@ describe("VectorStore init", () => {
   });
 
   describe("Corruption recovery - invalid JSON", () => {
-    it("recovers from corrupted hash-index.json (invalid JSON) and emits warn log", async () => {
+    it("recovers from corrupted hash-index.json (invalid JSON) and emits warn log", async ({ dir }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
 
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
 
       // Write invalid JSON to hash-index.json
-      const vectorsDir = join(tmp.dir(), "vectors");
+      const vectorsDir = join(dir, "vectors");
       await mkdir(vectorsDir, { recursive: true });
       const hashIndexPath = join(vectorsDir, "hash-index.json");
       await writeFile(hashIndexPath, "{invalid json");
@@ -216,7 +211,7 @@ describe("VectorStore init", () => {
 
       const embedder = makeMockEmbedder();
       const { log, records } = makePinoCapture();
-      const store = new VectorStore(tmp.dir(), embedder, "test-model", 1, log);
+      const store = new VectorStore(dir, embedder, "test-model", 1, log);
       (await store.init())._unsafeUnwrap();
 
       // Verify warn record (pino level 40) was emitted with corruption message
@@ -234,13 +229,13 @@ describe("VectorStore init", () => {
       expect(store.size).toBe(0);
     });
 
-    it("recovers from corrupted hash-index.json (schema mismatch) and emits warn log", async () => {
+    it("recovers from corrupted hash-index.json (schema mismatch) and emits warn log", async ({ dir }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
 
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
 
       // Write valid JSON but invalid schema (not a record, but an array)
-      const vectorsDir = join(tmp.dir(), "vectors");
+      const vectorsDir = join(dir, "vectors");
       await mkdir(vectorsDir, { recursive: true });
       const hashIndexPath = join(vectorsDir, "hash-index.json");
       await writeFile(hashIndexPath, JSON.stringify(["not", "a", "record"]));
@@ -249,7 +244,7 @@ describe("VectorStore init", () => {
 
       const embedder = makeMockEmbedder();
       const { log, records } = makePinoCapture();
-      const store = new VectorStore(tmp.dir(), embedder, "test-model", 1, log);
+      const store = new VectorStore(dir, embedder, "test-model", 1, log);
       (await store.init())._unsafeUnwrap();
 
       // Verify warn record (pino level 40) was emitted with schema-mismatch message
@@ -263,7 +258,7 @@ describe("VectorStore init", () => {
   });
 
   describe("Corruption recovery - corrupted vector index", () => {
-    it("recovers from a corrupted vector index by recreating and emits warn log", async () => {
+    it("recovers from a corrupted vector index by recreating and emits warn log", async ({ dir }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
 
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
@@ -275,7 +270,7 @@ describe("VectorStore init", () => {
 
       const embedder = makeMockEmbedder();
       const { log, records } = makePinoCapture();
-      const store = new VectorStore(tmp.dir(), embedder, "test-model", 1, log);
+      const store = new VectorStore(dir, embedder, "test-model", 1, log);
       (await store.init())._unsafeUnwrap();
 
       // Verify warn record (pino level 40) was emitted with corruption message
@@ -287,7 +282,7 @@ describe("VectorStore init", () => {
       expect(store.size).toBe(0);
     });
 
-    it("recovers when an existing index loads as corrupt (loadIndexData throws) at init", async () => {
+    it("recovers when an existing index loads as corrupt (loadIndexData throws) at init", async ({ dir }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
       const mockLoadIndexData = vi.spyOn((JsonVectorIndex as any).prototype, "loadIndexData");
@@ -304,14 +299,14 @@ describe("VectorStore init", () => {
       // A stale hash-index.json from before the corruption. Recovery must clear
       // it on disk too, or a restart would reload these hashes against the now-
       // empty index and skip every "unchanged" recipe forever.
-      const vectorsDir = join(tmp.dir(), "vectors");
+      const vectorsDir = join(dir, "vectors");
       await mkdir(vectorsDir, { recursive: true });
       const hashIndexPath = join(vectorsDir, "hash-index.json");
       await writeFile(hashIndexPath, JSON.stringify({ "recipe-1": "hash-abc", "recipe-2": "hash-def" }));
 
       const embedder = makeMockEmbedder();
       const { log, records } = makePinoCapture();
-      const store = new VectorStore(tmp.dir(), embedder, "test-model", 1, log);
+      const store = new VectorStore(dir, embedder, "test-model", 1, log);
       (await store.init())._unsafeUnwrap();
 
       const warnRecords = records.filter((r) => r["level"] === 40);
@@ -325,7 +320,7 @@ describe("VectorStore init", () => {
   });
 
   describe("Model change detection", () => {
-    it("clears hashes when stored model differs from current model and emits info log", async () => {
+    it("clears hashes when stored model differs from current model and emits info log", async ({ dir }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
       const mockBeginUpdate = vi.spyOn((JsonVectorIndex as any).prototype, "beginUpdate");
@@ -341,7 +336,7 @@ describe("VectorStore init", () => {
       embedder.embedBatch.mockReturnValue(okAsync([[1, 0, 0]]));
 
       // First run with model-a: index a recipe (no capture needed for first run)
-      const store1 = new VectorStore(tmp.dir(), embedder, "model-a", 1);
+      const store1 = new VectorStore(dir, embedder, "model-a", 1);
       (await store1.init())._unsafeUnwrap();
       const recipe = makeRecipe({ uid: "recipe-1" as RecipeUid });
       (await store1.indexRecipes([recipe], () => []))._unsafeUnwrap();
@@ -352,7 +347,7 @@ describe("VectorStore init", () => {
       await stubIndexDefaults();
       mockIsIndexCreated.mockResolvedValue(true);
       const { log, records } = makePinoCapture();
-      const store2 = new VectorStore(tmp.dir(), embedder, "model-b", 1, log);
+      const store2 = new VectorStore(dir, embedder, "model-b", 1, log);
       (await store2.init())._unsafeUnwrap();
 
       expect(store2.size).toBe(0);
@@ -364,7 +359,9 @@ describe("VectorStore init", () => {
       expect(modelChangedRecord!["newModel"]).toBe("model-b");
     });
 
-    it("recreates the index (not just hashes) on model change so a new vector dimension cannot deadlock", async () => {
+    it("recreates the index (not just hashes) on model change so a new vector dimension cannot deadlock", async ({
+      dir,
+    }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
       const mockCreateIndex = vi.spyOn((JsonVectorIndex as any).prototype, "createIndex");
@@ -376,7 +373,7 @@ describe("VectorStore init", () => {
       embedder.embedBatch.mockReturnValue(okAsync([[1, 0, 0]]));
 
       // First run establishes vector-meta.json with model-a.
-      const store1 = new VectorStore(tmp.dir(), embedder, "model-a", 1);
+      const store1 = new VectorStore(dir, embedder, "model-a", 1);
       (await store1.init())._unsafeUnwrap();
       (await store1.indexRecipes([makeRecipe({ uid: "recipe-1" as RecipeUid })], () => []))._unsafeUnwrap();
 
@@ -385,14 +382,14 @@ describe("VectorStore init", () => {
       vi.clearAllMocks();
       await stubIndexDefaults();
       mockIsIndexCreated.mockResolvedValue(true);
-      const store2 = new VectorStore(tmp.dir(), embedder, "model-b", 1);
+      const store2 = new VectorStore(dir, embedder, "model-b", 1);
       (await store2.init())._unsafeUnwrap();
 
       expect(mockCreateIndex).toHaveBeenCalledWith({ version: 1, deleteIfExists: true });
       expect(store2.size).toBe(0);
     });
 
-    it("clears hashes when schema version changes between runs and emits info log", async () => {
+    it("clears hashes when schema version changes between runs and emits info log", async ({ dir }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
       const mockBeginUpdate = vi.spyOn((JsonVectorIndex as any).prototype, "beginUpdate");
@@ -408,7 +405,7 @@ describe("VectorStore init", () => {
       embedder.embedBatch.mockReturnValue(okAsync([[1, 0, 0]]));
 
       // First run with schema version 1 (no capture for first run)
-      const store1 = new VectorStore(tmp.dir(), embedder, "same-model", 1);
+      const store1 = new VectorStore(dir, embedder, "same-model", 1);
       (await store1.init())._unsafeUnwrap();
       const recipe = makeRecipe({ uid: "recipe-1" as RecipeUid });
       (await store1.indexRecipes([recipe], () => []))._unsafeUnwrap();
@@ -419,7 +416,7 @@ describe("VectorStore init", () => {
       await stubIndexDefaults();
       mockIsIndexCreated.mockResolvedValue(true);
       const { log, records } = makePinoCapture();
-      const store2 = new VectorStore(tmp.dir(), embedder, "same-model", 2, log);
+      const store2 = new VectorStore(dir, embedder, "same-model", 2, log);
       (await store2.init())._unsafeUnwrap();
 
       expect(store2.size).toBe(0);
@@ -431,7 +428,7 @@ describe("VectorStore init", () => {
       expect(schemaChangedRecord).toBeDefined();
     });
 
-    it("preserves hashes when model is unchanged between runs", async () => {
+    it("preserves hashes when model is unchanged between runs", async ({ dir }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
       const mockBeginUpdate = vi.spyOn((JsonVectorIndex as any).prototype, "beginUpdate");
@@ -447,7 +444,7 @@ describe("VectorStore init", () => {
       embedder.embedBatch.mockReturnValue(okAsync([[1, 0, 0]]));
 
       // First run
-      const store1 = new VectorStore(tmp.dir(), embedder, "same-model", 1);
+      const store1 = new VectorStore(dir, embedder, "same-model", 1);
       (await store1.init())._unsafeUnwrap();
       const recipe = makeRecipe({ uid: "recipe-1" as RecipeUid });
       (await store1.indexRecipes([recipe], () => []))._unsafeUnwrap();
@@ -456,7 +453,7 @@ describe("VectorStore init", () => {
       vi.clearAllMocks();
       await stubIndexDefaults();
       mockIsIndexCreated.mockResolvedValue(true);
-      const store2 = new VectorStore(tmp.dir(), embedder, "same-model", 1);
+      const store2 = new VectorStore(dir, embedder, "same-model", 1);
       (await store2.init())._unsafeUnwrap();
 
       expect(store2.size).toBe(1);
@@ -464,7 +461,9 @@ describe("VectorStore init", () => {
   });
 
   describe("Logger injection and cold-start silence", () => {
-    it("backward-compat: VectorStore(cacheDir, embedder, modelId, schemaVersion) without log still works", async () => {
+    it("backward-compat: VectorStore(cacheDir, embedder, modelId, schemaVersion) without log still works", async ({
+      dir,
+    }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
       const mockCreateIndex = vi.spyOn((JsonVectorIndex as any).prototype, "createIndex");
@@ -474,13 +473,13 @@ describe("VectorStore init", () => {
 
       const embedder = makeMockEmbedder();
       // No log argument — defaults to silent logger
-      const store = new VectorStore(tmp.dir(), embedder, "test-model", 1);
+      const store = new VectorStore(dir, embedder, "test-model", 1);
       (await store.init())._unsafeUnwrap();
 
       expect(store.size).toBe(0);
     });
 
-    it("emits no log records on cold-start when hash-index.json is absent (ENOENT)", async () => {
+    it("emits no log records on cold-start when hash-index.json is absent (ENOENT)", async ({ dir }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
       const mockCreateIndex = vi.spyOn((JsonVectorIndex as any).prototype, "createIndex");
@@ -490,7 +489,7 @@ describe("VectorStore init", () => {
 
       const embedder = makeMockEmbedder();
       const { log, records } = makePinoCapture();
-      const store = new VectorStore(tmp.dir(), embedder, "test-model", 1, log);
+      const store = new VectorStore(dir, embedder, "test-model", 1, log);
       (await store.init())._unsafeUnwrap();
 
       // ENOENT on hash-index.json is silent by design (cold-start)
@@ -501,20 +500,13 @@ describe("VectorStore init", () => {
 });
 
 describe("VectorStore indexRecipes", () => {
-  const tmp = useTempDir("paprika-vector-store-");
-
   beforeEach(async () => {
-    await tmp.setup();
     vi.clearAllMocks();
     await stubIndexDefaults();
   });
 
-  afterEach(async () => {
-    await tmp.teardown();
-  });
-
   describe("Embeds and upserts recipes with changed content hash", () => {
-    it("calls embedBatch and upserts items for new recipes", async () => {
+    it("calls embedBatch and upserts items for new recipes", async ({ dir }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
 
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
@@ -535,7 +527,7 @@ describe("VectorStore indexRecipes", () => {
         ]),
       );
 
-      const store = new VectorStore(tmp.dir(), embedder, "test-model", 1);
+      const store = new VectorStore(dir, embedder, "test-model", 1);
       (await store.init())._unsafeUnwrap();
 
       const recipe1 = makeRecipe({ uid: "recipe-1" as RecipeUid });
@@ -560,7 +552,7 @@ describe("VectorStore indexRecipes", () => {
       expect(result).toEqual({ indexed: 2, skipped: 0, total: 2 });
     });
 
-    it("skips a recipe with a degenerate (zero-norm) embedding without aborting the batch", async () => {
+    it("skips a recipe with a degenerate (zero-norm) embedding without aborting the batch", async ({ dir }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
       vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated").mockResolvedValue(false);
       vi.spyOn((JsonVectorIndex as any).prototype, "beginUpdate").mockReturnValue(okAsync(undefined));
@@ -580,7 +572,7 @@ describe("VectorStore indexRecipes", () => {
       );
 
       const { log, records } = makePinoCapture();
-      const store = new VectorStore(tmp.dir(), embedder, "test-model", 1, log);
+      const store = new VectorStore(dir, embedder, "test-model", 1, log);
       (await store.init())._unsafeUnwrap();
 
       const good = makeRecipe({ uid: "recipe-good" as RecipeUid });
@@ -603,7 +595,7 @@ describe("VectorStore indexRecipes", () => {
   });
 
   describe("Skips recipes with unchanged content hash", () => {
-    it("skips recipes with matching content hash", async () => {
+    it("skips recipes with matching content hash", async ({ dir }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
 
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
@@ -619,7 +611,7 @@ describe("VectorStore indexRecipes", () => {
       const embedder = makeMockEmbedder();
       embedder.embedBatch.mockReturnValue(okAsync([[1, 0, 0]]));
 
-      const store = new VectorStore(tmp.dir(), embedder, "test-model", 1);
+      const store = new VectorStore(dir, embedder, "test-model", 1);
       (await store.init())._unsafeUnwrap();
 
       const recipe = makeRecipe({ uid: "recipe-1" as RecipeUid });
@@ -643,7 +635,7 @@ describe("VectorStore indexRecipes", () => {
   });
 
   describe("Returns correct IndexingResult with counts", () => {
-    it("returns correct indexed, skipped, total counts", async () => {
+    it("returns correct indexed, skipped, total counts", async ({ dir }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
 
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
@@ -659,7 +651,7 @@ describe("VectorStore indexRecipes", () => {
       const embedder = makeMockEmbedder();
       embedder.embedBatch.mockReturnValue(okAsync([[1, 0, 0]]));
 
-      const store = new VectorStore(tmp.dir(), embedder, "test-model", 1);
+      const store = new VectorStore(dir, embedder, "test-model", 1);
       (await store.init())._unsafeUnwrap();
 
       const recipe1 = makeRecipe({ uid: "recipe-1" as RecipeUid });
@@ -692,7 +684,7 @@ describe("VectorStore indexRecipes", () => {
   });
 
   describe("Persists hash map after indexing", () => {
-    it("writes updated hash-index.json after indexing", async () => {
+    it("writes updated hash-index.json after indexing", async ({ dir }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
 
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
@@ -708,14 +700,14 @@ describe("VectorStore indexRecipes", () => {
       const embedder = makeMockEmbedder();
       embedder.embedBatch.mockReturnValue(okAsync([[1, 0, 0]]));
 
-      const store = new VectorStore(tmp.dir(), embedder, "test-model", 1);
+      const store = new VectorStore(dir, embedder, "test-model", 1);
       (await store.init())._unsafeUnwrap();
 
       const recipe = makeRecipe({ uid: "recipe-1" as RecipeUid });
       (await store.indexRecipes([recipe], () => []))._unsafeUnwrap();
 
       // Read the persisted hash-index.json
-      const hashIndexPath = join(tmp.dir(), "vectors", "hash-index.json");
+      const hashIndexPath = join(dir, "vectors", "hash-index.json");
       const content = await readFile(hashIndexPath, "utf-8");
       const hashes = JSON.parse(content);
 
@@ -725,7 +717,7 @@ describe("VectorStore indexRecipes", () => {
   });
 
   describe("Empty recipe list returns zero counts", () => {
-    it("returns { indexed: 0, skipped: 0, total: 0 } and does not call embedBatch", async () => {
+    it("returns { indexed: 0, skipped: 0, total: 0 } and does not call embedBatch", async ({ dir }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
 
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
@@ -734,7 +726,7 @@ describe("VectorStore indexRecipes", () => {
 
       const embedder = makeMockEmbedder();
 
-      const store = new VectorStore(tmp.dir(), embedder, "test-model", 1);
+      const store = new VectorStore(dir, embedder, "test-model", 1);
       (await store.init())._unsafeUnwrap();
 
       const result = (await store.indexRecipes([], () => []))._unsafeUnwrap();
@@ -745,7 +737,7 @@ describe("VectorStore indexRecipes", () => {
   });
 
   describe("Hash map persists across VectorStore restarts", () => {
-    it("loads previously saved hashes and skips unchanged recipes on restart", async () => {
+    it("loads previously saved hashes and skips unchanged recipes on restart", async ({ dir }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
 
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
@@ -762,7 +754,7 @@ describe("VectorStore indexRecipes", () => {
       embedder.embedBatch.mockReturnValue(okAsync([[1, 0, 0]]));
 
       // First store instance
-      const store1 = new VectorStore(tmp.dir(), embedder, "test-model", 1);
+      const store1 = new VectorStore(dir, embedder, "test-model", 1);
       (await store1.init())._unsafeUnwrap();
       const recipe = makeRecipe({ uid: "recipe-1" as RecipeUid });
       (await store1.indexRecipes([recipe], () => []))._unsafeUnwrap();
@@ -777,7 +769,7 @@ describe("VectorStore indexRecipes", () => {
       mockEndUpdate.mockReturnValue(okAsync(undefined));
 
       // Create new store instance pointing to the same directory
-      const store2 = new VectorStore(tmp.dir(), embedder, "test-model", 1);
+      const store2 = new VectorStore(dir, embedder, "test-model", 1);
       (await store2.init())._unsafeUnwrap();
 
       // Index the same recipe again
@@ -791,20 +783,13 @@ describe("VectorStore indexRecipes", () => {
 });
 
 describe("VectorStore search", () => {
-  const tmp = useTempDir("paprika-vector-store-");
-
   beforeEach(async () => {
-    await tmp.setup();
     vi.clearAllMocks();
     await stubIndexDefaults();
   });
 
-  afterEach(async () => {
-    await tmp.teardown();
-  });
-
   describe("Embeds query and returns SemanticResult array", () => {
-    it("returns results with uid, score, and recipeName", async () => {
+    it("returns results with uid, score, and recipeName", async ({ dir }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
 
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
@@ -827,7 +812,7 @@ describe("VectorStore search", () => {
       const embedder = makeMockEmbedder();
       embedder.embed.mockReturnValue(okAsync([1, 0, 0]));
 
-      const store = new VectorStore(tmp.dir(), embedder, "test-model", 1);
+      const store = new VectorStore(dir, embedder, "test-model", 1);
       (await store.init())._unsafeUnwrap();
 
       const results = (await store.search("pasta recipe", 10))._unsafeUnwrap();
@@ -842,7 +827,7 @@ describe("VectorStore search", () => {
   });
 
   describe("Results are ordered by descending similarity score", () => {
-    it("returns results sorted by score descending", async () => {
+    it("returns results sorted by score descending", async ({ dir }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
 
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
@@ -869,7 +854,7 @@ describe("VectorStore search", () => {
       const embedder = makeMockEmbedder();
       embedder.embed.mockReturnValue(okAsync([1, 0, 0]));
 
-      const store = new VectorStore(tmp.dir(), embedder, "test-model", 1);
+      const store = new VectorStore(dir, embedder, "test-model", 1);
       (await store.init())._unsafeUnwrap();
 
       const results = (await store.search("query", 10))._unsafeUnwrap();
@@ -881,7 +866,7 @@ describe("VectorStore search", () => {
   });
 
   describe("Empty index returns empty array", () => {
-    it("returns empty array when no results found", async () => {
+    it("returns empty array when no results found", async ({ dir }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
 
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
@@ -893,7 +878,7 @@ describe("VectorStore search", () => {
       const embedder = makeMockEmbedder();
       embedder.embed.mockReturnValue(okAsync([1, 0, 0]));
 
-      const store = new VectorStore(tmp.dir(), embedder, "test-model", 1);
+      const store = new VectorStore(dir, embedder, "test-model", 1);
       (await store.init())._unsafeUnwrap();
 
       const results = (await store.search("query", 10))._unsafeUnwrap();
@@ -904,20 +889,13 @@ describe("VectorStore search", () => {
 });
 
 describe("VectorStore removeRecipe", () => {
-  const tmp = useTempDir("paprika-vector-store-");
-
   beforeEach(async () => {
-    await tmp.setup();
     vi.clearAllMocks();
     await stubIndexDefaults();
   });
 
-  afterEach(async () => {
-    await tmp.teardown();
-  });
-
   describe("Deletes item from the vector index and removes from hash map", () => {
-    it("removes recipe from both the vector index and hash map", async () => {
+    it("removes recipe from both the vector index and hash map", async ({ dir }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
 
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
@@ -935,7 +913,7 @@ describe("VectorStore removeRecipe", () => {
       const embedder = makeMockEmbedder();
       embedder.embedBatch.mockReturnValue(okAsync([[1, 0, 0]]));
 
-      const store = new VectorStore(tmp.dir(), embedder, "test-model", 1);
+      const store = new VectorStore(dir, embedder, "test-model", 1);
       (await store.init())._unsafeUnwrap();
 
       const recipe = makeRecipe({ uid: "recipe-1" as RecipeUid });
@@ -959,7 +937,7 @@ describe("VectorStore removeRecipe", () => {
   });
 
   describe("Persists hash map after removal", () => {
-    it("writes updated hash-index.json after removal", async () => {
+    it("writes updated hash-index.json after removal", async ({ dir }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
 
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
@@ -977,7 +955,7 @@ describe("VectorStore removeRecipe", () => {
       const embedder = makeMockEmbedder();
       embedder.embedBatch.mockReturnValue(okAsync([[1, 0, 0]]));
 
-      const store = new VectorStore(tmp.dir(), embedder, "test-model", 1);
+      const store = new VectorStore(dir, embedder, "test-model", 1);
       (await store.init())._unsafeUnwrap();
 
       const recipe = makeRecipe({ uid: "recipe-1" as RecipeUid });
@@ -986,7 +964,7 @@ describe("VectorStore removeRecipe", () => {
       (await store.removeRecipe("recipe-1"))._unsafeUnwrap();
 
       // Read the persisted hash-index.json
-      const hashIndexPath = join(tmp.dir(), "vectors", "hash-index.json");
+      const hashIndexPath = join(dir, "vectors", "hash-index.json");
       const content = await readFile(hashIndexPath, "utf-8");
       const hashes = JSON.parse(content);
 
@@ -996,7 +974,7 @@ describe("VectorStore removeRecipe", () => {
   });
 
   describe("Removing non-existent recipe does not throw", () => {
-    it("silently succeeds when removing non-existent uid", async () => {
+    it("silently succeeds when removing non-existent uid", async ({ dir }) => {
       const { JsonVectorIndex } = await import("./json-vector-index.js");
 
       const mockIsIndexCreated = vi.spyOn((JsonVectorIndex as any).prototype, "isIndexCreated");
@@ -1007,7 +985,7 @@ describe("VectorStore removeRecipe", () => {
 
       const embedder = makeMockEmbedder();
 
-      const store = new VectorStore(tmp.dir(), embedder, "test-model", 1);
+      const store = new VectorStore(dir, embedder, "test-model", 1);
       (await store.init())._unsafeUnwrap();
 
       // Should not throw
@@ -1019,19 +997,12 @@ describe("VectorStore removeRecipe", () => {
 });
 
 describe("VectorStore write serialization (#177)", () => {
-  const tmp = useTempDir("paprika-vector-store-");
-
   beforeEach(async () => {
-    await tmp.setup();
     vi.clearAllMocks();
     await stubIndexDefaults();
   });
 
-  afterEach(async () => {
-    await tmp.teardown();
-  });
-
-  it("serializes overlapping indexRecipes calls so vector-index transactions never overlap", async () => {
+  it("serializes overlapping indexRecipes calls so vector-index transactions never overlap", async ({ dir }) => {
     // Two writers (sync:complete recipe handler + sync:category-change handler)
     // can fire from one sync cycle without being awaited. The index's begin/endUpdate
     // is a single transaction — a second beginUpdate while one is open throws.
@@ -1065,7 +1036,7 @@ describe("VectorStore write serialization (#177)", () => {
       ),
     );
 
-    const store = new VectorStore(tmp.dir(), embedder, "test-model", 1);
+    const store = new VectorStore(dir, embedder, "test-model", 1);
     (await store.init())._unsafeUnwrap();
 
     const r1 = makeRecipe({ uid: "r1" as RecipeUid });

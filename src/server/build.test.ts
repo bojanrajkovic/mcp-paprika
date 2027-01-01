@@ -1,26 +1,19 @@
 import { fromAny } from "@total-typescript/shoehorn";
 import { delay, http, HttpResponse } from "msw";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { it as base, describe, expect } from "vitest";
 
 import type { PaprikaConfig } from "../utils/config.js";
 
-import { useTempDir } from "../../test/support/disk-caches.js";
 import { useMswServer } from "../../test/support/msw.js";
 import { SILENT_LOGGING_CONFIG } from "../../test/support/tool-test-utils.js";
+import { xdgDir } from "../../test/support/xdg-isolation.js";
 import { buildInfraBase } from "./build.js";
+
+const it = base.extend("dir", { auto: true }, xdgDir);
 
 const AUTH_URL = "https://paprikaapp.com/api/v1/account/login/";
 
 const msw = useMswServer();
-const tmp = useTempDir("mcp-paprika-build-");
-beforeEach(async () => {
-  await tmp.setup();
-  vi.stubEnv("XDG_CACHE_HOME", tmp.dir());
-});
-afterEach(async () => {
-  vi.unstubAllEnvs();
-  await tmp.teardown();
-});
 
 function boot(requestTimeout = 12_000): ReturnType<typeof buildInfraBase> {
   const config: PaprikaConfig = fromAny({

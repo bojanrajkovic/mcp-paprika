@@ -2,33 +2,30 @@ import { chmod, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { delay, http, HttpResponse } from "msw";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, it as base, describe, expect, vi } from "vitest";
 
-import { useTempDir } from "../../test/support/disk-caches.js";
+import { tempDir } from "../../test/support/disk-caches.js";
 import { useMswServer } from "../../test/support/msw.js";
 import { SILENT_LOG } from "../utils/log.js";
 import { PaprikaClient } from "./client.js";
 import { PaprikaAuthError, PaprikaCredentialsRejectedError, PaprikaLoginThrottledError } from "./errors.js";
 import { diskTokenCache } from "./token-cache.js";
 
+const it = base.extend("dir", tempDir);
+
 const AUTH_URL = "https://paprikaapp.com/api/v1/account/login/";
 const API_BASE = "https://paprikaapp.com/api/v2/sync";
 const EMAIL = "user@example.com";
 
 const msw = useMswServer();
-const tmp = useTempDir("mcp-paprika-login-");
-beforeEach(async () => {
-  await tmp.setup();
-});
-afterEach(async () => {
+afterEach(() => {
   vi.useRealTimers();
-  await tmp.teardown();
 });
 
-function makeClient(): PaprikaClient {
+function makeClient(dir: string): PaprikaClient {
   return new PaprikaClient(EMAIL, "password", undefined, {
     loginOnDemand: true,
-    tokenCache: diskTokenCache(tmp.dir(), EMAIL, SILENT_LOG),
+    tokenCache: diskTokenCache(dir, EMAIL, SILENT_LOG),
   });
 }
 
@@ -54,18 +51,18 @@ const issue = (n: number): Response => HttpResponse.json({ result: { token: `tok
 const throttled = (): Response => HttpResponse.json({ error: { code: 0, message: "Too many attempts" } });
 
 describe("login on demand", () => {
-  it("shares one login between concurrent first requests", async () => {
+  it("shares one login between concurrent first requests", async ({ dir }) => {
     const paprika = mockPaprika(issue, () => "token-1");
-    const client = makeClient();
+    const client = makeClient(dir);
     const results = await Promise.all([client.listRecipes(), client.listRecipes(), client.listRecipes()]);
     for (const r of results) expect(r._unsafeUnwrap()).toEqual([]);
     expect(paprika.logins()).toBe(1);
   });
 
-  it("shares one re-login between concurrent 401s", async () => {
+  it("shares one re-login between concurrent 401s", async ({ dir }) => {
     let valid = "token-1";
     const paprika = mockPaprika(issue, () => valid);
-    const client = makeClient();
+    const client = makeClient(dir);
     (await client.listRecipes())._unsafeUnwrap();
     valid = "token-2";
     const results = await Promise.all([client.listRecipes(), client.listRecipes(), client.listRecipes()]);
@@ -75,9 +72,9 @@ describe("login on demand", () => {
 });
 
 describe("a token refused right after login", () => {
-  it("doesn't log in again for every request", async () => {
+  it("doesn't log in again for every request", async ({ dir }) => {
     const paprika = mockPaprika(issue, () => "never-valid");
-    const client = makeClient();
+    const client = makeClient(dir);
     for (let i = 0; i < 5; i++) {
       expect((await client.listRecipes())._unsafeUnwrapErr()).toBeInstanceOf(PaprikaAuthError);
     }
@@ -86,13 +83,13 @@ describe("a token refused right after login", () => {
 });
 
 describe("throttled login (HTTP 200 with an error body)", () => {
-  it("fails fast without another login until the cooldown passes, then recovers", async () => {
+  it("fails fast without another login until the cooldown passes, then recovers", async ({ dir }) => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const paprika = mockPaprika(
       (n) => (n === 1 ? throttled() : issue(n)),
       () => "token-2",
     );
-    const client = makeClient();
+    const client = makeClient(dir);
 
     expect((await client.listRecipes())._unsafeUnwrapErr()).toBeInstanceOf(PaprikaLoginThrottledError);
     expect((await client.listRecipes())._unsafeUnwrapErr().message).toContain("Too many attempts");
@@ -103,24 +100,24 @@ describe("throttled login (HTTP 200 with an error body)", () => {
     expect(paprika.logins()).toBe(2);
   });
 
-  it("treats HTTP 429 as a throttle on the first attempt, without retrying", async () => {
+  it("treats HTTP 429 as a throttle on the first attempt, without retrying", async ({ dir }) => {
     const paprika = mockPaprika(
       () => new HttpResponse(null, { status: 429 }),
       () => "",
     );
-    expect((await makeClient().ensureAuthenticated())._unsafeUnwrapErr()).toBeInstanceOf(PaprikaLoginThrottledError);
+    expect((await makeClient(dir).ensureAuthenticated())._unsafeUnwrapErr()).toBeInstanceOf(PaprikaLoginThrottledError);
     expect(paprika.logins()).toBe(1);
   });
 });
 
 describe("loginThrottledForMs()", () => {
-  it("counts down only while a login is throttled", async () => {
+  it("counts down only while a login is throttled", async ({ dir }) => {
     vi.useFakeTimers({ toFake: ["Date"] });
     mockPaprika(
       (n) => (n === 1 ? throttled() : issue(n)),
       () => "token-2",
     );
-    const client = makeClient();
+    const client = makeClient(dir);
     expect(client.loginThrottledForMs()).toBe(0);
 
     await client.ensureAuthenticated();
@@ -132,12 +129,12 @@ describe("loginThrottledForMs()", () => {
     expect(client.loginThrottledForMs()).toBe(0);
   });
 
-  it("stays 0 for other login failures", async () => {
+  it("stays 0 for other login failures", async ({ dir }) => {
     mockPaprika(
       () => new HttpResponse(null, { status: 504 }),
       () => "",
     );
-    const client = makeClient();
+    const client = makeClient(dir);
     await client.ensureAuthenticated();
     expect(client.loginThrottledForMs()).toBe(0);
   });
@@ -149,7 +146,7 @@ describe("login failure classification", () => {
   const status = (code: number): Response => new HttpResponse(null, { status: code });
   const MINUTE = 60_000;
 
-  it.each([
+  it.for([
     ["HTTP 401", () => status(401), PaprikaCredentialsRejectedError, 15 * MINUTE],
     ["HTTP 403", () => status(403), PaprikaCredentialsRejectedError, 15 * MINUTE],
     ["a body blaming the password", () => body("Invalid password"), PaprikaCredentialsRejectedError, 15 * MINUTE],
@@ -166,10 +163,10 @@ describe("login failure classification", () => {
     ["HTTP 400", () => status(400), PaprikaAuthError, MINUTE / 2],
     ["HTTP 504", () => status(504), PaprikaAuthError, MINUTE / 2],
     ["an unrecognized body", () => body("Something went wrong, please try again"), PaprikaAuthError, MINUTE / 2],
-  ])("%s", async (_name, respond, errorClass, cooldownMs) => {
+  ] as const)("%s", async ([_name, respond, errorClass, cooldownMs], { dir }) => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const paprika = mockPaprika(respond, () => "");
-    const client = makeClient();
+    const client = makeClient(dir);
     const failedAt = Date.now();
 
     // Exact class: the subclasses are what callers act on, so a plain failure must not be one.
@@ -186,38 +183,38 @@ describe("login failure classification", () => {
 });
 
 describe("token cache", () => {
-  it("logs in once across 20 restarts", async () => {
+  it("logs in once across 20 restarts", async ({ dir }) => {
     const paprika = mockPaprika(issue, () => "token-1");
-    for (let i = 0; i < 20; i++) (await makeClient().listRecipes())._unsafeUnwrap();
+    for (let i = 0; i < 20; i++) (await makeClient(dir).listRecipes())._unsafeUnwrap();
     expect(paprika.logins()).toBe(1);
   });
 
-  it("replaces an expired cached token on the first 401", async () => {
+  it("replaces an expired cached token on the first 401", async ({ dir }) => {
     let valid = "token-1";
     const paprika = mockPaprika(issue, () => valid);
-    (await makeClient().listRecipes())._unsafeUnwrap();
+    (await makeClient(dir).listRecipes())._unsafeUnwrap();
     valid = "token-2";
-    (await makeClient().listRecipes())._unsafeUnwrap();
-    (await makeClient().listRecipes())._unsafeUnwrap();
+    (await makeClient(dir).listRecipes())._unsafeUnwrap();
+    (await makeClient(dir).listRecipes())._unsafeUnwrap();
     expect(paprika.logins()).toBe(2);
   });
 
-  it("writes a private file holding neither the email nor the password", async () => {
+  it("writes a private file holding neither the email nor the password", async ({ dir }) => {
     mockPaprika(issue, () => "token-1");
-    (await makeClient().ensureAuthenticated())._unsafeUnwrap();
-    const path = join(tmp.dir(), "paprika-token.json");
+    (await makeClient(dir).ensureAuthenticated())._unsafeUnwrap();
+    const path = join(dir, "paprika-token.json");
     expect((await stat(path)).mode & 0o777).toBe(0o600);
     const raw = await readFile(path, "utf8");
     expect(raw).not.toContain(EMAIL);
     expect(raw).not.toContain("password");
   });
 
-  it("ignores another account's token and a corrupt file", async () => {
-    const path = join(tmp.dir(), "paprika-token.json");
-    (await diskTokenCache(tmp.dir(), "other@example.com", SILENT_LOG).save("other"))._unsafeUnwrap();
-    expect((await diskTokenCache(tmp.dir(), EMAIL, SILENT_LOG).load())._unsafeUnwrap()).toBeNull();
+  it("ignores another account's token and a corrupt file", async ({ dir }) => {
+    const path = join(dir, "paprika-token.json");
+    (await diskTokenCache(dir, "other@example.com", SILENT_LOG).save("other"))._unsafeUnwrap();
+    expect((await diskTokenCache(dir, EMAIL, SILENT_LOG).load())._unsafeUnwrap()).toBeNull();
     await chmod(path, 0o600);
     await writeFile(path, "{not json");
-    expect((await diskTokenCache(tmp.dir(), EMAIL, SILENT_LOG).load())._unsafeUnwrap()).toBeNull();
+    expect((await diskTokenCache(dir, EMAIL, SILENT_LOG).load())._unsafeUnwrap()).toBeNull();
   });
 });

@@ -2,31 +2,27 @@ import { execFileSync } from "node:child_process";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { it as base, describe, expect } from "vitest";
 
 import { buildWidgets } from "../../../scripts/build-widgets.js";
-import { useTempDir } from "../../../test/support/disk-caches.js";
+import { tempDir } from "../../../test/support/disk-caches.js";
+
+const it = base.extend("dir", { scope: "file" }, tempDir);
 
 /**
  * Builds the real widgets into a temp directory. The tests check each widget's `<name>.html`, the
  * shared `vendor-<hash>.js` and `ui-<hash>.js` (ADR-0016), and the compressed copies.
  */
 describe("buildWidgets", () => {
-  const tmp = useTempDir("mcp-paprika-widgets-");
-
   let built: readonly string[];
 
   // All the tests share one build. It takes a few seconds, or longer on a busy machine.
-  beforeAll(async () => {
-    await tmp.setup();
-    built = await buildWidgets({ outDir: tmp.dir() });
+  it.beforeAll(async ({ dir }) => {
+    built = await buildWidgets({ outDir: dir });
   }, 60_000);
-  afterAll(async () => {
-    await tmp.teardown();
-  });
 
-  it("compiles each widget to <name>.html plus the shared modules", async () => {
-    const files = (await readdir(tmp.dir())).sort();
+  it("compiles each widget to <name>.html plus the shared modules", async ({ dir }) => {
+    const files = (await readdir(dir)).sort();
     expect(files.filter((f) => f.endsWith(".html"))).toEqual(built.map((name) => `${name}.html`).sort());
     for (const prefix of ["vendor", "ui"]) {
       const shared = files.filter((f) => new RegExp(`^${prefix}-[0-9a-f]+\\.js$`).test(f));
@@ -35,7 +31,7 @@ describe("buildWidgets", () => {
       expect(files).toContain(`${shared[0]}.gz`);
     }
 
-    const html = await readFile(join(tmp.dir(), "menu.html"), "utf8");
+    const html = await readFile(join(dir, "menu.html"), "utf8");
 
     // The ext-apps runtime is EXTERNALIZED: the widget keeps a bare import for the import map to
     // resolve, and the runtime is NOT inlined (no `globalThis.ExtApps` seam, no copied bundle).
@@ -47,17 +43,17 @@ describe("buildWidgets", () => {
     expect(html.length).toBeLessThan(150_000);
   });
 
-  it.each(["cooking", "grocery-checklist", "meal-week-planner", "menu", "pantry-checklist", "recipe-browser"])(
+  it.for(["cooking", "grocery-checklist", "meal-week-planner", "menu", "pantry-checklist", "recipe-browser"])(
     "%s imports React from the shared UI module and imports only names that the module exports",
-    async (name) => {
-      const html = await readFile(join(tmp.dir(), `${name}.html`), "utf8");
+    async (name, { dir }) => {
+      const html = await readFile(join(dir, `${name}.html`), "utf8");
       const imported = [...html.matchAll(/import\{([^}]*)\}from"widget-ui"/g)]
         .flatMap((match) => (match[1] ?? "").split(","))
         .map((binding) => (binding.split(" as ")[0] ?? "").trim());
       expect(imported).toContain("createRoot");
 
-      const uiFile = (await readdir(tmp.dir())).find((f) => /^ui-[0-9a-f]+\.js$/.test(f)) ?? "";
-      const ui = (await import(/* @vite-ignore */ join(tmp.dir(), uiFile))) as Record<string, unknown>;
+      const uiFile = (await readdir(dir)).find((f) => /^ui-[0-9a-f]+\.js$/.test(f)) ?? "";
+      const ui = (await import(/* @vite-ignore */ join(dir, uiFile))) as Record<string, unknown>;
       // If a widget imports a name that the UI module doesn't export, the whole widget fails to load.
       expect(imported.filter((name) => !(name in ui))).toEqual([]);
     },
@@ -67,10 +63,10 @@ describe("buildWidgets", () => {
   // externalized ext-apps import (never the inlined runtime). The grocery-checklist's larger compiled
   // output is the more likely place a regression sneaks in, so the guard runs per widget — add a name
   // here when a widget ships.
-  it.each(["cooking", "grocery-checklist", "pantry-checklist", "meal-week-planner", "menu", "recipe-browser"])(
+  it.for(["cooking", "grocery-checklist", "pantry-checklist", "meal-week-planner", "menu", "recipe-browser"])(
     "%s compiles to an inline ESM module that externalizes the ext-apps runtime",
-    async (name) => {
-      const html = await readFile(join(tmp.dir(), `${name}.html`), "utf8");
+    async (name, { dir }) => {
+      const html = await readFile(join(dir, `${name}.html`), "utf8");
 
       // Externalized, not inlined: the bare import is present and the runtime is not copied in.
       expect(html).toContain("@modelcontextprotocol/ext-apps");
@@ -82,7 +78,7 @@ describe("buildWidgets", () => {
       const script = html.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1] ?? "";
       expect(script.length).toBeGreaterThan(0);
       expect(script).toContain('from"@modelcontextprotocol/ext-apps"');
-      const scriptPath = join(tmp.dir(), `${name}.inline.mjs`);
+      const scriptPath = join(dir, `${name}.inline.mjs`);
       await writeFile(scriptPath, script, "utf8");
 
       let parseError: string | null = null;

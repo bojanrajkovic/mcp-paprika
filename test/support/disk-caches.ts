@@ -1,20 +1,8 @@
 /**
- * Disk-cache test construction helpers.
+ * Helpers for tests that read and write files.
  *
- * `useTempDir` is a temp-dir lifecycle composable mirroring `useXdgIsolation`:
- * the caller wires `setup`/`teardown` into whichever hooks suit. The `make*`
- * factories build a single entity subcache under a cache dir — the exact call
- * each domain `.state` factory (and `buildAuthCaches`) makes in production — and
- * return it UN-inited, so multi-instance restart suites and pre-init-throw tests
- * control init timing themselves.
- *
- * @example
- *   const tmp = useTempDir("mcp-paprika-my-test-");
- *   beforeEach(async () => { await tmp.setup(); });
- *   afterEach(async () => { await tmp.teardown(); });
- *   // ...
- *   const cache = makeCache(tmp.dir(), recipeDiskDescriptor);
- *   await cache.init();
+ * Each `make*` function builds one disk cache the way production does. The test calls `init()` itself,
+ * so it can check how a cache behaves before `init()` or after a restart.
  */
 
 import { mkdtemp, rm } from "node:fs/promises";
@@ -28,30 +16,27 @@ import type { DiskCacheDescriptor } from "../../src/cache/disk-cache.js";
 import { OAuthClientDiskCache } from "../../src/auth/disk.js";
 import { DiskCache } from "../../src/cache/disk-cache.js";
 
-export type TempDir = {
-  /** Creates a fresh temp dir and returns its path. */
-  readonly setup: () => Promise<string>;
-  /** Removes the temp dir. */
-  readonly teardown: () => Promise<void>;
-  /** The current temp dir path (empty string before setup). */
-  readonly dir: () => string;
-};
+/** The part of Vitest's fixture options that our fixtures use. */
+export interface FixtureOptions {
+  readonly onCleanup: (cleanup: () => Promise<void>) => void;
+}
 
-export function useTempDir(prefix = "mcp-paprika-disk-"): TempDir {
-  let dir = "";
-  return {
-    async setup(): Promise<string> {
-      dir = await mkdtemp(join(tmpdir(), prefix));
-      return dir;
-    },
-    async teardown(): Promise<void> {
-      await rm(dir, { recursive: true, force: true });
-      dir = "";
-    },
-    dir(): string {
-      return dir;
-    },
-  };
+/**
+ * Creates an empty folder for a test, and deletes the folder afterward. Pass this function to `extend`
+ * as a Vitest fixture:
+ *
+ * ```ts
+ * const it = base.extend("dir", tempDir);
+ *
+ * it("saves a recipe", async ({ dir }) => {
+ *   const cache = makeCache(dir, recipeDiskDescriptor);
+ * });
+ * ```
+ */
+export async function tempDir({}: object, { onCleanup }: FixtureOptions): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "mcp-paprika-test-"));
+  onCleanup(() => rm(dir, { recursive: true, force: true }));
+  return dir;
 }
 
 const logOpt = (log?: Logger): { log?: Logger } => (log !== undefined ? { log } : {});

@@ -15,9 +15,8 @@ import { GeneratedImageStore } from "../../src/features/generated-image-store.js
 import { registeredModules } from "../../src/kernel/registry.js";
 import { createIndexEvents } from "../../src/server/index-events.js";
 import { SILENT_LOG } from "../../src/utils/log.js";
-import { getCacheDir } from "../../src/utils/xdg.js";
+import { tempDir } from "./disk-caches.js";
 import { type ElicitResponder, getText, makeTestServer } from "./tool-test-utils.js";
-import { useXdgIsolation } from "./xdg-isolation.js";
 // Side-effect: every domain/feature module self-registers, so `registeredModules()`
 // is populated and the harness can resolve any module + its deps by id.
 import "../../src/kernel/modules.generated.js";
@@ -198,17 +197,11 @@ export interface KernelHarness<State = unknown, Writes = unknown> {
  * ```
  *
  * To use the harness in a hook, call `it.beforeEach(({ kh }) => …)`.
- *
- * Don't use `it.concurrent`, because the harness changes `XDG_CACHE_HOME` for the whole process.
  */
 export function kernelTest<State = unknown, Writes = unknown>(rootId: DomainId, opts: KernelTestOptions = {}) {
-  return base.extend("kh", async ({}, { onCleanup }): Promise<KernelHarness<State, Writes>> => {
-    const xdg = useXdgIsolation("mcp-paprika-kernel");
-    await xdg.setup();
-    onCleanup(xdg.teardown);
-
+  return base.extend("dir", tempDir).extend("kh", async ({ dir }): Promise<KernelHarness<State, Writes>> => {
     const infra = makeKernelInfra({
-      cacheDir: getCacheDir(),
+      cacheDir: dir,
       ...(opts.client ? { client: opts.client } : {}),
       ...(opts.config ? { config: opts.config } : {}),
     });

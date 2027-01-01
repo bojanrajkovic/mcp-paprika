@@ -1,13 +1,13 @@
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, it as base, beforeAll, beforeEach, describe, expect } from "vitest";
 
 import type { RecipeUid } from "./domains/recipe/ids.js";
 import type { Infra, Kernel } from "./kernel/registry.js";
 import type { PaprikaConfig } from "./utils/config.js";
 
 import { makeCategory, makeSnakeCaseRecipe } from "../test/domains/recipe/__fixtures__/recipes.js";
-import { useTempDir } from "../test/support/disk-caches.js";
+import { tempDir } from "../test/support/disk-caches.js";
 import { getText, makeTestServer } from "../test/support/tool-test-utils.js";
 import { GeneratedImageStore } from "./features/generated-image-store.js";
 import { buildKernel } from "./kernel/registry.js";
@@ -17,10 +17,11 @@ import { SILENT_LOG } from "./utils/log.js";
 // Side-effect: register every kernel module so buildKernel's default module list is populated.
 import "./kernel/modules.generated.js";
 
+const it = base.extend("dir", tempDir);
+
 const API_BASE = "https://paprikaapp.com/api/v2/sync";
 
 const server = setupServer();
-const tmp = useTempDir("paprika-sync-tool-");
 
 beforeAll(() => {
   server.listen();
@@ -31,7 +32,6 @@ afterAll(() => {
 });
 
 beforeEach(async () => {
-  await tmp.setup();
   server.resetHandlers();
   // Baseline handlers: always-empty endpoints every test needs. Individual tests
   // override only what they care about via server.use() (last-registered wins in MSW).
@@ -51,10 +51,6 @@ beforeEach(async () => {
   );
 });
 
-afterEach(async () => {
-  await tmp.teardown();
-});
-
 // A kernel Infra over the MSW-backed real PaprikaClient: features off,
 // silent logs, the per-test temp cache dir. `buildKernel(infra)` constructs every module
 // (each hydrates its own cache), runs the INITIAL sync cycle against MSW, and returns a
@@ -67,13 +63,13 @@ const KERNEL_TEST_CONFIG = {
   sync: { enabled: true, pendingWriteTtl: 60_000, interval: 60_000, recipeFetchConcurrency: 4, bootTimeout: 60_000 },
 } as unknown as PaprikaConfig;
 
-async function buildKernelHarness(): Promise<{
+async function buildKernelHarness(dir: string): Promise<{
   kernel: Kernel;
   callTool: ReturnType<typeof makeTestServer>["callTool"];
 }> {
   const infra: Infra = {
     client: new PaprikaClient("test@example.com", "password"),
-    cacheDir: tmp.dir(),
+    cacheDir: dir,
     log: SILENT_LOG,
     config: KERNEL_TEST_CONFIG,
     indexEvents: createIndexEvents(SILENT_LOG),
@@ -87,7 +83,7 @@ async function buildKernelHarness(): Promise<{
 
 describe("Sync → Tool Pipeline Integration", () => {
   describe("Basic sync and query flow", () => {
-    it("the initial sync populates the stores, then tools query the synced data", async () => {
+    it("the initial sync populates the stores, then tools query the synced data", async ({ dir }) => {
       server.use(
         http.get(`${API_BASE}/recipes/`, () =>
           HttpResponse.json({
@@ -109,7 +105,7 @@ describe("Sync → Tool Pipeline Integration", () => {
 
       // buildKernel runs the initial sync cycle, pulling both recipes from MSW into the
       // recipe module's store; registerAll then wires the tools to read that same store.
-      const { callTool } = await buildKernelHarness();
+      const { callTool } = await buildKernelHarness(dir);
 
       const searchResult = await callTool("search_recipes", { query: "chocolate", limit: 20 });
       expect(getText(searchResult)).toContain("Chocolate Cake");
@@ -124,7 +120,7 @@ describe("Sync → Tool Pipeline Integration", () => {
   });
 
   describe("Multiple sync cycles with data changes", () => {
-    it("a second sync cycle adds a new recipe; tools reflect the change", async () => {
+    it("a second sync cycle adds a new recipe; tools reflect the change", async ({ dir }) => {
       let syncCount = 0;
       server.use(
         http.get(`${API_BASE}/recipes/`, () => {
@@ -149,7 +145,7 @@ describe("Sync → Tool Pipeline Integration", () => {
       );
 
       // Initial cycle (run inside buildKernel): only recipe-1.
-      const { kernel, callTool } = await buildKernelHarness();
+      const { kernel, callTool } = await buildKernelHarness(dir);
       expect(
         (JSON.parse(getText(await callTool("search_recipes", { query: "salad", limit: 20 }))) as { items: unknown[] })
           .items,
@@ -160,7 +156,7 @@ describe("Sync → Tool Pipeline Integration", () => {
       expect(getText(await callTool("search_recipes", { query: "salad", limit: 20 }))).toContain("Salad");
     });
 
-    it("a second sync cycle removes a recipe; tools no longer return it", async () => {
+    it("a second sync cycle removes a recipe; tools no longer return it", async ({ dir }) => {
       let syncCount = 0;
       server.use(
         http.get(`${API_BASE}/recipes/`, () => {
@@ -184,7 +180,7 @@ describe("Sync → Tool Pipeline Integration", () => {
         ),
       );
 
-      const { kernel, callTool } = await buildKernelHarness(); // cycle 1: both recipes
+      const { kernel, callTool } = await buildKernelHarness(dir); // cycle 1: both recipes
       await kernel.syncOnce(); // cycle 2: recipe-2 dropped
 
       expect(getText(await callTool("search_recipes", { query: "pasta", limit: 20 }))).toContain("Pasta");
@@ -196,7 +192,9 @@ describe("Sync → Tool Pipeline Integration", () => {
   });
 
   describe("Tool variety after sync", () => {
-    it("multiple tools work with synced recipes (search, read, list_categories, ingredient filter)", async () => {
+    it("multiple tools work with synced recipes (search, read, list_categories, ingredient filter)", async ({
+      dir,
+    }) => {
       const category = makeCategory({ name: "Breakfast" });
       server.use(
         http.get(`${API_BASE}/recipes/`, () =>
@@ -231,7 +229,7 @@ describe("Sync → Tool Pipeline Integration", () => {
 
       // buildKernel syncs recipes AND categories; the recipe module resolves category
       // names through its own synced category store, so read_recipe shows "Breakfast".
-      const { callTool } = await buildKernelHarness();
+      const { callTool } = await buildKernelHarness(dir);
 
       expect(getText(await callTool("search_recipes", { query: "eggs", limit: 20 }))).toContain("Scrambled Eggs");
 
@@ -250,7 +248,7 @@ describe("Sync → Tool Pipeline Integration", () => {
   });
 
   describe("Recipe mutation and sync", () => {
-    it("a recipe change pulled by a later sync is reflected in tools", async () => {
+    it("a recipe change pulled by a later sync is reflected in tools", async ({ dir }) => {
       // A mutable name + hash: the diff re-fetches only when the hash changes.
       let recipeName = "Original Name";
       let recipesHash = "hash-original";
@@ -261,7 +259,7 @@ describe("Sync → Tool Pipeline Integration", () => {
         ),
       );
 
-      const { kernel, callTool } = await buildKernelHarness(); // cycle 1: "Original Name"
+      const { kernel, callTool } = await buildKernelHarness(dir); // cycle 1: "Original Name"
       expect(
         (JSON.parse(getText(await callTool("search_recipes", { query: "updated", limit: 20 }))) as { items: unknown[] })
           .items,
@@ -277,7 +275,7 @@ describe("Sync → Tool Pipeline Integration", () => {
   });
 
   describe("Rate-limited cold start (#483)", () => {
-    it("keeps the recipes that landed before a 429 storm, and a restart fetches only the rest", async () => {
+    it("keeps the recipes that landed before a 429 storm, and a restart fetches only the rest", async ({ dir }) => {
       const uids = Array.from({ length: 12 }, (_, i) => `recipe-${i.toString()}`);
       const ALLOWED = 8; // Paprika starts answering 429 after this many recipe requests
       let limited = true;
@@ -297,7 +295,7 @@ describe("Sync → Tool Pipeline Integration", () => {
       );
 
       // Cold start: the initial cycle lands 8 recipes, then every fetch is rate-limited.
-      const first = await buildKernelHarness();
+      const first = await buildKernelHarness(dir);
       const landed = new Set(requested.slice(0, ALLOWED));
       expect(landed.size).toBe(ALLOWED);
       expect(getText(await first.callTool("search_recipes", { query: "dish", limit: 20 }))).toContain("not yet synced");
@@ -306,7 +304,7 @@ describe("Sync → Tool Pipeline Integration", () => {
       // already holds the 8 that landed (they were flushed), so only the other 4 are fetched.
       requested.length = 0;
       limited = false;
-      const second = await buildKernelHarness();
+      const second = await buildKernelHarness(dir);
 
       expect(new Set(requested)).toEqual(new Set(uids.filter((uid) => !landed.has(uid))));
       const items = (
