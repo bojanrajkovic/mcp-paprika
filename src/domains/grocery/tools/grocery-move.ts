@@ -7,7 +7,7 @@ import type { GroceryState, GroceryWrites } from "../module.js";
 
 import { defineTool } from "../../../kernel/tool.js";
 import { confirmGate } from "../../../shared/elicit.js";
-import { errorResult, structuredResult, toolResult, UNANSWERED } from "../../../shared/tools.js";
+import { errorResult, stillSelected, structuredResult, toolResult, UNANSWERED } from "../../../shared/tools.js";
 import { todayWire } from "../../../utils/dates.js";
 import { PantryItemUidSchema } from "../../pantry/ids.js";
 import { addPantryItemsOutputSchema } from "../../pantry/pantry-helpers.js";
@@ -44,7 +44,7 @@ export const moveToPantryTool = defineTool(
       // Step 1: Validate all UIDs exist and deduplicate.
       // uids are already brand-typed by the input schema — no per-element parse.
       const seen = new Set<string>();
-      const items: Array<GroceryItem> = [];
+      const asked: Array<GroceryItem> = [];
       for (const uid of args.uids) {
         if (seen.has(uid)) continue;
         seen.add(uid);
@@ -54,18 +54,23 @@ export const moveToPantryTool = defineTool(
             `No grocery item found with UID "${uid}" (it may not exist or was already deleted). Use \`read_grocery_list\` to inspect its list.`,
           );
         }
-        items.push(item);
+        asked.push(item);
       }
 
       // `confirmOrCancel` returns only text, but this tool's output schema also requires `items`.
       const confirm = await confirmGate(ctx.server.server, {
         extra,
-        message: `Move ${items.length.toString()} item(s) to the pantry? They'll leave the grocery list.`,
+        message: `Move ${asked.length.toString()} item(s) to the pantry? They'll leave the grocery list.`,
         log,
       });
       if (confirm === "declined")
         return toolResult("Cancelled — the items are still on the grocery list.", { items: [] });
       if (confirm === "unanswered") return toolResult(UNANSWERED, { items: [] });
+
+      const items = stillSelected(asked, ctx.state.items.store.getAll());
+      if (items.length === 0) {
+        return toolResult("Nothing was moved, because the items were deleted before the user answered.", { items: [] });
+      }
 
       // Step 2: Build PantryItem objects from GroceryItem fields
       const pantryItems: Array<PantryItem> = items.map((gi) => ({

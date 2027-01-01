@@ -85,6 +85,39 @@ describe("clear_purchased_grocery_items tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
+  it("skips items whose purchased state changed while the question was open", async () => {
+    const stays = makeGroceryItem({ uid: "ITEM-P1" as GroceryItemUid, listUid: "LIST-1", purchased: true });
+    const unchecked = makeGroceryItem({ uid: "ITEM-P2" as GroceryItemUid, listUid: "LIST-1", purchased: true });
+    const checkedOff = makeGroceryItem({ uid: "ITEM-U1" as GroceryItemUid, listUid: "LIST-1", purchased: false });
+    kh.seed({ groceryLists: [WEEKLY_LIST], groceryItems: [stays, unchecked, checkedOff] });
+    vi.mocked(kh.client().saveGroceryItems).mockImplementation((items) => okAsync(items));
+    kh.setElicitResponder(() => {
+      kh.state().items.store.set({ ...unchecked, purchased: false });
+      kh.state().items.store.set({ ...checkedOff, purchased: true });
+      return { action: "accept" };
+    });
+
+    const result = await kh.callTool("clear_purchased_grocery_items", { listUid: "LIST-1" });
+
+    expect(getText(result)).toBe('Cleared 1 purchased item(s) from "Weekly".');
+    expect(kh.client().saveGroceryItems).toHaveBeenCalledExactlyOnceWith([{ ...stays, deleted: true }]);
+  });
+
+  it("returns without saving when every item was marked unpurchased while the question was open", async () => {
+    const item = makeGroceryItem({ uid: "ITEM-P1" as GroceryItemUid, listUid: "LIST-1", purchased: true });
+    kh.seed({ groceryLists: [WEEKLY_LIST], groceryItems: [item] });
+    kh.setElicitResponder(() => {
+      kh.state().items.store.set({ ...item, purchased: false });
+      return { action: "accept" };
+    });
+
+    const result = await kh.callTool("clear_purchased_grocery_items", { listUid: "LIST-1" });
+
+    expect(result.isError).toBeFalsy();
+    expect(getText(result)).toContain("Nothing was cleared");
+    expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
+  });
+
   it("returns informational message when no purchased items, saveGroceryItems NOT called", async () => {
     const unpurchasedItem = makeGroceryItem({
       uid: "ITEM-U1" as GroceryItemUid,
@@ -209,6 +242,40 @@ describe("clear_grocery_list tool", () => {
     const text = getText(result);
 
     expect(text).toContain("Cancelled");
+    expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
+  });
+
+  it("clears the latest copy of an item, and skips items that were moved or added while the question was open", async () => {
+    const edited = makeGroceryItem({ uid: "ITEM-1" as GroceryItemUid, listUid: "LIST-1", quantity: "1" });
+    const moved = makeGroceryItem({ uid: "ITEM-2" as GroceryItemUid, listUid: "LIST-1" });
+    const added = makeGroceryItem({ uid: "ITEM-3" as GroceryItemUid, listUid: "LIST-1" });
+    kh.seed({ groceryLists: [WEEKLY_LIST], groceryItems: [edited, moved] });
+    vi.mocked(kh.client().saveGroceryItems).mockImplementation((i) => okAsync(i));
+    kh.setElicitResponder(() => {
+      const { store } = kh.state().items;
+      store.set({ ...edited, quantity: "2" });
+      store.set({ ...moved, listUid: "LIST-2" as GroceryListUid });
+      store.set(added);
+      return { action: "accept" };
+    });
+
+    const result = await kh.callTool("clear_grocery_list", { listUid: "LIST-1" });
+
+    expect(getText(result)).toBe('Cleared 1 item(s) from "Weekly".');
+    expect(kh.client().saveGroceryItems).toHaveBeenCalledExactlyOnceWith([{ ...edited, quantity: "2", deleted: true }]);
+  });
+
+  it("returns without saving when every item was deleted while the question was open", async () => {
+    const item = makeGroceryItem({ uid: "ITEM-1" as GroceryItemUid, listUid: "LIST-1" });
+    kh.seed({ groceryLists: [WEEKLY_LIST], groceryItems: [item] });
+    kh.setElicitResponder(() => {
+      kh.state().items.store.delete(item.uid);
+      return { action: "accept" };
+    });
+
+    const result = await kh.callTool("clear_grocery_list", { listUid: "LIST-1" });
+
+    expect(getText(result)).toContain("Nothing was cleared");
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 

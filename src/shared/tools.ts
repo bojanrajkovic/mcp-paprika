@@ -175,6 +175,20 @@ export async function confirmOrCancel(
 }
 
 /**
+ * Returns the items in `current` whose UIDs are also in `asked`. Items can change while a
+ * confirmation question is open. Pass the items that the tool selected before the question as
+ * `asked`, and the items that it selects again after the user accepts as `current`. The tool then
+ * acts on the latest copies, and never deletes an item that the user wasn't asked about.
+ */
+export function stillSelected<T extends { readonly uid: string }>(
+  asked: ReadonlyArray<T>,
+  current: ReadonlyArray<T>,
+): Array<T> {
+  const askedUids = new Set(asked.map((item) => item.uid));
+  return current.filter((item) => askedUids.has(item.uid));
+}
+
+/**
  * A result carrying the human text PLUS a JPEG image content block (ADR-0013). MCP's `content` array holds multiple blocks, so the person
  * sees the rendered image inline — e.g. the thumbnail just attached to or generated for
  * a recipe — instead of confirming a photo landed from prose alone. The bytes are

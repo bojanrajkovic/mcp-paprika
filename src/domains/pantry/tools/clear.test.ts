@@ -58,6 +58,39 @@ describe("clear_out_of_stock_pantry_items tool", () => {
     expect(kh.client().savePantryItems).not.toHaveBeenCalled();
   });
 
+  it("skips items whose stock status changed while the question was open", async () => {
+    const stays = makePantryItem({ uid: "P-1" as PantryItemUid, inStock: false });
+    const restocked = makePantryItem({ uid: "P-2" as PantryItemUid, inStock: false });
+    const ranOut = makePantryItem({ uid: "P-3" as PantryItemUid, inStock: true });
+    kh.seed({ pantry: [stays, restocked, ranOut] });
+    vi.mocked(kh.client().savePantryItems).mockImplementation((items) => okAsync(items));
+    kh.setElicitResponder(() => {
+      kh.state().store.set({ ...restocked, inStock: true });
+      kh.state().store.set({ ...ranOut, inStock: false });
+      return { action: "accept" };
+    });
+
+    const result = await kh.callTool("clear_out_of_stock_pantry_items", {});
+
+    expect(getText(result)).toBe("Cleared 1 out-of-stock pantry item(s).");
+    expect(kh.client().savePantryItems).toHaveBeenCalledExactlyOnceWith([{ ...stays, deleted: true }]);
+  });
+
+  it("returns without saving when every item was restocked while the question was open", async () => {
+    const item = makePantryItem({ uid: "P-1" as PantryItemUid, inStock: false });
+    kh.seed({ pantry: [item] });
+    kh.setElicitResponder(() => {
+      kh.state().store.set({ ...item, inStock: true });
+      return { action: "accept" };
+    });
+
+    const result = await kh.callTool("clear_out_of_stock_pantry_items", {});
+
+    expect(result.isError).toBeFalsy();
+    expect(getText(result)).toContain("Nothing was deleted");
+    expect(kh.client().savePantryItems).not.toHaveBeenCalled();
+  });
+
   it("returns informational message when no out-of-stock items, savePantryItems NOT called", async () => {
     const inStock = makePantryItem({ uid: "P-IN-1" as PantryItemUid, ingredient: "Butter", inStock: true });
     kh.seed({ pantry: [inStock] });

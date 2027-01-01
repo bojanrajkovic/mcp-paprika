@@ -48,6 +48,44 @@ describe("move_grocery_items_to_pantry tool", () => {
     expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
   });
 
+  it("moves the latest copy of an item, and skips an item that was deleted while the question was open", async () => {
+    const renamed = makeGroceryItem({ uid: "ITEM-1" as GroceryItemUid, ingredient: "Apples", listUid: "LIST-1" });
+    const gone = makeGroceryItem({ uid: "ITEM-2" as GroceryItemUid, ingredient: "Milk", listUid: "LIST-1" });
+    kh.seed({ pantry: [], groceryLists: [WEEKLY_LIST], groceryItems: [renamed, gone] });
+    vi.mocked(kh.client().savePantryItems).mockImplementation((items) => okAsync(items));
+    vi.mocked(kh.client().saveGroceryItems).mockImplementation((items) => okAsync(items));
+    kh.setElicitResponder(() => {
+      kh.state().items.store.set({ ...renamed, ingredient: "Pears" });
+      kh.state().items.store.delete(gone.uid);
+      return { action: "accept" };
+    });
+
+    const result = await kh.callTool("move_grocery_items_to_pantry", { uids: ["ITEM-1", "ITEM-2"] });
+
+    const moved = getJson<{ items: Array<{ ingredient: string }> }>(result).items;
+    expect(moved.map((item) => item.ingredient)).toEqual(["Pears"]);
+    expect(kh.client().saveGroceryItems).toHaveBeenCalledExactlyOnceWith([
+      { ...renamed, ingredient: "Pears", deleted: true },
+    ]);
+  });
+
+  it("returns without saving when every item was deleted while the question was open", async () => {
+    const item = makeGroceryItem({ uid: "ITEM-1" as GroceryItemUid, listUid: "LIST-1" });
+    kh.seed({ pantry: [], groceryLists: [WEEKLY_LIST], groceryItems: [item] });
+    kh.setElicitResponder(() => {
+      kh.state().items.store.delete(item.uid);
+      return { action: "accept" };
+    });
+
+    const result = await kh.callTool("move_grocery_items_to_pantry", { uids: ["ITEM-1"] });
+
+    expect(result.isError).toBeFalsy();
+    expect(getText(result)).toContain("Nothing was moved");
+    expect(result.structuredContent).toEqual({ items: [] });
+    expect(kh.client().savePantryItems).not.toHaveBeenCalled();
+    expect(kh.client().saveGroceryItems).not.toHaveBeenCalled();
+  });
+
   it("single UID creates pantry item then deletes grocery item", async () => {
     const item = makeGroceryItem({
       uid: "ITEM-1" as GroceryItemUid,
