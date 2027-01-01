@@ -86,6 +86,7 @@ describe("MCP Server end-to-end round-trip", () => {
     expect(toolNames).toContain("read_pantry_item");
     // Intent verbs promoted off the generic update_* tools (command-language refactor).
     expect(toolNames).toContain("restore_recipe");
+    expect(toolNames).toContain("list_trashed_recipes");
     expect(toolNames).toContain("rate_recipe");
     expect(toolNames).toContain("favorite_recipe");
     expect(toolNames).toContain("unfavorite_recipe");

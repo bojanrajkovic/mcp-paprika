@@ -25,7 +25,8 @@ export const purgeRecipeTool = defineTool(
       "The recipe must first be moved to the trash with trash_recipe (a reversible soft-delete); " +
       "purge_recipe refuses to permanently delete a recipe that is not already trashed, so an " +
       "accidental call can never destroy a live recipe in one step. " +
-      "Requires an exact UID; fuzzy title matching is not supported, to prevent accidental loss.",
+      "Requires an exact UID; fuzzy title matching is not supported, to prevent accidental loss. " +
+      "Use list_trashed_recipes to find the UID.",
     inputSchema: {
       uid: RecipeUidSchema.describe("UID of a trashed recipe to permanently delete"),
     },
@@ -50,7 +51,9 @@ export const purgeRecipeTool = defineTool(
             // stale local phantom so a later read/search can't serve it.
             log.info({ uid: args.uid }, "purge_recipe: recipe not found (404)");
             await ctx.writes.reconcileLocalRecipeAbsent(args.uid);
-            return toolResult(`No recipe found with UID "${args.uid}". It may have already been permanently deleted.`);
+            return toolResult(
+              `No recipe found with UID "${args.uid}". It may have already been permanently deleted. Use \`list_trashed_recipes\` to see what is in the trash.`,
+            );
           }
           // Transient/upstream failure — don't masquerade as "already deleted".
           log.error({ err: e, uid: args.uid }, "purge_recipe lookup failed");

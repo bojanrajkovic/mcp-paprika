@@ -357,6 +357,14 @@ List all recipes with pagination. Returns recipe summaries sorted alphabetically
 - `offset` _(optional)_ — Number of recipes to skip (default: 0)
 - `limit` _(optional)_ — Maximum number of recipes to return (default: 25, max: 50)
 
+## `list_trashed_recipes`
+
+**List the recipes in the trash** — read-only, idempotent
+
+List the name and UID of every recipe in the trash, sorted alphabetically by name. Use it to find the UID for restore_recipe or purge_recipe. A recipe that was trashed in the Paprika app appears after the next sync.
+
+_No parameters._
+
 ## `log_cooked_meal`
 
 **Log a meal you cooked** — write
@@ -434,7 +442,7 @@ Add one or more meals to the meal planner. Each item is EITHER recipe-linked (su
 
 **Permanently delete a trashed recipe** — write, destructive
 
-Permanently delete a recipe that is already in the Paprika trash. This is IRREVERSIBLE — once emptied from the trash the recipe cannot be recovered. The recipe must first be moved to the trash with trash_recipe (a reversible soft-delete); purge_recipe refuses to permanently delete a recipe that is not already trashed, so an accidental call can never destroy a live recipe in one step. Requires an exact UID; fuzzy title matching is not supported, to prevent accidental loss.
+Permanently delete a recipe that is already in the Paprika trash. This is IRREVERSIBLE — once emptied from the trash the recipe cannot be recovered. The recipe must first be moved to the trash with trash_recipe (a reversible soft-delete); purge_recipe refuses to permanently delete a recipe that is not already trashed, so an accidental call can never destroy a live recipe in one step. Requires an exact UID; fuzzy title matching is not supported, to prevent accidental loss. Use list_trashed_recipes to find the UID.
 
 **Parameters**
 
@@ -549,7 +557,7 @@ Mark a pantry item as back in stock by UID (e.g. you've restocked it).
 
 **Restore a recipe from the trash** — write, idempotent
 
-Restore a trashed recipe by UID, moving it out of the trash back into the active library. The inverse of trash_recipe; use purge_recipe to permanently delete a trashed recipe instead.
+Restore a trashed recipe by UID, moving it out of the trash back into the active library. The inverse of trash_recipe; use purge_recipe to permanently delete a trashed recipe instead. Use list_trashed_recipes to find the UID.
 
 **Parameters**
 
