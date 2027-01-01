@@ -17,10 +17,9 @@ type ReplaceAllEntityOptions<T extends { uid: UID }, UID extends string> = {
 
 /**
  * Evict cache entries whose UID is no longer in the live snapshot, returning the
- * removed UIDs. The shared orphan-eviction step of every replace-all reconcile —
- * `syncReplaceAllEntity` and the bespoke reference-catalog syncs (aisle, meal-type,
- * grocery-ingredient) that can't use it. An entity dropped from Paprika's canonical
- * list must leave the disk cache too, or a warm restart would rehydrate a ghost.
+ * removed UIDs. `syncReplaceAllEntity` calls this function. So does the grocery-ingredient
+ * sync, which can't use `syncReplaceAllEntity`. If an entity that Paprika no longer lists
+ * stayed in the disk cache, the next restart would load it again.
  * `liveUids` is the set present AFTER pending-write filtering; anything
  * cached-but-not-live is an orphan.
  */
@@ -42,7 +41,8 @@ export function pruneOrphanCache<UID extends string>(
 
 /**
  * Replace-all reconcile for every entity except recipes (recipes use the bespoke
- * diff-and-fetch in `src/domains/recipe/syncs/recipe-sync.ts`). Each domain's sync
+ * diff-and-fetch in `src/domains/recipe/syncs/recipe-sync.ts`) and grocery ingredients
+ * (their store doesn't track pending writes). Each domain's sync
  * contribution calls this with its own `fetch`/`equals`/`store`/`cache`. It filters
  * the canonical snapshot through pending-writes (#57) and clears pending-upserts only
  * on content match (#92): a UID can appear in the canonical list with PRE-write

@@ -6,7 +6,7 @@
 
 Paprika's list can show the old version of an item for a while after we change it. Each local write therefore marks its item as pending, and sync leaves pending items alone.
 
-- **Sync clears the mark on a saved item when Paprika returns matching content.** For aisles and meal types, sync clears it as soon as the item appears in the list.
+- **Sync clears the mark on a saved item when Paprika returns matching content.**
 - **The mark on a deleted item stays until it expires,** because Paprika never confirms a delete.
 - **Every mark expires after `PAPRIKA_SYNC_PENDING_WRITE_TTL`,** which is 60 seconds by default. A sync removes expired marks when it finishes, even if its disk write fails. A sync that stops early leaves them, so marks last longer while Paprika is unreachable.
 - **Marks are off when that setting is 0 or background sync is disabled.** Without background sync, expired marks would never be removed.

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { DiskCacheDescriptor } from "../../cache/disk-cache.js";
 
+import { makeSchemaEquals } from "../../entity/index.js";
 import { AisleUidSchema } from "./ids.js";
 
 // AisleStoredSchema — validates camelCase JSON read back from disk. No transform.
@@ -21,6 +22,9 @@ export const aisleDiskDescriptor: DiskCacheDescriptor<Aisle> = {
   parse: (raw) => AisleStoredSchema.parse(raw),
   getKey: (a) => a.uid,
 };
+
+// Compares every stored field except `deleted`.
+export const aislesEqual = makeSchemaEquals(AisleStoredSchema);
 
 // AisleSchema — accepts snake_case wire format, transforms to camelCase Aisle.
 export const AisleSchema = z
