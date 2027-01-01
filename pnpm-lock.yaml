@@ -270,8 +270,8 @@ importers:
         specifier: ^8.2.0
         version: 8.2.0
       parse-duration:
-        specifier: ^2.3.0
-        version: 2.3.0
+        specifier: ^2.3.1
+        version: 2.3.1
       pino:
         specifier: ^10.4.0
         version: 10.4.0
@@ -3465,8 +3465,8 @@ packages:
     resolution: {integrity: sha512-GQ2EWRpQV8/o+Aw8YqtfZZPfNRWZYkbidE9k5rpl/hC3vtHHBfGm2Ifi6qWV+coDGkrUKZAxE3Lot5kcsRlh+g==}
     engines: {node: '>=6'}
 
-  parse-duration@2.3.0:
-    resolution: {integrity: sha512-e0DEZ7AzL5LE2DKqe/1XYpJo0efWfYJCoof5rc0MPKBYkCEpTTmC4n15Y5oLNydHsG9wWYEQMs04+y+2VZHjkw==}
+  parse-duration@2.3.1:
+    resolution: {integrity: sha512-PR1SF59zBoP9BZ+41QtbZk6rEYm/e+MvDbIXjdq5SuB4ug/GtKcJXtE4SsTn5IIAiIyTQRrx5Jh5WwTe5tMxWA==}
 
   parse-json@5.2.0:
     resolution: {integrity: sha512-ayCKvm/phCGxOkYRSCM82iDwct8/EonSEgCSxWxD7ve6jHggsFl4fZVQBPRNgQoKiuV/odhFrGzQXZwbifC8Rg==}
@@ -6923,7 +6923,7 @@ snapshots:
     dependencies:
       callsites: 3.1.0
 
-  parse-duration@2.3.0: {}
+  parse-duration@2.3.1: {}
 
   parse-json@5.2.0:
     dependencies:
