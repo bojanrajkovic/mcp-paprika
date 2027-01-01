@@ -346,6 +346,18 @@ export const paprikaConfigSchema = z
       });
     }
 
+    // OpenID Connect requires the `openid` scope. Without it, a provider can leave out the ID token,
+    // and then every login fails. When the list is empty, the server requests the default scopes.
+    // Otherwise, it joins the entries with spaces, so one entry can contain several scopes.
+    const scopes = oauth?.scopes ?? [];
+    if (scopes.length > 0 && !scopes.join(" ").split(" ").includes("openid")) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["oauth", "scopes"],
+        message: "MCP_OIDC_SCOPES must include openid, because logins can fail without it",
+      });
+    }
+
     // Check publicUrl (required when transport=http)
     if (!oauth?.publicUrl) {
       ctx.addIssue({
