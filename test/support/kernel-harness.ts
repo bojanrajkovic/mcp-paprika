@@ -43,6 +43,16 @@ function makeTestConfig(): PaprikaConfig {
   } as unknown as PaprikaConfig;
 }
 
+/** The test configuration with semantic search and photo generation turned on. */
+export const FEATURES_ON: PaprikaConfig = {
+  ...makeTestConfig(),
+  features: {
+    ai: { apiKey: "test-key", baseUrl: "https://ai.test/v1" },
+    embeddings: { model: "test-model" },
+    imageGen: { enabled: true },
+  },
+};
+
 /**
  * A mock {@link PaprikaClient} whose every method is a memoized `vi.fn()`: accessing
  * `client.saveRecipe` lazily creates (and caches) a spy, so a write-tool test configures
@@ -92,6 +102,14 @@ export function makeKernelInfra(opts: MakeKernelInfraOptions): Infra {
     indexEvents: createIndexEvents(SILENT_LOG),
     generatedImageStore: new GeneratedImageStore(),
   };
+}
+
+/** Builds one module without its dependencies, and returns the names of its tools. */
+export async function builtToolNames(id: DomainId, opts: MakeKernelInfraOptions): Promise<Array<string>> {
+  const { tools } = await registeredModules()
+    .find((m) => m.id === id)!
+    .build(makeKernelInfra(opts), {});
+  return tools.map((tool) => tool.spec.name);
 }
 
 /** Resolve `rootId` + its transitive `dependsOn` closure, deps before dependents. */

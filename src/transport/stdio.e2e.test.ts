@@ -82,6 +82,9 @@ describe("MCP Server end-to-end round-trip", () => {
     expect(toolNames).toContain("update_recipe");
     expect(toolNames).toContain("trash_recipe");
     expect(toolNames).toContain("list_categories");
+    // The e2e server turns these features off.
+    expect(toolNames).not.toContain("discover_recipes");
+    expect(toolNames).not.toContain("generate_recipe_photo");
     expect(toolNames).toContain("list_pantry_items");
     expect(toolNames).toContain("read_pantry_item");
     // Intent verbs promoted off the generic update_* tools (command-language refactor).

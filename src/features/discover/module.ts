@@ -30,12 +30,8 @@ declare module "../../kernel/registry.js" {
  * `syncs[]` — the index is rebuilt from the recipe store on the post-sync
  * `onIndexReady` hook and kept warm by the kernel re-index seam (`infra.indexEvents`).
  *
- * `vectorStore` is NULLABLE: it is `null` when embeddings are unconfigured
- * ("semantic search disabled"). The kernel registers the
- * `discover_recipes` tool unconditionally, so the feature gate lives INSIDE the tool
- * (and inside the boot hook): both no-op cleanly when `vectorStore === null` rather
- * than being conditionally registered. The `embedder` rides along
- * for symmetry / future per-cycle re-indexing and is `null` on the same condition.
+ * Both fields are `null` when embeddings aren't configured. In that case, the module's
+ * `tools` list is empty, and its `onIndexReady` hook returns immediately.
  */
 export interface DiscoverState {
   readonly vectorStore: VectorStore | null;
@@ -45,10 +41,8 @@ export interface DiscoverState {
 register(
   defineModule("discover", ["recipe"])
     .state<DiscoverState>(async (infra) => {
-      // Read embeddings config off the root's single parsed config (carried on infra).
-      // Using `infra.config` ensures there is no second, divergent parse whose error
-      // arm would silently disable the feature. Unconfigured → a null vectorStore,
-      // and both the tool and the index hook below no-op cleanly.
+      // Read the embeddings config from `infra.config`, which the root parsed once. If this module
+      // parsed the config again, an error in that second parse could silently disable the feature.
       const embeddingsConfig = resolveEmbeddingConfig(infra.config);
 
       if (embeddingsConfig === null) {
@@ -71,9 +65,9 @@ register(
 
       return { vectorStore, embedder };
     })
-    .build(() => ({
+    .build((state) => ({
       api: {},
-      tools: [discoverRecipesTool],
+      tools: state.vectorStore === null ? [] : [discoverRecipesTool],
       // No syncs[] — discover owns no Paprika entity. The vector index is derived
       // from recipes and (re)built on the post-sync onIndexReady hook below, not
       // reconciled in the sync cycle.

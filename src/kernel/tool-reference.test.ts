@@ -5,7 +5,7 @@ import { describe, expect } from "vitest";
 
 import { renderToolReference } from "../../scripts/tool-specs.js";
 import { tempDir } from "../../test/support/disk-caches.js";
-import { makeKernelInfra } from "../../test/support/kernel-harness.js";
+import { FEATURES_ON, makeKernelInfra } from "../../test/support/kernel-harness.js";
 import { it as base } from "../../test/support/tool-specs.js";
 import { registeredModules } from "./registry.js";
 // Side-effect: every domain/feature module self-registers, so `registeredModules()`
@@ -20,7 +20,7 @@ describe("tool reference (docs/tools/README.md)", () => {
   it("documents EXACTLY the tools the kernel registers (no drift)", async ({ dir, specs }) => {
     // What the kernel registers: every module's built `tools`, which carry the same
     // `spec` the generator reads — built without a sync cycle (construction only).
-    const infra = makeKernelInfra({ cacheDir: dir });
+    const infra = makeKernelInfra({ cacheDir: dir, config: FEATURES_ON });
     const registered = new Set<string>();
     for (const m of registeredModules()) {
       const built = await m.build(infra, {});

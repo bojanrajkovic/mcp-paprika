@@ -6,14 +6,14 @@ import { afterEach, beforeAll, describe, expect, vi } from "vitest";
 import type { GeneratedPhoto, GeneratePhotoOptions, PhotographyClient } from "../../photography.js";
 
 import { makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { type KernelHarness, kernelTest } from "../../../../test/support/kernel-harness.js";
+import { FEATURES_ON, type KernelHarness, kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
 import { RecipeUidSchema } from "../../../domains/recipe/ids.js";
 import { fetchImageBytes } from "../../../shared/photo-fetch.js";
 import { CircuitOpenError } from "../../../utils/errors.js";
 import { PhotographyAPIError, PhotographyError } from "../../photography-errors.js";
 
-const it = kernelTest("photo-gen");
+const it = kernelTest("photo-gen", { config: FEATURES_ON });
 
 // restyle's image download is exercised end-to-end in photo-fetch.test.ts; here
 // we stub it to test generate_recipe_photo's restyle wiring.
@@ -184,18 +184,7 @@ describe("generate_recipe_photo tool", () => {
     expect(getText(result)).not.toContain("cost:");
   });
 
-  it("returns not-configured message when photo-gen client is null (feature gate)", async ({ kh }) => {
-    // The test config doesn't set IMAGE_GEN_ENABLED, so photographyClient is null.
-    // No injectPhotographyClient call — the gate fires.
-    kh.seed({ recipes: [makeRecipe({ uid: RECIPE_UID })], photos: [] });
-    const result = await kh.callTool("generate_recipe_photo", { recipe_uid: RECIPE_UID });
-    expect(getText(result)).toContain("not configured");
-    expect(result.isError).toBe(true);
-  });
-
   it("returns cold-start guidance when the recipe store is empty", async ({ kh }) => {
-    // inject a real photography client so the feature gate passes; cold-start fires on
-    // empty recipe store (hasSynced false, store size 0).
     const generate = vi.fn();
     injectPhotographyClient(kh, fromAny({ generate }) as PhotographyClient);
     // store never seeded — hasSynced false

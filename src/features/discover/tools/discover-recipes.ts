@@ -31,8 +31,8 @@ export const discoverRecipesInputSchema = {
 
 // Structured-output payload (ADR-0013): each hit is a recipe row (shared with
 // list_recipes / search_recipes) plus its similarity `score`. A query that matches
-// nothing is a valid empty success; "not configured" / not-yet-synced / search
-// failure are errorResults (the tool can't fulfil the request).
+// nothing returns an empty `items` list. If the recipes haven't synced yet or the search fails, the
+// tool returns an `errorResult`.
 const discoverRowSchema = recipeRowSchema.extend({ score: z.number().describe("Cosine similarity, 0–1.") });
 // `context` carries the source + query for the recipe-browse widget's "Recipes for you"
 // header; the widget never re-sorts discover results — the semantic ranking is the value.
@@ -46,11 +46,6 @@ export const discoverRecipesOutputSchema = z.object({
  * (`ctx.state.vectorStore`), with recipe enrichment resolved through the recipe
  * contract (`ctx.deps.recipe.get` for the row, `resolveCategoryNames` for its
  * categories).
- *
- * FEATURE GATE: the kernel registers every module's tools
- * unconditionally. When embeddings are unconfigured the `.state` factory carries a null
- * `vectorStore`, and the tool early-returns a clear "not configured" result. The tool
- * is always present; it just declines to act.
  *
  * `ctx.deps.recipe.hasSynced()` guards against a warm-from-disk index returning hits
  * whose UIDs the not-yet-synced recipe store still lacks — the enrichment filter would
@@ -72,18 +67,8 @@ export const discoverRecipesTool = defineTool(
   (ctx: DomainCtx<DiscoverState, "recipe">) => {
     const log = ctx.infra.log.child({ component: "discover_recipes" });
     return async (args) => {
-      // Feature gate: vectorStore is null when embeddings are unconfigured. The tool
-      // is registered unconditionally and declines here, so the surface is uniform
-      // across deployments.
-      const { vectorStore } = ctx.state;
-      if (vectorStore === null) {
-        // Capability gap on this deployment — the tool can't act, so isError (exempt
-        // from the schema's output validation) with the redirect hint.
-        return errorResult(
-          "Semantic search is not configured on this server, so `discover_recipes` is unavailable. " +
-            "Use `search_recipes` for keyword, ingredient, and time filtering instead.",
-        );
-      }
+      // The module registers this tool only when `vectorStore` exists.
+      const vectorStore = ctx.state.vectorStore!;
 
       // Cold-start guard: a warm-from-disk index can return hits whose UIDs the
       // not-yet-synced recipe store lacks, which the enrichment filter would drop and

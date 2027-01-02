@@ -11,8 +11,6 @@
  * The mock implements every list/get method the initial sync calls; recipes, the one
  * category, and the one pantry item come back as data and everything else empty, so
  * after the initial sync the stores hold exactly that (matching the prior direct-seed).
- * `features` is forced off (so discover_recipes + generate_recipe_photo register but
- * decline — the kernel gates them inside the tool — and nothing touches the network).
  */
 
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -204,10 +202,11 @@ async function main(): Promise<void> {
 
   // Force features OFF regardless of ambient env: OPENAI_API_KEY
   // would otherwise enable embeddings/image-gen and make discover + generate_recipe_photo
-  // try to hit the network. Dropping the `features` key (it is optional) leaves
-  // `config.features?.…` undefined, so both feature modules build null components and
-  // their tools register-but-decline. The test isolates XDG_CONFIG_HOME so no real
-  // .env bleeds in; env still supplies the (mock-satisfied) Paprika credentials.
+  // try to hit the network. Without the optional `features` key, `config.features` is
+  // undefined, so the discover and photo-gen modules leave out their tools. The test sets
+  // XDG_CONFIG_HOME to a temporary folder, so `loadConfig` doesn't read the developer's own .env
+  // file. Environment variables still supply the Paprika credentials, and the mock client accepts
+  // any values.
   const { features: _features, ...config } = loadConfig().match(
     (c) => c,
     (err) => {
