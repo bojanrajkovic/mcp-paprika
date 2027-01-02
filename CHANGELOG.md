@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.2.0](https://github.com/bojanrajkovic/mcp-paprika/compare/v2.1.0...v2.2.0) (2027-01-02)
+
+
+### Features
+
+* add a tool that lists the recipes in the trash ([#750](https://github.com/bojanrajkovic/mcp-paprika/issues/750)) ([80673fc](https://github.com/bojanrajkovic/mcp-paprika/commit/80673fcd48ba1a49f2421b977d23c8875a2039ab))
+
+
+### Bug Fixes
+
+* always request the openid scope ([#749](https://github.com/bojanrajkovic/mcp-paprika/issues/749)) ([b0500a5](https://github.com/bojanrajkovic/mcp-paprika/commit/b0500a514793c75b0ccee23472933fc61c5835f3))
+* clear and move only the items that the user was asked about ([#747](https://github.com/bojanrajkovic/mcp-paprika/issues/747)) ([472da03](https://github.com/bojanrajkovic/mcp-paprika/commit/472da0334fca966f984ee5f12093486311d21e50))
+* compare Paprika's list with the recipes in memory, not a hash file ([#743](https://github.com/bojanrajkovic/mcp-paprika/issues/743)) ([849a44a](https://github.com/bojanrajkovic/mcp-paprika/commit/849a44ace7def30a6dcbc08e29e9eb8fd4093e9d))
+* **deps:** update dependency @hono/mcp to v0.4.5 ([#751](https://github.com/bojanrajkovic/mcp-paprika/issues/751)) ([f44f2f6](https://github.com/bojanrajkovic/mcp-paprika/commit/f44f2f6972b9248afa9069c9010ece0f48a680fc))
+* **deps:** update dependency hono to v5.0.7 ([#761](https://github.com/bojanrajkovic/mcp-paprika/issues/761)) ([281b082](https://github.com/bojanrajkovic/mcp-paprika/commit/281b0828598212ed4f5beec201fdb63810a21cf0))
+* **deps:** update dependency parse-duration to ^2.3.1 ([#746](https://github.com/bojanrajkovic/mcp-paprika/issues/746)) ([301c795](https://github.com/bojanrajkovic/mcp-paprika/commit/301c7959da2b60215bde96026cba957f78ab87b2))
+* keep a change in memory when the disk write fails ([#742](https://github.com/bojanrajkovic/mcp-paprika/issues/742)) ([ca0058b](https://github.com/bojanrajkovic/mcp-paprika/commit/ca0058bf7e4202b0e55a5c680c85bebb901e146d))
+* keep a sync from undoing recent changes to aisles and meal types ([#748](https://github.com/bojanrajkovic/mcp-paprika/issues/748)) ([0952043](https://github.com/bojanrajkovic/mcp-paprika/commit/09520430af2f3b7b13f7d809a5cf7aa9e954072c))
+* keep the latest tag on the highest version and publish to npm last ([#752](https://github.com/bojanrajkovic/mcp-paprika/issues/752)) ([4c7cb55](https://github.com/bojanrajkovic/mcp-paprika/commit/4c7cb55a6c70b367559298851516a558c1e041a8))
+* replace the message that covered the grocery list's buttons ([#755](https://github.com/bojanrajkovic/mcp-paprika/issues/755)) ([d5054e6](https://github.com/bojanrajkovic/mcp-paprika/commit/d5054e6d19e5fe76f62f802cd4cbf987b4473591))
+* write the stdio log file as JSON and remove the unused log forwarding ([#753](https://github.com/bojanrajkovic/mcp-paprika/issues/753)) ([10efbe6](https://github.com/bojanrajkovic/mcp-paprika/commit/10efbe69f008abebe004731277509dbb50938f1a))
+
 ## [2.1.0](https://github.com/bojanrajkovic/mcp-paprika/compare/v2.0.0...v2.1.0) (2026-12-31)
 
 
