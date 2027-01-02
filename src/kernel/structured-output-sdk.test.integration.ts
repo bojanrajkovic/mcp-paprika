@@ -2,11 +2,11 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, beforeAll, beforeEach, describe, expect } from "vitest";
 
-import type { PaprikaConfig } from "../utils/config.js";
 import type { Infra } from "./registry.js";
 
 import { tempDir } from "../../test/support/disk-caches.js";
 import { connectInMemoryMcp } from "../../test/support/in-memory-mcp.js";
+import { FEATURES_ON } from "../../test/support/kernel-harness.js";
 import { it as base } from "../../test/support/tool-specs.js";
 import { GeneratedImageStore } from "../features/generated-image-store.js";
 import { PaprikaClient } from "../paprika/client.js";
@@ -66,17 +66,12 @@ beforeEach(async () => {
   }
 });
 
-const KERNEL_TEST_CONFIG = {
-  transport: "stdio",
-  sync: { enabled: true, pendingWriteTtl: 60_000, interval: 60_000, recipeFetchConcurrency: 4, bootTimeout: 60_000 },
-} as unknown as PaprikaConfig;
-
 async function buildRegisteredMcp(dir: string) {
   const infra: Infra = {
     client: new PaprikaClient("test@example.com", "password"),
     cacheDir: dir,
     log: SILENT_LOG,
-    config: KERNEL_TEST_CONFIG,
+    config: FEATURES_ON,
     indexEvents: createIndexEvents(SILENT_LOG),
     generatedImageStore: new GeneratedImageStore(),
   };

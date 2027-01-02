@@ -130,7 +130,7 @@ async function resolveSource(
       return {
         error:
           "That generation_token is unknown or expired (previews last about an hour). " +
-          "Generate a new one with generate_recipe_photo (attach:false).",
+          "If generate_recipe_photo is available, generate a new preview with attach:false. Otherwise, pass a `url`.",
       };
     }
     if (entry.recipeUid !== recipeUid) {

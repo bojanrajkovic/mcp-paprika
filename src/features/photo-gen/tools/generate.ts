@@ -81,10 +81,6 @@ export const generatePhotoOutputSchema = z.object({
  * recipe via `ctx.deps.recipe` (the read contract + `attachGeneratedPhoto`) and the
  * ephemeral preview ring buffer via `ctx.infra.generatedImageStore` — a shared
  * recipe↔photo-gen seam that avoids a dependency cycle.
- *
- * FEATURE GATE: the kernel registers every module's tools
- * unconditionally. When `ctx.state.photographyClient === null` (image generation
- * unconfigured) the tool early-returns a clear "not configured" message.
  */
 export const generatePhotoTool = defineTool(
   {
@@ -107,14 +103,8 @@ export const generatePhotoTool = defineTool(
       const restyle = args.restyle_existing ?? false;
       const attach = args.attach ?? true;
 
-      // FEATURE GATE — null when image generation is unconfigured.
-      const photographyClient = ctx.state.photographyClient;
-      if (photographyClient === null) {
-        return errorResult(
-          "AI photo generation is not configured on this server. To turn it on, set " +
-            "IMAGE_GEN_ENABLED=true, OPENAI_BASE_URL, and OPENAI_API_KEY.",
-        );
-      }
+      // The module registers this tool only when `photographyClient` exists.
+      const photographyClient = ctx.state.photographyClient!;
 
       const recipe = ctx.deps.recipe.get(args.recipe_uid);
       if (recipe === undefined)

@@ -26,11 +26,8 @@ declare module "../../kernel/registry.js" {
  * seam (`Infra.generatedImageStore`) rather than either module's `state` — the same
  * reason a recipe→photo-gen dependency edge would be a cycle.
  *
- * `photographyClient` is the image-generation HTTP client, or `null` when image
- * generation is unconfigured. The kernel registers
- * `generate_recipe_photo` unconditionally, so the feature gate lives
- * INSIDE the tool: it no-ops with a clear "not configured" message
- * when `photographyClient === null` rather than being conditionally registered.
+ * `photographyClient` is the image-generation HTTP client, or `null` when image generation isn't
+ * configured. When the client is `null`, the module's `tools` list is empty.
  */
 export interface PhotoGenState {
   readonly photographyClient: PhotographyClient | null;
@@ -39,10 +36,8 @@ export interface PhotoGenState {
 register(
   defineModule("photo-gen", ["recipe"])
     .state<PhotoGenState>(async (infra) => {
-      // Build the photography client from the root's single parsed config on `infra`.
-      // A single config parse means no second, divergent parse whose error arm would
-      // silently disable the feature. `null` (image generation unconfigured) degrades
-      // the tool to its feature gate.
+      // Build the photography client from `infra.config`, which the root parsed once. If this module
+      // parsed the config again, an error in that second parse could silently disable the feature.
       const resolvedImageGen = resolveImageGenConfig(infra.config);
       const photographyClient =
         resolvedImageGen !== null
@@ -56,12 +51,12 @@ register(
 
       return { photographyClient };
     })
-    .build(() => ({
+    .build((state) => ({
       api: {},
       // ctx is INFERRED: DomainCtx<PhotoGenState, "recipe">. The tool reaches recipe via
       // `ctx.deps.recipe` (the read contract + attachGeneratedPhoto), the shared preview
       // ring buffer via `ctx.infra.generatedImageStore`, and its client via `ctx.state`.
-      tools: [generatePhotoTool],
+      tools: state.photographyClient === null ? [] : [generatePhotoTool],
       // Owns no Paprika entity → contributes NO sync reconciles (the generated-image
       // store is in-memory and never syncs). No resource (feature, not Content).
     })),

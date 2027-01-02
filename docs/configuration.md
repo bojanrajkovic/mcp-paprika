@@ -45,7 +45,7 @@ Paprika limits how often you can log in, so the server saves its login token and
 
 ## AI features (optional)
 
-Semantic search finds recipes from a description, such as "something cozy for a rainy day". Photo generation makes pictures of recipes. Both are off by default, and both use the same provider and key.
+Semantic search finds recipes from a description, such as "something cozy for a rainy day". Photo generation makes pictures of recipes. Both are off by default, and both use the same provider and key. The server lists `discover_recipes` only when semantic search is on, and `generate_recipe_photo` only when photo generation is on.
 
 | Variable            | Default | Description                                               |
 | ------------------- | ------- | --------------------------------------------------------- |

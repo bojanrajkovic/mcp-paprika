@@ -6,10 +6,9 @@ import type { RecipeUid } from "../../../domains/recipe/ids.js";
 import type { SemanticResult, VectorStore, VectorStoreFailure } from "../../vector-store.js";
 
 import { makeCategory, makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
-import { type KernelHarness, kernelTest } from "../../../../test/support/kernel-harness.js";
-import { getText } from "../../../../test/support/tool-test-utils.js";
+import { FEATURES_ON, type KernelHarness, kernelTest } from "../../../../test/support/kernel-harness.js";
 
-const it = kernelTest("discover");
+const it = kernelTest("discover", { config: FEATURES_ON });
 
 // Build a minimal mock vector store whose `search` spy resolves with pre-supplied results.
 // `uid` is loosened to a plain string so tests pass literal UIDs; branded here.
@@ -27,7 +26,7 @@ function makeMockVectorStore(results: ReadonlyArray<{ uid: string; score: number
 
 // Inject a mock vector store into the discover module's state after setup.
 // `DiscoverState.vectorStore` is TypeScript-readonly but a plain JS object at runtime,
-// so the cast lets us replace the null default with a spy.
+// so the cast lets us replace the real store with a spy.
 function injectVectorStore(kh: KernelHarness, mockVs: ReturnType<typeof makeMockVectorStore>): void {
   (kh.state() as { vectorStore: VectorStore | null }).vectorStore = fromAny(mockVs);
 }
@@ -274,8 +273,7 @@ describe("discover_recipes tool", () => {
 
   describe("cold-start guard", () => {
     it("empty recipe store returns cold-start message without calling search", async ({ kh }) => {
-      // Inject a non-null vectorStore so the feature-gate passes; the cold-start
-      // guard fires on !hasSynced() before vectorStore.search is reached.
+      // The mock lets the test check that the tool returns before it searches.
       const mockVs = makeMockVectorStore();
       injectVectorStore(kh, mockVs);
       // store never seeded — hasSynced() is false
@@ -306,15 +304,6 @@ describe("discover_recipes tool", () => {
       const result = await kh.callTool("discover_recipes", { query: "nothing" });
       expect(result.isError).toBeFalsy();
       expect(result.structuredContent).toEqual({ context: { source: "discover", query: "nothing" }, items: [] });
-    });
-
-    it("not configured is an error directing to search_recipes (isError, no structuredContent)", async ({ kh }) => {
-      // No vectorStore injected → the feature gate declines before anything else.
-      kh.seed({ recipes: [makeRecipe()] });
-      const result = await kh.callTool("discover_recipes", { query: "anything" });
-      expect(result.isError).toBe(true);
-      expect(result.structuredContent).toBeUndefined();
-      expect(getText(result)).toContain("search_recipes");
     });
   });
 });

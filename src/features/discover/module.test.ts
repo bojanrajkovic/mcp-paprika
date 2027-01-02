@@ -1,6 +1,6 @@
 import { fromAny } from "@total-typescript/shoehorn";
 import { errAsync, okAsync, type ResultAsync } from "neverthrow";
-import { describe, expect, it, vi } from "vitest";
+import { it as base, describe, expect, vi } from "vitest";
 
 import type { CategoryUid, RecipeUid } from "../../domains/recipe/ids.js";
 import type { Recipe } from "../../domains/recipe/types.js";
@@ -8,12 +8,15 @@ import type { Infra } from "../../kernel/registry.js";
 import type { VectorStore, VectorStoreFailure } from "../vector-store.js";
 
 import { makeRecipe } from "../../../test/domains/recipe/__fixtures__/recipes.js";
-import { makeKernelInfra } from "../../../test/support/kernel-harness.js";
+import { tempDir } from "../../../test/support/disk-caches.js";
+import { builtToolNames, FEATURES_ON, makeKernelInfra } from "../../../test/support/kernel-harness.js";
 import { makePinoCapture } from "../../../test/support/tool-test-utils.js";
 import { registeredModules } from "../../kernel/registry.js";
 import { VectorStoreError } from "../vector-store-errors.js";
 // Side-effect: register every module so `registeredModules()` can resolve "discover".
 import "../../kernel/modules.generated.js";
+
+const it = base.extend("dir", tempDir);
 
 /**
  * Unit coverage for the discover module's `index` boot hook (src/features/discover/module.ts):
@@ -260,6 +263,11 @@ describe("discover module — index boot hook (#177)", () => {
   });
 
   describe("feature gate", () => {
+    it("has the discover_recipes tool only when semantic search is configured", async ({ dir }) => {
+      expect(await builtToolNames("discover", { cacheDir: dir })).toEqual([]);
+      expect(await builtToolNames("discover", { cacheDir: dir, config: FEATURES_ON })).toEqual(["discover_recipes"]);
+    });
+
     it("is a no-op when embeddings are disabled (null vector store)", async () => {
       const { log } = makePinoCapture();
       const infra: Infra = { ...makeKernelInfra({ cacheDir: "/discover-index-boot-test-unused" }), log };
