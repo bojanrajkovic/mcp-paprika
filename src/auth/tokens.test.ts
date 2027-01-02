@@ -5,7 +5,6 @@ import {
   AUTH_CODE_TTL_SECONDS,
   AUTH_REQUEST_TTL_SECONDS,
   DCR_CLIENT_STALE_DAYS,
-  DISCOVERY_CACHE_TTL_MS,
   generateOpaqueToken,
   hashTokenForStorage,
   JWKS_CACHE_TTL_MS,
@@ -33,10 +32,6 @@ describe("auth/tokens: opaque token generation and hashing", () => {
 
     it("JWKS_CACHE_TTL_MS = 10 min in ms", () => {
       expect(JWKS_CACHE_TTL_MS).toBe(10 * 60 * 1000);
-    });
-
-    it("DISCOVERY_CACHE_TTL_MS = 24h in ms", () => {
-      expect(DISCOVERY_CACHE_TTL_MS).toBe(24 * 60 * 60 * 1000);
     });
 
     it("DCR_CLIENT_STALE_DAYS = 90", () => {

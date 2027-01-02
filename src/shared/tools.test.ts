@@ -9,7 +9,6 @@ import { getText } from "../../test/support/tool-test-utils.js";
 import { RecipeUidSchema } from "../domains/recipe/ids.js";
 import {
   confirmOrCancel,
-  formatLookupOutcome,
   imageResult,
   integer,
   type LookupOutcome,
@@ -149,24 +148,19 @@ describe("resolveLookup", () => {
   });
 });
 
-describe("formatLookupOutcome (no elicitation → isError + findWith hint for every non-happy arm)", () => {
+describe("resolveOrPick returns an isError result for no match or several matches when the client can't show questions", () => {
   const entity: ToyEntity = { id: "A", label: "Alpha" };
   const config = {
     extra,
     entityNoun: "recipe",
     describe: (e: ToyEntity) => ({ uid: e.id, label: e.label }),
-    renderOne: (e: ToyEntity) => `# ${e.label}`,
     findWith: "search_recipes",
   };
-  const noElicit = elicitServer();
-  const run = async (outcome: LookupOutcome<ToyEntity>) => formatLookupOutcome(noElicit, outcome, config);
-
-  it("uid_hit and text_one both render via renderOne (success, not isError)", async () => {
-    const hit = await run({ kind: "uid_hit", entity });
-    expect(getText(hit)).toBe("# Alpha");
-    expect(hit.isError).toBeUndefined();
-    expect(getText(await run({ kind: "text_one", entity }))).toBe("# Alpha");
-  });
+  const run = async (outcome: LookupOutcome<ToyEntity>) => {
+    const resolved = await resolveOrPick(elicitServer(), outcome, config);
+    if ("entity" in resolved) throw new Error("expected an error result");
+    return resolved.result;
+  };
 
   it("uid_miss → isError, singular noun, soft-delete hint + the findWith verb", async () => {
     const result = await run({ kind: "uid_miss", uid: "Z" });

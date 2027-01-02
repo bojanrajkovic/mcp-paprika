@@ -1,8 +1,4 @@
-import { makeRecipeFlagTool, recipeFlagInputSchema } from "./flag-tool.js";
-
-// Aliases for the shared flag schema — the per-verb names the tests import.
-export const favoriteRecipeInputSchema = recipeFlagInputSchema;
-export const unfavoriteRecipeInputSchema = recipeFlagInputSchema;
+import { makeRecipeFlagTool } from "./flag-tool.js";
 
 /** `favorite_recipe` — mark a recipe as a favorite. */
 export const favoriteRecipeTool = makeRecipeFlagTool({

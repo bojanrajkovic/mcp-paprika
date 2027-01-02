@@ -5,10 +5,10 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { getCacheDir, getConfigDir, getDataDir, getLogDir, getTempDir } from "./xdg.js";
+import { getCacheDir, getConfigDir, getLogDir } from "./xdg.js";
 
 describe("XDG path utilities", () => {
-  describe("Module exports 5 path functions", () => {
+  describe("Path functions", () => {
     it("getConfigDir() returns an absolute path ending with mcp-paprika", () => {
       const configDir = getConfigDir();
 
@@ -23,47 +23,27 @@ describe("XDG path utilities", () => {
       expect(path.basename(cacheDir)).toBe("mcp-paprika");
     });
 
-    it("getDataDir() returns an absolute path ending with mcp-paprika", () => {
-      const dataDir = getDataDir();
-
-      expect(path.isAbsolute(dataDir)).toBe(true);
-      expect(path.basename(dataDir)).toBe("mcp-paprika");
-    });
-
     it("getLogDir() returns an absolute path ending with mcp-paprika", () => {
       const logDir = getLogDir();
 
       expect(path.isAbsolute(logDir)).toBe(true);
       expect(path.basename(logDir)).toBe("mcp-paprika");
     });
-
-    it("getTempDir() returns an absolute path ending with mcp-paprika", () => {
-      const tempDir = getTempDir();
-
-      expect(path.isAbsolute(tempDir)).toBe(true);
-      expect(path.basename(tempDir)).toBe("mcp-paprika");
-    });
   });
 
   describe("Module characteristics", () => {
-    it("all 5 functions are synchronous and perform no filesystem I/O", () => {
+    it("each path function returns a string synchronously", () => {
       const configDir = getConfigDir();
       const cacheDir = getCacheDir();
-      const dataDir = getDataDir();
       const logDir = getLogDir();
-      const tempDir = getTempDir();
 
       expect(typeof configDir).toBe("string");
       expect(typeof cacheDir).toBe("string");
-      expect(typeof dataDir).toBe("string");
       expect(typeof logDir).toBe("string");
-      expect(typeof tempDir).toBe("string");
 
       expect(configDir).not.toBeInstanceOf(Promise);
       expect(cacheDir).not.toBeInstanceOf(Promise);
-      expect(dataDir).not.toBeInstanceOf(Promise);
       expect(logDir).not.toBeInstanceOf(Promise);
-      expect(tempDir).not.toBeInstanceOf(Promise);
     });
 
     it("env-paths is listed as a runtime dependency in package.json", () => {

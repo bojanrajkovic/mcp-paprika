@@ -1,8 +1,4 @@
-import { makeRecipeFlagTool, recipeFlagInputSchema } from "./flag-tool.js";
-
-// Aliases for the shared flag schema — the per-verb names the tests import.
-export const pinRecipeInputSchema = recipeFlagInputSchema;
-export const unpinRecipeInputSchema = recipeFlagInputSchema;
+import { makeRecipeFlagTool } from "./flag-tool.js";
 
 /** `pin_recipe` — pin a recipe so it floats to the top of the recipe list. */
 export const pinRecipeTool = makeRecipeFlagTool({
