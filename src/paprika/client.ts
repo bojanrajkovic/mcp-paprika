@@ -34,7 +34,6 @@ import type { MenuItem } from "../domains/menu/menu-item/types.js";
 import type { Menu } from "../domains/menu/types.js";
 import type { PantryItem } from "../domains/pantry/types.js";
 import type { Category } from "../domains/recipe/category/types.js";
-import type { RecipeUid } from "../domains/recipe/ids.js";
 import type { Photo } from "../domains/recipe/photo/types.js";
 import type { Recipe, RecipeEntry } from "../domains/recipe/types.js";
 import type { PaprikaClientError } from "./errors.js";
@@ -823,23 +822,6 @@ export class PaprikaClient {
 
   notifySync(): ResultAsync<void, PaprikaClientError> {
     return this.request("POST", `${API_BASE}/notify/`, z.unknown()).map(() => undefined);
-  }
-
-  deleteRecipe(uid: RecipeUid): ResultAsync<void, PaprikaClientError> {
-    return this.getRecipe(uid)
-      .andThen((recipe) => this.saveRecipe({ ...recipe, inTrash: true }))
-      .andThen(() => this.notifySync());
-  }
-
-  // Hard-delete (empty trash): permanently removes the recipe server-side. POSTs
-  // the full recipe with both in_trash and deleted set, echoing the recipe's
-  // existing hash and created verbatim — the exact shape Paprika.app emits when
-  // emptying the trash (docs/wire-captures/writes.har.json). Unlike deleteRecipe
-  // (soft, reversible), this is irreversible (#125).
-  hardDeleteRecipe(uid: RecipeUid): ResultAsync<void, PaprikaClientError> {
-    return this.getRecipe(uid)
-      .andThen((recipe) => this.saveRecipe({ ...recipe, inTrash: true, deleted: true }))
-      .andThen(() => this.notifySync());
   }
 
   // Recipe writes pass "data.gz" as the filename and the others use "file", to match the app.

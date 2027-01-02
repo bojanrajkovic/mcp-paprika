@@ -6,7 +6,7 @@ import type { RecipeState } from "../module.js";
 import { makeRecipe } from "../../../../test/domains/recipe/__fixtures__/recipes.js";
 import { kernelTest } from "../../../../test/support/kernel-harness.js";
 import { getText } from "../../../../test/support/tool-test-utils.js";
-import { favoriteRecipeInputSchema, unfavoriteRecipeInputSchema } from "./favorite.js";
+import { recipeFlagInputSchema } from "./flag-tool.js";
 
 const it = kernelTest<RecipeState>("recipe");
 
@@ -94,7 +94,7 @@ describe("favorite_recipe tool", () => {
   });
 
   it("schema rejects unknown keys (.strict())", () => {
-    expect(favoriteRecipeInputSchema.safeParse({ uid: "abc-123", bogus: 1 }).success).toBe(false);
+    expect(recipeFlagInputSchema.safeParse({ uid: "abc-123", bogus: 1 }).success).toBe(false);
   });
 });
 
@@ -179,9 +179,5 @@ describe("unfavorite_recipe tool", () => {
 
     expect(text.toLowerCase()).toContain("try again");
     expect(kh.client().saveRecipe).not.toHaveBeenCalled();
-  });
-
-  it("schema rejects unknown keys (.strict())", () => {
-    expect(unfavoriteRecipeInputSchema.safeParse({ uid: "abc-123", bogus: 1 }).success).toBe(false);
   });
 });

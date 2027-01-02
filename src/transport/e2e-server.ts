@@ -63,7 +63,6 @@ interface IMockPaprikaClient {
   listMenuItems(): ResultAsync<Array<MenuItem>, PaprikaClientError>;
   listPhotos(): ResultAsync<Array<Photo>, PaprikaClientError>;
   saveRecipe(recipe: Readonly<Recipe>): ResultAsync<Recipe, PaprikaClientError>;
-  deleteRecipe(uid: RecipeUid): ResultAsync<void, PaprikaClientError>;
   notifySync(): ResultAsync<void, PaprikaClientError>;
 }
 
@@ -185,10 +184,6 @@ class MockPaprikaClient implements IMockPaprikaClient {
 
   saveRecipe(recipe: Readonly<Recipe>): ResultAsync<Recipe, PaprikaClientError> {
     return okAsync(recipe as Recipe);
-  }
-
-  deleteRecipe(_uid: RecipeUid): ResultAsync<void, PaprikaClientError> {
-    return okAsync(undefined);
   }
 
   notifySync(): ResultAsync<void, PaprikaClientError> {

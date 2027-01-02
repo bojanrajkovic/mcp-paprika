@@ -273,8 +273,8 @@ export type LookupOutcome<T> =
 
 /**
  * Resolves a normalized lookup query against an entity store's `get` (exact,
- * branded UID) and `findByText` (fuzzy, 0/1/many) operations. Never formats
- * user-facing text — see `formatLookupOutcome`.
+ * branded UID) and `findByText` (fuzzy, 0/1/many) operations. {@link resolveOrPick}
+ * turns the outcome into an entity or an error result.
  */
 export function resolveLookup<T, U extends string>(
   query: LookupQuery<U>,
@@ -365,33 +365,4 @@ export async function resolveOrPick<T>(
       `Multiple ${config.entityNoun}s match "${outcome.text}":\n${lines}\n\nRe-invoke with a specific uid.`,
     ),
   };
-}
-
-/**
- * Render a `LookupOutcome` to a `CallToolResult` for non-schema read tools: a
- * resolved entity (including one chosen via the {@link resolveOrPick} PICK) renders
- * through `renderOne`; every not-found / disambiguation path returns the shared
- * `errorResult` (isError) with its remediation hint. `entityNoun` is the singular
- * noun; the plural is `entityNoun + "s"`.
- *
- * Schema-bearing reads use {@link resolveOrPick} directly so children are resolved
- * once and projected to both text and structured in a single expression, eliminating
- * the two-closure double-resolve that `renderStructured` would require.
- */
-export async function formatLookupOutcome<T>(
-  server: ElicitationServer,
-  outcome: LookupOutcome<T>,
-  config: {
-    readonly extra: ToolCallExtra;
-    readonly entityNoun: string;
-    readonly describe: (entity: T) => { readonly uid: string; readonly label: string };
-    readonly renderOne: (entity: T) => string;
-    readonly findWith?: string;
-    readonly cap?: number;
-    readonly log?: Logger;
-  },
-): Promise<CallToolResult> {
-  const resolved = await resolveOrPick(server, outcome, config);
-  if (!("entity" in resolved)) return resolved.result;
-  return toolResult(config.renderOne(resolved.entity));
 }

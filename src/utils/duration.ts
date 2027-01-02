@@ -85,26 +85,3 @@ export function parseDuration(input: string | number): Result<Duration, Duration
 
   return err(DurationParseError.fromInput(input, "unrecognized duration format"));
 }
-
-export function formatDuration(duration: Duration): string {
-  if (!duration.isValid) {
-    return "";
-  }
-
-  const totalMinutes = Math.round(duration.as("minutes"));
-
-  if (totalMinutes <= 0) {
-    return "";
-  }
-
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-
-  if (hours > 0 && minutes > 0) {
-    return `${String(hours)} hr ${String(minutes)} min`;
-  }
-  if (hours > 0) {
-    return `${String(hours)} hr`;
-  }
-  return `${String(minutes)} min`;
-}

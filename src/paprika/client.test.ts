@@ -36,7 +36,7 @@ import { MenuItemUidSchema, MenuUidSchema } from "../domains/menu/ids.js";
 import { menuItemToApiPayload } from "../domains/menu/menu-item/types.js";
 import { menuToApiPayload } from "../domains/menu/types.js";
 import { PantryItemUidSchema } from "../domains/pantry/ids.js";
-import { CategoryUidSchema, RecipeUidSchema } from "../domains/recipe/ids.js";
+import { CategoryUidSchema } from "../domains/recipe/ids.js";
 import { RecipeSchema } from "../domains/recipe/types.js";
 import { CircuitOpenError } from "../utils/errors.js";
 import { toMessage } from "../utils/log.js";
@@ -842,127 +842,6 @@ describe("PaprikaClient", () => {
       const result = (await client.notifySync())._unsafeUnwrap();
 
       expect(result).toBeUndefined();
-    });
-  });
-
-  describe("deleteRecipe soft-deletes via trash flag", () => {
-    it("GETs recipe, POSTs with in_trash: true, then calls notifySync", async () => {
-      const uid = "test-uid";
-      let capturedPayload: Record<string, unknown> | null = null;
-      let notifyReached = false;
-
-      server.use(
-        http.get(`${API_BASE}/recipe/${uid}/`, () => {
-          return HttpResponse.json({ result: makeSnakeCaseRecipe(uid) });
-        }),
-        http.post(`${API_BASE}/recipe/${uid}/`, async ({ request }) => {
-          const formData = await request.formData();
-          const dataBlob = formData.get("data") as Blob;
-          const arrayBuffer = await dataBlob.arrayBuffer();
-          const decompressed = gunzipSync(Buffer.from(arrayBuffer));
-          capturedPayload = JSON.parse(decompressed.toString()) as Record<string, unknown>;
-          return HttpResponse.json({ result: true });
-        }),
-        http.post(`${API_BASE}/notify/`, () => {
-          notifyReached = true;
-          return HttpResponse.json({ result: {} });
-        }),
-      );
-
-      const client = new PaprikaClient("test@example.com", "password");
-      await client.deleteRecipe(RecipeUidSchema.parse(uid));
-
-      // Assert in_trash is true in payload
-      expect(capturedPayload).toBeDefined();
-      expect(capturedPayload!["in_trash"]).toBe(true);
-
-      // Assert notifySync was called
-      expect(notifyReached).toBe(true);
-    });
-
-    it("404 from getRecipe errs and never calls saveRecipe or notifySync", async () => {
-      const uid = "not-found";
-      let notifyReached = false;
-
-      server.use(
-        http.get(`${API_BASE}/recipe/${uid}/`, () => {
-          return HttpResponse.json({}, { status: 404 });
-        }),
-        http.post(`${API_BASE}/notify/`, () => {
-          notifyReached = true;
-          return HttpResponse.json({ result: {} });
-        }),
-        // Deliberately NOT registering a handler for saveRecipe POST
-        // If it's called, MSW will return 500 and the test will fail
-      );
-
-      const client = new PaprikaClient("test@example.com", "password");
-
-      const error = (await client.deleteRecipe(RecipeUidSchema.parse(uid)))._unsafeUnwrapErr();
-      expect(error).toBeInstanceOf(PaprikaAPIError);
-
-      // Assert notify was never called
-      expect(notifyReached).toBe(false);
-    });
-  });
-
-  describe("hardDeleteRecipe empties trash (#125)", () => {
-    it("GETs recipe, POSTs with both in_trash and deleted true, then calls notifySync", async () => {
-      const uid = "test-uid";
-      let capturedPayload: Record<string, unknown> | null = null;
-      let notifyReached = false;
-
-      server.use(
-        http.get(`${API_BASE}/recipe/${uid}/`, () => {
-          return HttpResponse.json({ result: makeSnakeCaseRecipe(uid) });
-        }),
-        http.post(`${API_BASE}/recipe/${uid}/`, async ({ request }) => {
-          const formData = await request.formData();
-          const dataBlob = formData.get("data") as Blob;
-          const arrayBuffer = await dataBlob.arrayBuffer();
-          const decompressed = gunzipSync(Buffer.from(arrayBuffer));
-          capturedPayload = JSON.parse(decompressed.toString()) as Record<string, unknown>;
-          return HttpResponse.json({ result: true });
-        }),
-        http.post(`${API_BASE}/notify/`, () => {
-          notifyReached = true;
-          return HttpResponse.json({ result: {} });
-        }),
-      );
-
-      const client = new PaprikaClient("test@example.com", "password");
-      await client.hardDeleteRecipe(RecipeUidSchema.parse(uid));
-
-      expect(capturedPayload).toBeDefined();
-      // The empty-trash payload carries BOTH flags (vs. soft-delete's in_trash only).
-      expect(capturedPayload!["in_trash"]).toBe(true);
-      expect(capturedPayload!["deleted"]).toBe(true);
-      // #125/#167: the hard-delete tombstone echoes the recipe's stored hash verbatim
-      // (Paprika validates `deleted` against it) — it is NOT recomputed locally.
-      expect(capturedPayload!["hash"]).toBe(`hash-${uid}`);
-      expect(notifyReached).toBe(true);
-    });
-
-    it("404 from getRecipe errs and never POSTs or notifies", async () => {
-      const uid = "not-found";
-      let notifyReached = false;
-
-      server.use(
-        http.get(`${API_BASE}/recipe/${uid}/`, () => {
-          return HttpResponse.json({}, { status: 404 });
-        }),
-        http.post(`${API_BASE}/notify/`, () => {
-          notifyReached = true;
-          return HttpResponse.json({ result: {} });
-        }),
-      );
-
-      const client = new PaprikaClient("test@example.com", "password");
-
-      const error = (await client.hardDeleteRecipe(RecipeUidSchema.parse(uid)))._unsafeUnwrapErr();
-      expect(error).toBeInstanceOf(PaprikaAPIError);
-
-      expect(notifyReached).toBe(false);
     });
   });
 

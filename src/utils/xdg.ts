@@ -20,18 +20,8 @@ export function getCacheDir(): string {
   return envPaths(PROGRAM_NAME, { suffix: "" }).cache;
 }
 
-export function getDataDir(): string {
-  const override = process.env["XDG_DATA_HOME"];
-  if (override !== undefined && override !== "") return join(override, PROGRAM_NAME);
-  return envPaths(PROGRAM_NAME, { suffix: "" }).data;
-}
-
 export function getLogDir(): string {
   const override = process.env["XDG_STATE_HOME"];
   if (override !== undefined && override !== "") return join(override, PROGRAM_NAME);
   return envPaths(PROGRAM_NAME, { suffix: "" }).log;
-}
-
-export function getTempDir(): string {
-  return envPaths(PROGRAM_NAME, { suffix: "" }).temp;
 }

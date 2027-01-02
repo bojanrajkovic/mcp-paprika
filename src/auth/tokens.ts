@@ -111,9 +111,6 @@ export const PENDING_AUTHORIZATION_TTL_SECONDS = 10 * 60;
 /** JWKS cache lifetime: 10 minutes (jose default) */
 export const JWKS_CACHE_TTL_MS = 10 * 60 * 1000;
 
-/** OIDC discovery document cache lifetime: 24 hours */
-export const DISCOVERY_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-
 /** DCR client registration stale threshold: 90 days */
 export const DCR_CLIENT_STALE_DAYS = 90;
 

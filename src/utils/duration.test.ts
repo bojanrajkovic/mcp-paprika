@@ -2,12 +2,11 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { Duration } from "luxon";
 import { describe, expect, it } from "vitest";
 
-import { DurationParseError, formatDuration, parseDuration } from "./duration.js";
+import { DurationParseError, parseDuration } from "./duration.js";
 
-describe("Duration parsing and formatting", () => {
+describe("Duration parsing", () => {
   describe("parseDuration handles human-readable strings", () => {
     it("parseDuration('15 min') returns Ok with Duration of 15 minutes", () => {
       parseDuration("15 min").match(
@@ -210,43 +209,6 @@ describe("Duration parsing and formatting", () => {
           },
         );
       }
-    });
-  });
-
-  describe("formatDuration produces compact output", () => {
-    it("formatDuration with 1h30m returns '1 hr 30 min'", () => {
-      const duration = Duration.fromObject({ hours: 1, minutes: 30 });
-      const formatted = formatDuration(duration);
-
-      expect(formatted).toBe("1 hr 30 min");
-    });
-
-    it("formatDuration with 45m returns '45 min'", () => {
-      const duration = Duration.fromObject({ minutes: 45 });
-      const formatted = formatDuration(duration);
-
-      expect(formatted).toBe("45 min");
-    });
-
-    it("formatDuration with 2h returns '2 hr'", () => {
-      const duration = Duration.fromObject({ hours: 2 });
-      const formatted = formatDuration(duration);
-
-      expect(formatted).toBe("2 hr");
-    });
-
-    it("formatDuration with invalid Duration returns ''", () => {
-      const duration = Duration.invalid("test");
-      const formatted = formatDuration(duration);
-
-      expect(formatted).toBe("");
-    });
-
-    it("formatDuration with zero Duration returns ''", () => {
-      const duration = Duration.fromObject({ minutes: 0 });
-      const formatted = formatDuration(duration);
-
-      expect(formatted).toBe("");
     });
   });
 
